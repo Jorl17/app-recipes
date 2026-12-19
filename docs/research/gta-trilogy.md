@@ -128,5 +128,6 @@ The Patreon posts link to their files on Google Drive. Those links are for payin
   - **dgVoodoo 2 with Special K:** Direct3D 9 to Direct3D 11. Reports say it costs a lot of performance.
   - Windows Auto HDR does not work with Direct3D 9.
   - Real scene HDR would need an HDR output mode in Proper Shaders itself, which is a question for its authors.
+  - **Conclusion:** San Andreas has no real HDR. With RTX HDR, the game draws an SDR picture and the NVIDIA driver stretches it to HDR.
 - Whether the Patreon pages for Proper Shaders, RoSA and SA_DirectX 3.0 give the expected files, and at which tiers. These files are downloaded by hand.
 - Whether Alek's DualSense SA, GInput, the Void wheels and Proper Shaders work together.
