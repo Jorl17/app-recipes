@@ -588,6 +588,32 @@ try {
     Check "a dry run of the draft takes over the identical mod files" ($LASTEXITCODE -eq 0 -and $plan -match '2 identical files to take over' -and $plan -notmatch 'would set')
     $output = & $Engine capture --clean $clean --modded $modded --out $captured 2>&1 | Out-String
     Check "capture never writes into an existing folder" ($LASTEXITCODE -ne 0)
+
+    # A draft from a recording of what an installer did. The recording names
+    # registry keys the way Windows' event tracing does.
+    $recorded = "$root\recorded"
+    New-Item -ItemType Directory -Force "$recorded\Game\plugins", "$recorded\Temp" | Out-Null
+    Set-Content "$recorded\Game\plugins\installed.asi" "installed by a mod installer"
+    Set-Content "$recorded\Temp\setup.log" "noise"
+    New-Item 'HKCU:\Software\AppRecipesTest\Recorded' -Force | Out-Null
+    Set-ItemProperty 'HKCU:\Software\AppRecipesTest\Recorded' -Name InstallPath -Value "$recorded\Game"
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $recording = [ordered]@{
+        installer = 'C:\Downloads\ModSetup.exe'
+        files = [ordered]@{ written = @("$recorded\Game\plugins\installed.asi", "$recorded\Temp\setup.log"); deleted = @("$recorded\Game\old.dll") }
+        registry = [ordered]@{ set = @(@{ key = "\REGISTRY\USER\$sid\Software\AppRecipesTest\Recorded"; name = 'InstallPath' }); deleted = @() }
+        temporaryFolders = @("$recorded\Temp")
+    }
+    $recording | ConvertTo-Json -Depth 5 | Set-Content "$root\recording.json"
+    $output = & $Engine draft-recording "$root\recording.json" --out "$root\recorded-draft" --name 'Sample recorded' 2>&1 | Out-String
+    $draftText = Get-Content "$root\recorded-draft\recipe.json" -Raw -ErrorAction SilentlyContinue
+    $reportText = Get-Content "$root\recorded-draft\recording-report.txt" -Raw -ErrorAction SilentlyContinue
+    Check "a draft from a recording puts the installed files in the payload" ($LASTEXITCODE -eq 0 -and (Get-ChildItem "$root\recorded-draft\payload" -Recurse -Filter installed.asi -ErrorAction SilentlyContinue))
+    Check "a draft from a recording sets the recorded registry value under HKCU" ($draftText -match 'HKCU\\\\Software\\\\AppRecipesTest\\\\Recorded' -and $draftText -match 'InstallPath')
+    Check "a draft from a recording leaves out temporary files and lists deleted ones" (
+        -not (Get-ChildItem "$root\recorded-draft\payload" -Recurse -Filter setup.log -ErrorAction SilentlyContinue) -and $reportText -match 'old\.dll' -and $reportText -match 'setup\.log')
+    $plan = & $Engine "$root\recorded-draft\recipe.json" --payload "$root\recorded-draft\payload" --dry-run 2>&1 | Out-String
+    Check "a dry run of the draft from a recording finds everything in place" ($LASTEXITCODE -eq 0 -and $plan -notmatch 'files to add|files to replace|would set')
     cmd /c rmdir "$modded\SAVE" | Out-Null
 
     # Download: fetch a zip archive once, check its SHA-256, unpack it, and place its files.
