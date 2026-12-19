@@ -146,6 +146,21 @@ static class Runner
         return roots.Where(root => used.Any(path => PathSafety.IsInside(path, root))).ToList();
     }
 
+    /// <summary>The parts of the recipe that an install with these options contains, with their expanded folders.</summary>
+    public static IReadOnlyList<(RecipePart Part, string Folder)> InstalledParts(Recipe recipe, IReadOnlyDictionary<string, string> variables,
+        IReadOnlyCollection<string> options)
+    {
+        using var log = new Log(null, (_, _) => { });
+        var context = new InstallContext(recipe, "", variables, options, dryRun: true, log);
+        var parts = new List<(RecipePart, string)>();
+        foreach (var part in recipe.Parts.Where(p => p.When == null || options.Contains(p.When, StringComparer.OrdinalIgnoreCase)))
+        {
+            try { parts.Add((part, context.ExpandPath(part.Folder))); }
+            catch (RecipeException) { parts.Add((part, part.Folder)); }
+        }
+        return parts;
+    }
+
     /// <summary>
     /// Return the folder to show as the install location: the recipe's
     /// variable Root when it has one, otherwise its first write root.

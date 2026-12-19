@@ -14,7 +14,7 @@ Usage:
               [--option <id>]... [--no-options] [--file <name>=<path>]...
               [--dry-run] [--yes]
   AppRecipes uninstall [recipe.json] [--set Name=Value]... [--dry-run] [--yes]
-  AppRecipes backup-saves [recipe.json] [--set Name=Value]... [--to <folder>]
+  AppRecipes backup-saves [recipe.json] [--set Name=Value]... [--to <folder>] [--part <id>]
   AppRecipes pack [recipe.json] [--payload <folder>] --out <setup.exe> [--separate-archive]
   AppRecipes capture --clean <folder> --modded <folder> --out <new folder>
               [--name <name>] [--registry <key>]...
@@ -199,6 +199,7 @@ to the private folder, not into the recipe.";
         {
             Console.WriteLine(app.Recipe.Name);
             foreach (var folder in app.Folders) Console.WriteLine($"  folder: {folder}");
+            foreach (var part in app.Parts) Console.WriteLine($"  part: {part.Part.Label}: {part.Folder}");
             Console.WriteLine($"  maintenance tool: {app.ToolProgram}");
         }
         return 0;
@@ -280,7 +281,7 @@ to the private folder, not into the recipe.";
                 return 0;
             case Command.BackupSaves:
                 using (var backupLog = new Log(null, Log.ToConsole))
-                    SaveBackup.Run(recipe, arguments.VariablesWithFound(), arguments.BackupFolder, backupLog);
+                    SaveBackup.Run(recipe, arguments.VariablesWithFound(), arguments.BackupFolder, backupLog, arguments.BackupPart);
                 return 0;
         }
 
@@ -393,6 +394,9 @@ sealed class Arguments
     public bool ShowHelp { get; private set; }
     public Command Command { get; private set; } = Command.Install;
     public string? BackupFolder { get; private set; }
+
+    /// <summary>The part to back up with backup-saves, or null for every part.</summary>
+    public string? BackupPart { get; private set; }
     public string? Output { get; private set; }
     public string? ExtractFolder { get; private set; }
     public bool SeparateArchive { get; private set; }
@@ -460,6 +464,7 @@ sealed class Arguments
             {
                 case "--payload": result.PayloadDirectory = Next(); break;
                 case "--to": result.BackupFolder = Next(); break;
+                case "--part": result.BackupPart = Next(); break;
                 case "--out": result.Output = Next(); break;
                 case "--extract": result.ExtractFolder = Next(); break;
                 case "--separate-archive": result.SeparateArchive = true; break;

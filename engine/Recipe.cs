@@ -37,6 +37,9 @@ sealed class Recipe
     /// <summary>The folders that hold the saves and settings of the app, for backups.</summary>
     public IReadOnlyList<SaveLocation> SaveLocations { get; private set; } = Array.Empty<SaveLocation>();
 
+    /// <summary>The parts of an install, such as two builds of a game, each with its folder.</summary>
+    public IReadOnlyList<RecipePart> Parts { get; private set; } = Array.Empty<RecipePart>();
+
     /// <summary>Options that belong together, such as the builds of a game, with how many of them the person must tick.</summary>
     public IReadOnlyList<OptionGroup> OptionGroups { get; private set; } = Array.Empty<OptionGroup>();
 
@@ -145,7 +148,14 @@ sealed class Recipe
         var contents = root.OptionalArray("contents")?.Select(RecipeContent.FromJson).ToList() ?? new List<RecipeContent>();
         foreach (var content in contents.Where(c => c.When != null && !options.Any(o => o.Id.Equals(c.When, StringComparison.OrdinalIgnoreCase))))
             throw new RecipeException($"The content \"{content.Name}\" belongs to the unknown option \"{content.When}\".");
+        var parts = root.OptionalArray("parts")?.Select(RecipePart.FromJson).ToList() ?? new List<RecipePart>();
+        var twice = parts.GroupBy(p => p.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+        if (twice != null) throw new RecipeException($"Two parts have the id \"{twice.Key}\".");
+        foreach (var part in parts.Where(p => p.When != null && !optionIds.Contains(p.When)))
+            throw new RecipeException($"The part \"{part.Id}\" belongs to the unknown option \"{part.When}\".");
         var saves = root.OptionalArray("saves")?.Select(SaveLocation.FromJson).ToList() ?? new List<SaveLocation>();
+        foreach (var save in saves.Where(s => s.Part != null && !parts.Any(p => p.Id.Equals(s.Part, StringComparison.OrdinalIgnoreCase))))
+            throw new RecipeException($"The save location \"{save.Id}\" belongs to the unknown part \"{save.Part}\".");
         var duplicate = saves.GroupBy(s => s.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         if (duplicate != null) throw new RecipeException($"Two save locations have the id \"{duplicate.Key}\".");
 
@@ -158,6 +168,7 @@ sealed class Recipe
             SaveBackupFolder = root.OptionalString("saveBackupFolder"),
             PackagedBy = root.OptionalString("packagedBy"),
             OptionGroups = groups,
+            Parts = parts,
             RegistryKeys = registryKeys,
             Id = RecipeId(root.OptionalString("id"), root.RequiredString("name")),
             Icon = RecipeIcon(root.OptionalString("icon"), Path.GetDirectoryName(fullPath)!),
@@ -203,12 +214,16 @@ sealed class SaveLocation
     public string Path { get; }
     public IReadOnlyList<string> Include { get; }
 
-    SaveLocation(string id, string label, string path, IReadOnlyList<string> include)
+    /// <summary>The id of the part that these saves belong to, or null when every part shares them.</summary>
+    public string? Part { get; }
+
+    SaveLocation(string id, string label, string path, IReadOnlyList<string> include, string? part)
     {
         Id = id;
         Label = label;
         Path = path;
         Include = include;
+        Part = part;
     }
 
     public static SaveLocation FromJson(JsonObject node)
@@ -217,8 +232,32 @@ sealed class SaveLocation
         if (id.Any(c => !char.IsLetterOrDigit(c) && c != '-' && c != '_'))
             throw new RecipeException($"The save location id \"{id}\" may only contain letters, digits, - and _.");
         return new SaveLocation(id, node.RequiredString("label"), node.RequiredString("path"),
-            node.OptionalStringArray("include")?.ToList() ?? new List<string>());
+            node.OptionalStringArray("include")?.ToList() ?? new List<string>(), node.OptionalString("part"));
     }
+}
+
+/// <summary>
+/// One part of an install, such as one build of a game, with the folder it
+/// lives in. A part with "when" is only installed when its option is
+/// ticked. Save locations can belong to a part.
+/// </summary>
+sealed class RecipePart
+{
+    public string Id { get; }
+    public string Label { get; }
+    public string Folder { get; }
+    public string? When { get; }
+
+    RecipePart(string id, string label, string folder, string? when)
+    {
+        Id = id;
+        Label = label;
+        Folder = folder;
+        When = when;
+    }
+
+    public static RecipePart FromJson(JsonObject node) =>
+        new(node.RequiredString("id"), node.RequiredString("label"), node.RequiredString("folder"), node.OptionalString("when"));
 }
 
 /// <summary>

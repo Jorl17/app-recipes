@@ -35,8 +35,15 @@ static class SaveBackup
         }
     }
 
-    /// <summary>Back up every save location. Returns the new backup folder. Throws when a copy does not match.</summary>
-    public static string Run(Recipe recipe, IReadOnlyDictionary<string, string> variables, string? destinationRoot, Log log)
+    /// <summary>
+    /// Back up the save locations into a new folder and return it. Throws when
+    /// a copy does not match. With a part, we back up the save locations of
+    /// that part and those that every part shares, into a folder named after
+    /// the part. Without a part, we back up everything, and when the recipe
+    /// has parts, each part gets its own folder in the backup, and the shared
+    /// saves the folder Shared.
+    /// </summary>
+    public static string Run(Recipe recipe, IReadOnlyDictionary<string, string> variables, string? destinationRoot, Log log, string? partId = null)
     {
         if (recipe.SaveLocations.Count == 0) throw new RecipeException("The recipe lists no save locations.");
         using var quiet = new Log(null, (_, _) => { });
@@ -48,11 +55,16 @@ static class SaveBackup
         if (PathSafety.IsForbiddenRoot(root)) throw new RecipeException($"{root} is a protected folder. Choose a folder inside it.");
         if (PathSafety.HasLinkInAncestors(root)) throw new RecipeException($"{root} is, or is inside, a junction or symbolic link.");
 
+        var part = partId == null ? null
+            : recipe.Parts.FirstOrDefault(p => p.Id.Equals(partId, StringComparison.OrdinalIgnoreCase))
+              ?? throw new RecipeException($"The recipe has no part \"{partId}\".");
         var safeName = Regex.Replace(recipe.Name, "[^A-Za-z0-9]+", "-").Trim('-');
-        var backup = Path.Combine(root, $"{DateTime.Now:yyyyMMdd_HHmmss}_{safeName}");
+        var backup = Path.Combine(root, $"{DateTime.Now:yyyyMMdd_HHmmss}_{safeName}" + (part == null ? "" : $" - {FolderName(part.Label)}"));
         if (Directory.Exists(backup) || File.Exists(backup)) throw new RecipeException($"{backup} already exists.");
 
-        var locations = recipe.SaveLocations.Select(l => (Location: l, Path: context.ExpandPath(l.Path))).ToList();
+        var locations = recipe.SaveLocations
+            .Where(l => part == null || l.Part == null || l.Part.Equals(part.Id, StringComparison.OrdinalIgnoreCase))
+            .Select(l => (Location: l, Path: context.ExpandPath(l.Path))).ToList();
         foreach (var (location, path) in locations)
         {
             if (PathSafety.IsInside(backup, path))
@@ -78,14 +90,15 @@ static class SaveBackup
                 var relative = file.Substring(path.TrimEnd('\\').Length + 1);
                 if (patterns.Count > 0 && !patterns.Any(p => p.IsMatch(relative))) continue;
 
-                var target = Path.Combine(backup, location.Id, relative);
+                var folder = SubFolder(recipe, location, part != null);
+                var target = Path.Combine(backup, folder, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(file, target);
                 File.SetAttributes(target, FileAttributes.Normal);
                 var hash = InstallRecord.HashFile(file);
                 if (InstallRecord.HashFile(target) != hash)
                     throw new RecipeException($"The copy of {file} does not match the original. The backup in {backup} is incomplete.");
-                manifest.AppendLine($"{hash}  {location.Id}\\{relative}");
+                manifest.AppendLine($"{hash}  {folder}\\{relative}");
                 count++;
             }
             copied += count;
@@ -102,6 +115,21 @@ static class SaveBackup
         log.Change($"Backed up {copied} files to {backup}");
         return backup;
     }
+
+    /// <summary>
+    /// The folder of a save location in a backup: its id, inside the folder of
+    /// its part, or of Shared, when we back up every part of a recipe with parts.
+    /// </summary>
+    static string SubFolder(Recipe recipe, SaveLocation location, bool onePart)
+    {
+        if (onePart || recipe.Parts.Count == 0) return location.Id;
+        var part = recipe.Parts.FirstOrDefault(p => p.Id.Equals(location.Part, StringComparison.OrdinalIgnoreCase));
+        return Path.Combine(part == null ? "Shared" : FolderName(part.Label), location.Id);
+    }
+
+    /// <summary>A label as a folder name: characters that Windows does not allow in names become dashes.</summary>
+    static string FolderName(string label) =>
+        new string(label.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim(' ', '.');
 
     /// <summary>List the files under a folder. A junction or symbolic link is listed in the log and skipped, never followed.</summary>
     static IEnumerable<string> FilesWithoutFollowingLinks(string folder, Log log)

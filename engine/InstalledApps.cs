@@ -8,8 +8,10 @@ namespace AppRecipes;
 /// <summary>An app that App Recipes installed, with the maintenance tool that its install placed.</summary>
 sealed class InstalledApp
 {
-    public InstalledApp(InstalledTool tool, Recipe recipe, string recordPath, string location, IReadOnlyList<string> folders)
+    public InstalledApp(InstalledTool tool, Recipe recipe, string recordPath, string location, IReadOnlyList<string> folders,
+        IReadOnlyList<(RecipePart Part, string Folder)> parts)
     {
+        Parts = parts;
         Tool = tool;
         Recipe = recipe;
         RecordPath = recordPath;
@@ -24,6 +26,9 @@ sealed class InstalledApp
 
     /// <summary>The folders that the install wrote into, for example one for each copy of a game.</summary>
     public IReadOnlyList<string> Folders { get; }
+
+    /// <summary>The parts of the recipe that this install contains, with their folders.</summary>
+    public IReadOnlyList<(RecipePart Part, string Folder)> Parts { get; }
     public string ToolProgram => Path.Combine(Tool.Folder, MaintenanceToolStep.ProgramName);
 }
 
@@ -65,7 +70,7 @@ static class InstalledApps
             var recipe = Recipe.Load(tool.RecipePath);
             if (!Runner.OpenRecord(recipe, tool.Given).FilePath.Equals(recordPath, StringComparison.OrdinalIgnoreCase)) return null;
             return new InstalledApp(tool, recipe, recordPath, Runner.InstallLocation(recipe, tool.Given),
-                Runner.InstallFolders(recipe, tool.AllVariables(), tool.Options));
+                Runner.InstallFolders(recipe, tool.AllVariables(), tool.Options), Runner.InstalledParts(recipe, tool.AllVariables(), tool.Options));
         }
         catch (Exception error) when (error is RecipeException or IOException or InvalidOperationException or ArgumentException)
         {
