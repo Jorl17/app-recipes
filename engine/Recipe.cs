@@ -47,6 +47,14 @@ sealed class Recipe
     public string? SaveBackupFolder { get; private set; }
 
     /// <summary>True when the recipe writes machine-wide registry keys, which needs administrator rights.</summary>
+    /// <summary>
+    /// A short name of the recipe that does not change, such as "gtaiv".
+    /// Together with the install location, it identifies the install record.
+    /// Without "id" in the recipe, it is the name in lower case, with a dash
+    /// for every other character.
+    /// </summary>
+    public string Id { get; private set; } = "";
+
     /// <summary>Exact registry keys in which the recipe may set values, but create no subkeys, for a program that keeps its settings in Software\Name.</summary>
     public IReadOnlyList<string> RegistryKeys { get; private set; } = Array.Empty<string>();
 
@@ -67,6 +75,19 @@ sealed class Recipe
         Steps = steps;
         WriteRoots = writeRoots;
         RegistryRoots = registryRoots;
+    }
+
+    static string RecipeId(string? id, string name)
+    {
+        if (id != null)
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-z0-9]+(-[a-z0-9]+)*$"))
+                throw new RecipeException($"The recipe id \"{id}\" may only contain lower case letters, digits and single dashes.");
+            return id;
+        }
+        var slug = new string(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) && c < 128 ? c : '-').ToArray());
+        while (slug.Contains("--")) slug = slug.Replace("--", "-");
+        return slug.Trim('-');
     }
 
     public static Recipe Load(string path)
@@ -121,6 +142,7 @@ sealed class Recipe
             PackagedBy = root.OptionalString("packagedBy"),
             OptionGroups = groups,
             RegistryKeys = registryKeys,
+            Id = RecipeId(root.OptionalString("id"), root.RequiredString("name")),
         };
     }
 }

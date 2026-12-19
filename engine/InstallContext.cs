@@ -71,16 +71,20 @@ sealed class InstallContext
     /// </summary>
     public InstallRecord OpenRecord()
     {
+        // Records made before records had an id were named after all the
+        // write roots, so we expand them to find such a record.
         var roots = new List<string>();
         foreach (var root in recipe.WriteRoots)
         {
             try { roots.Add(ExpandPath(root)); }
             catch (RecipeException) { }
         }
-        if (roots.Count == 0) throw new RecipeException("None of the \"writeRoots\" can be expanded before the steps run.");
-        Record = InstallRecord.Open(recipe, roots);
+        Record = InstallRecord.Open(recipe, InstallLocation(), roots, migrate: !DryRun);
         return Record;
     }
+
+    /// <summary>The install location: the variable Root when the recipe or the person sets it, otherwise the first write root.</summary>
+    public string InstallLocation() => ExpandPath(variables.ContainsKey("Root") ? "{Root}" : recipe.WriteRoots[0]);
 
     /// <summary>Add a change to the record. A plan never writes to the record.</summary>
     public void RecordChange(Change change)

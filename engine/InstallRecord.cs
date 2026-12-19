@@ -106,17 +106,61 @@ sealed class InstallRecord
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AppRecipes");
 
     /// <summary>
-    /// Return the record for this recipe at the location given by its
-    /// expanded write roots, or an empty one when there is none yet.
+    /// Return the record of this recipe at this install location, or an
+    /// empty one when there is none yet. We name a record after the recipe's
+    /// id and a hash of the id and the location, so other write roots can
+    /// change. A record from before, named after all the write roots, moves
+    /// to its new name when "migrate" is set, and a plan reads it in place.
     /// </summary>
-    public static InstallRecord Open(Recipe recipe, IEnumerable<string> expandedWriteRoots)
+    public static InstallRecord Open(Recipe recipe, string location, IEnumerable<string> expandedWriteRoots, bool migrate)
+    {
+        var folder = System.IO.Path.Combine(StateDirectory, "installs");
+        var key = recipe.Id + "|" + System.IO.Path.GetFullPath(location).TrimEnd('\\').ToLowerInvariant();
+        var file = System.IO.Path.Combine(folder, $"{recipe.Id}-{ShortHash(key)}.jsonl");
+        if (!File.Exists(file))
+        {
+            var earlier = EarlierFile(recipe, expandedWriteRoots);
+            if (File.Exists(earlier))
+            {
+                if (!migrate) return new InstallRecord(earlier, Read(earlier));
+                MoveRecord(earlier, file);
+            }
+        }
+        return new InstallRecord(file, File.Exists(file) ? Read(file) : new List<Change>());
+    }
+
+    static string ShortHash(string text)
+    {
+        using var sha = SHA256.Create();
+        return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").Substring(0, 12);
+    }
+
+    /// <summary>The name of a record from before records had an id: the recipe name and a hash of the name and all the write roots.</summary>
+    static string EarlierFile(Recipe recipe, IEnumerable<string> expandedWriteRoots)
     {
         var key = string.Join("|", expandedWriteRoots.Select(r => r.ToLowerInvariant()).OrderBy(r => r));
-        using var sha = SHA256.Create();
-        var id = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(recipe.Name + "|" + key))).Replace("-", "").Substring(0, 12);
         var safeName = new string(recipe.Name.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
-        var file = System.IO.Path.Combine(StateDirectory, "installs", $"{safeName}-{id}.jsonl");
-        return new InstallRecord(file, File.Exists(file) ? Read(file) : new List<Change>());
+        return System.IO.Path.Combine(StateDirectory, "installs", $"{safeName}-{ShortHash(recipe.Name + "|" + key)}.jsonl");
+    }
+
+    /// <summary>
+    /// Move a record and its backup folder to a new name, and correct the
+    /// backup paths in it. We write the new record under a temporary name,
+    /// move the backup folder and then rename the record, so a run that
+    /// stops halfway leaves the earlier record, which the next run moves.
+    /// </summary>
+    static void MoveRecord(string from, string to)
+    {
+        var fromBackups = System.IO.Path.Combine(StateDirectory, "backups", System.IO.Path.GetFileNameWithoutExtension(from));
+        var toBackups = System.IO.Path.Combine(StateDirectory, "backups", System.IO.Path.GetFileNameWithoutExtension(to));
+        string Escaped(string path) => Json.Serialize(path + "\\").Trim('"');
+        var text = File.ReadAllText(from).Replace(Escaped(fromBackups), Escaped(toBackups));
+        var temporary = to + ".new";
+        File.WriteAllText(temporary, text, new UTF8Encoding(false));
+        if (Directory.Exists(fromBackups) && !Directory.Exists(toBackups) && !NativeFiles.IsReparsePoint(fromBackups))
+            Directory.Move(fromBackups, toBackups);
+        File.Move(temporary, to);
+        File.Delete(from);
     }
 
     /// <summary>

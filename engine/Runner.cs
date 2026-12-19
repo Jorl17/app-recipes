@@ -156,7 +156,7 @@ static class Runner
         var context = new InstallContext(recipe, "", variables, Array.Empty<string>(), dryRun: true, log);
         try
         {
-            return context.ExpandPath(recipe.Variables.ContainsKey("Root") || variables.ContainsKey("Root") ? "{Root}" : recipe.WriteRoots[0]);
+            return context.InstallLocation();
         }
         catch (RecipeException)
         {
