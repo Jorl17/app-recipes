@@ -82,7 +82,11 @@ sealed class Uninstaller
             else skipped++;
         }
         Progress?.Invoke(total, total);
-        if (!context.DryRun) record.Compact();
+        if (!context.DryRun)
+        {
+            record.Compact();
+            RemoveEmptyBackupFolders(record.BackupDirectory);
+        }
         var verb = context.DryRun ? "would undo" : "undid";
         context.Log.Info($"{verb} {undone} changes, left {skipped} in place");
         return skipped;
@@ -173,13 +177,18 @@ sealed class Uninstaller
         if (placedByThisInstall)
         {
             PlanRemoval(path);
-            Act(change, "delete the edited file, which this install also placed", () => NativeFiles.DeleteLink(path));
+            Act(change, "delete the edited file, which this install also placed", () =>
+            {
+                NativeFiles.DeleteLink(path);
+                DeleteOwnBackup(change.Backup);
+            });
             return true;
         }
         Act(change, $"put back the original from {change.Backup}", () =>
         {
             NativeFiles.DeleteLink(path);
             File.Copy(change.Backup, path);
+            DeleteOwnBackup(change.Backup);
         });
         return true;
     }
@@ -225,6 +234,28 @@ sealed class Uninstaller
         PlanRemoval(path);
         Act(change, $"move it back to {original}", () => Directory.Move(path, original));
         return true;
+    }
+
+    /// <summary>Delete the copy of an original that we made before editing, once the original is back or no longer needed.</summary>
+    void DeleteOwnBackup(string backup)
+    {
+        if (!PathSafety.IsInside(backup, record.BackupDirectory)) return;
+        if (File.Exists(backup)) NativeFiles.DeleteLink(backup);
+    }
+
+    /// <summary>
+    /// Remove the empty folders in the record's backup folder, deepest first,
+    /// and the backup folder itself when it is empty. We never delete a file
+    /// here: files that the uninstall moved to the backups stay.
+    /// </summary>
+    static void RemoveEmptyBackupFolders(string root)
+    {
+        if (!Directory.Exists(root) || NativeFiles.IsReparsePoint(root)) return;
+        foreach (var folder in Directory.EnumerateDirectories(root))
+        {
+            if (!NativeFiles.IsReparsePoint(folder)) RemoveEmptyBackupFolders(folder);
+        }
+        if (!Directory.EnumerateFileSystemEntries(root).Any()) NativeFiles.RemoveEmptyFolder(root);
     }
 
     bool UndoJunction(Change change)
@@ -285,19 +316,49 @@ sealed class Uninstaller
             else existing!.DeleteValue(change.Name ?? "");
         });
 
-        if (change.KeyCreated) RemoveKeyIfEmpty(baseKey, subKey, key);
+        existing?.Dispose();
+        if (change.KeyCreated) RemoveCreatedKeys(baseKey, key, subKey, change.CreatedFrom);
         return true;
     }
 
-    void RemoveKeyIfEmpty(RegistryKey baseKey, string subKey, string label)
+    /// <summary>
+    /// Remove the keys that the install created, from the key of the value
+    /// up to the highest key it created, while each one is empty. We never
+    /// go above that key, nor above a vendor key such as Software\Vendor.
+    /// In a plan, a key counts as empty when only the value we remove, or
+    /// only the child key we remove, is in it.
+    /// </summary>
+    void RemoveCreatedKeys(RegistryKey baseKey, string fullKey, string subKey, string? createdFrom)
     {
-        using (var key = baseKey.OpenSubKey(subKey))
+        var hive = fullKey.Substring(0, fullKey.IndexOf('\\'));
+        var top = subKey;
+        if (createdFrom != null)
         {
-            if (key == null) return;
-            var leftoverValues = context.DryRun ? key.ValueCount - 1 : key.ValueCount;
-            if (leftoverValues > 0 || key.SubKeyCount > 0) return;
+            var candidate = createdFrom.Substring(createdFrom.IndexOf('\\') + 1);
+            var inside = subKey.Equals(candidate, StringComparison.OrdinalIgnoreCase)
+                || subKey.StartsWith(candidate + "\\", StringComparison.OrdinalIgnoreCase);
+            if (inside && candidate.Split('\\').Length >= 2) top = candidate;
         }
-        Act(null, $"remove the empty key {label}, which we created", () => baseKey.DeleteSubKey(subKey, throwOnMissingSubKey: false));
+
+        var current = subKey;
+        var removedValue = true;
+        var removedChild = false;
+        while (true)
+        {
+            using (var key = baseKey.OpenSubKey(current))
+            {
+                if (key == null) return;
+                var values = key.ValueCount - (context.DryRun && removedValue ? 1 : 0);
+                var children = key.SubKeyCount - (context.DryRun && removedChild ? 1 : 0);
+                if (values > 0 || children > 0) return;
+            }
+            var remove = current;
+            Act(null, $"remove the empty key {hive}\\{remove}, which we created", () => baseKey.DeleteSubKey(remove, throwOnMissingSubKey: false));
+            if (current.Equals(top, StringComparison.OrdinalIgnoreCase)) return;
+            removedValue = false;
+            removedChild = true;
+            current = current.Substring(0, current.LastIndexOf('\\'));
+        }
     }
 
     bool UndoShortcut(Change change)

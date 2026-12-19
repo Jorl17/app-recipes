@@ -57,6 +57,9 @@ sealed class Change
     public string? PreviousValueKind { get; set; }
     public bool KeyCreated { get; set; }
 
+    /// <summary>For a registry value in a key we created: the highest key that we created with it, for example a vendor key.</summary>
+    public string? CreatedFrom { get; set; }
+
     public ChangeKind ParsedKind => (ChangeKind)Enum.Parse(typeof(ChangeKind), Kind);
 }
 

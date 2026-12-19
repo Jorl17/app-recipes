@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Microsoft.Win32;
 
 namespace AppRecipes;
@@ -85,6 +86,20 @@ sealed class RegistryStep : Step
 
         context.Log.Change($"registry {label} = {shown}{(context.DryRun ? " (would set)" : "")}");
         if (context.DryRun) return;
+
+        // Creating a key also creates its missing parent keys, so we note the
+        // highest key that did not exist, for the uninstall to remove.
+        string? createdFrom = null;
+        if (!keyExisted)
+        {
+            var parts = subKey.Split('\\');
+            for (var i = 1; i <= parts.Length && createdFrom == null; i++)
+            {
+                var prefix = string.Join("\\", parts.Take(i));
+                using var probe = baseKey.OpenSubKey(prefix);
+                if (probe == null) createdFrom = fullKey.Substring(0, fullKey.IndexOf('\\') + 1) + prefix;
+            }
+        }
         using var writable = baseKey.CreateSubKey(subKey)
             ?? throw new RecipeException($"Could not open {fullKey} for writing.");
         writable.SetValue(name, wanted, ValueKind());
@@ -104,6 +119,7 @@ sealed class RegistryStep : Step
             PreviousValue = previous == null || secret ? null : Convert.ToString(previous),
             PreviousValueKind = previous == null ? null : previousKind.ToString(),
             KeyCreated = !keyExisted,
+            CreatedFrom = createdFrom,
         });
     }
 
