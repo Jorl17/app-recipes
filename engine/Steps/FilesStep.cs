@@ -125,7 +125,7 @@ sealed class FilesStep : Step
             (skipped, "already in place"),
             (kept, "kept as changed by later steps"),
         }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1:N0} {p.Item2}").ToList();
-        var summary = $"{target}: {(parts.Count == 0 ? "no files" : string.Join(", ", parts))} ({mode.ToString().ToLowerInvariant()}s from {source})";
+        var summary = $"{target}: {(parts.Count == 0 ? "no files" : string.Join(", ", parts))} ({(mode == PlaceMode.Link ? "links" : "copies")} from {source})";
         if (placed + replaced + relinked > 0) context.Log.Change(summary);
         else context.Log.Skip(summary);
     }

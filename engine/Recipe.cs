@@ -28,6 +28,9 @@ sealed class Recipe
     /// <summary>Reminders for the person installing, printed with the plan and after the install.</summary>
     public IReadOnlyList<string> Notes { get; }
 
+    /// <summary>What the install contains, written by the recipe author, for the person who installs it.</summary>
+    public IReadOnlyList<RecipeContent> Contents { get; private set; } = Array.Empty<RecipeContent>();
+
     /// <summary>The folders that hold the saves and settings of the app, for backups.</summary>
     public IReadOnlyList<SaveLocation> SaveLocations { get; private set; } = Array.Empty<SaveLocation>();
 
@@ -82,6 +85,9 @@ sealed class Recipe
         foreach (var key in registryRoots) RegistryPaths.ValidateRoot(key);
         var notes = root.OptionalStringArray("notes")?.ToList() ?? new List<string>();
 
+        var contents = root.OptionalArray("contents")?.Select(RecipeContent.FromJson).ToList() ?? new List<RecipeContent>();
+        foreach (var content in contents.Where(c => c.When != null && !options.Any(o => o.Id.Equals(c.When, StringComparison.OrdinalIgnoreCase))))
+            throw new RecipeException($"The content \"{content.Name}\" belongs to the unknown option \"{content.When}\".");
         var saves = root.OptionalArray("saves")?.Select(SaveLocation.FromJson).ToList() ?? new List<SaveLocation>();
         var duplicate = saves.GroupBy(s => s.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
         if (duplicate != null) throw new RecipeException($"Two save locations have the id \"{duplicate.Key}\".");
@@ -90,6 +96,7 @@ sealed class Recipe
             writeRoots, registryRoots, notes)
         {
             SaveLocations = saves,
+            Contents = contents,
             SaveBackupFolder = root.OptionalString("saveBackupFolder"),
         };
     }
@@ -149,6 +156,34 @@ sealed class SaveLocation
         return new SaveLocation(id, node.RequiredString("label"), node.RequiredString("path"),
             node.OptionalStringArray("include")?.ToList() ?? new List<string>());
     }
+}
+
+/// <summary>
+/// One part of what an install contains, such as a mod: its name, and
+/// optionally its version, author, source address, a sentence on what it
+/// does, and the option that it belongs to.
+/// </summary>
+sealed class RecipeContent
+{
+    public string Name { get; private set; } = "";
+    public string? Version { get; private set; }
+    public string? Author { get; private set; }
+    public string? Source { get; private set; }
+    public string? Description { get; private set; }
+    public string? When { get; private set; }
+
+    public static RecipeContent FromJson(JsonObject node) => new()
+    {
+        Name = node.RequiredString("name"),
+        Version = node.OptionalString("version"),
+        Author = node.OptionalString("author"),
+        Source = node.OptionalString("source"),
+        Description = node.OptionalString("description"),
+        When = node.OptionalString("when"),
+    };
+
+    /// <summary>Return the name with the version and author, for example "Native PS5 0.3.1, by X".</summary>
+    public string Heading => Name + (Version == null ? "" : " " + Version) + (Author == null ? "" : ", by " + Author);
 }
 
 /// <summary>The rules for which options go together.</summary>

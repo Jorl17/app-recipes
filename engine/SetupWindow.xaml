@@ -105,12 +105,17 @@
         </Grid.RowDefinitions>
 
         <!-- Header: the name, and the install location in a quieter line. -->
-        <StackPanel Grid.Row="0">
+        <DockPanel Grid.Row="0">
+            <TextBlock x:Name="ContentsLinkText" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="24,12,0,0" FontSize="13" Visibility="Collapsed">
+                <Hyperlink x:Name="ContentsLink" Foreground="{StaticResource Accent}">What's included</Hyperlink>
+            </TextBlock>
+            <StackPanel>
             <TextBlock x:Name="TitleText" FontSize="28" FontWeight="SemiBold"
                        FontFamily="Segoe UI Variable Display, Segoe UI" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="LocationText" Margin="0,4,0,0" Foreground="{StaticResource Subtle}" FontSize="13"
                        TextTrimming="CharacterEllipsis"/>
-        </StackPanel>
+            </StackPanel>
+        </DockPanel>
 
         <!-- Notification bar, shown only when something needs attention. -->
         <Border x:Name="InfoBar" Grid.Row="1" Margin="0,18,0,0" CornerRadius="6" BorderThickness="1"
@@ -135,6 +140,14 @@
             <TextBlock DockPanel.Dock="Top" Text="Downloads" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="DownloadRows"/>
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- What the install contains, as the recipe author describes it. -->
+        <DockPanel x:Name="ContentsPage" Grid.Row="2" Grid.RowSpan="2" Margin="0,24,0,0" Visibility="Collapsed">
+            <TextBlock DockPanel.Dock="Top" Text="What's included" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="ContentRows"/>
             </ScrollViewer>
         </DockPanel>
 

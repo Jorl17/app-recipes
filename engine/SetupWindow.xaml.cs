@@ -82,6 +82,7 @@ public partial class SetupWindow : Window
     readonly Dictionary<string, string> chosenFiles = new(StringComparer.OrdinalIgnoreCase);
     List<DownloadInfo> downloads = new();
     bool onDownloadsPage;
+    bool onContentsPage;
 
     // Counted on the background thread while a run writes to the log.
     int changeLines, warningLines, errorLines, currentStep, skippedSteps;
@@ -146,7 +147,9 @@ public partial class SetupWindow : Window
             if (!onDownloadsPage && NeedsDownloadsPage()) ShowDownloadsPage();
             else Install();
         };
-        BackButton.Click += (_, _) => ShowMainPage();
+        BackButton.Click += (_, _) => ShowMainPage(preview: onDownloadsPage);
+        if (recipe.Contents.Count > 0) ContentsLinkText.Visibility = Visibility.Visible;
+        ContentsLink.Click += (_, _) => ShowContentsPage();
         UninstallButton.Click += (_, _) => Uninstall();
         BackupButton.Click += (_, _) => BackUpSaves();
         if (recipe.SaveLocations.Count > 0 && recipe.SaveBackupFolder != null) BackupButton.Visibility = Visibility.Visible;
@@ -328,11 +331,55 @@ public partial class SetupWindow : Window
     void ShowMainPage(bool preview = true)
     {
         onDownloadsPage = false;
+        onContentsPage = false;
         DownloadsPage.Visibility = Visibility.Collapsed;
+        ContentsPage.Visibility = Visibility.Collapsed;
+        if (recipe.Contents.Count > 0) ContentsLinkText.Visibility = Visibility.Visible;
         LogPanel.Visibility = Visibility.Visible;
         if (recipe.Options.Count > 0) ComponentsSection.Visibility = Visibility.Visible;
         UpdateControls();
         if (preview) ShowPreview();
+    }
+
+    /// <summary>Show what the install contains with the selected components, one card per part.</summary>
+    void ShowContentsPage()
+    {
+        if (busy) return;
+        onContentsPage = true;
+        onDownloadsPage = false;
+        ComponentsSection.Visibility = Visibility.Collapsed;
+        LogPanel.Visibility = Visibility.Collapsed;
+        DownloadsPage.Visibility = Visibility.Collapsed;
+        ContentsLinkText.Visibility = Visibility.Collapsed;
+        ContentsPage.Visibility = Visibility.Visible;
+
+        var selected = SelectedOptions();
+        ContentRows.Children.Clear();
+        foreach (var content in recipe.Contents.Where(c => c.When == null || selected.Contains(c.When, StringComparer.OrdinalIgnoreCase)))
+        {
+            var details = new StackPanel();
+            details.Children.Add(new TextBlock { Text = content.Heading, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            if (content.Description != null)
+                details.Children.Add(new TextBlock { Text = content.Description, FontSize = 13, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap });
+            if (content.Source != null)
+            {
+                var source = content.Source;
+                var link = new Hyperlink(new Run(source)) { Foreground = (Brush)FindResource("Accent") };
+                link.Click += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(source) { UseShellExecute = true });
+                details.Children.Add(new TextBlock(link) { FontSize = 13, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+            }
+            ContentRows.Children.Add(new Border
+            {
+                Child = details,
+                Background = Brushes.White,
+                BorderBrush = (Brush)FindResource("Border"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(16, 12, 16, 12),
+                Margin = new Thickness(0, 0, 0, 8),
+            });
+        }
+        UpdateControls();
     }
 
     /// <summary>One card per download: its name, how it stands, its download page, and the buttons to choose a file.</summary>
@@ -614,10 +661,11 @@ public partial class SetupWindow : Window
         InstallButton.Content = !onDownloadsPage && NeedsDownloadsPage() ? "Next" : "Install";
         InstallButton.IsEnabled = !busy && canChange && (onDownloadsPage ? downloads.All(d => d.IsReady) : previewHasChanges);
         UninstallButton.IsEnabled = !busy && canChange && hasRecord;
-        var main = onDownloadsPage ? Visibility.Collapsed : Visibility.Visible;
+        var main = onDownloadsPage || onContentsPage ? Visibility.Collapsed : Visibility.Visible;
+        InstallButton.Visibility = onContentsPage ? Visibility.Collapsed : Visibility.Visible;
         UninstallButton.Visibility = main;
         BackupButton.Visibility = recipe.SaveLocations.Count > 0 && recipe.SaveBackupFolder != null ? main : Visibility.Collapsed;
-        BackButton.Visibility = onDownloadsPage ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = onDownloadsPage || onContentsPage ? Visibility.Visible : Visibility.Collapsed;
         BackButton.IsEnabled = !busy;
         foreach (var button in DownloadRows.Children.OfType<Border>().SelectMany(b => ((DockPanel)b.Child).Children.OfType<StackPanel>())
                      .SelectMany(p => p.Children.OfType<Button>()))

@@ -148,6 +148,8 @@ The engine follows these rules for every recipe, and the tests check them:
 }
 ```
 
+A recipe can also list what the install contains under `contents`, for the person who installs it. Each entry has a `name`, and optionally a `version`, `author`, `source` address, `description` and the option in `when` that it belongs to. The window shows the list under "What's included", and the plan on the command line prints it. `notes` are for what the person must do by hand after the install.
+
 A `{Name}` in any text is replaced with the variable of that name. An unknown name stops the install. These variables are always available: `RecipeDir`, `Payload`, `Documents`, `Desktop`, `LocalAppData` and `AppData`.
 
 Every step can have a `title` for the log, and a `when` with an option id. A step with `when` only runs when that option is ticked, so each step is written once, whatever the combination of options.

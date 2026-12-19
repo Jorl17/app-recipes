@@ -439,6 +439,20 @@ try {
         $LASTEXITCODE -eq 0 -and (Test-Path "$moveRoot\store\Game\data\level.dat") -and
         -not (Get-Item "$moveRoot\store\Game").LinkType -and -not (Test-Path "$moveRoot\Builds"))
 
+    # Contents: the plan lists what the install contains, for the selected options only.
+    $contentsRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $contentsRecipe.name = 'Sample contents'
+    $contentsRecipe | Add-Member contents @(
+        @{ name = 'Always there'; version = '1.0'; author = 'Someone'; description = 'Part of every install.' },
+        @{ name = 'Only with saves'; when = 'userData' })
+    $contentsRecipe | ConvertTo-Json -Depth 5 | Set-Content "$root\contents.json"
+    $plan = & $Engine "$root\contents.json" --set "Root=$root" --set "Secrets=$root\private" --payload "$PSScriptRoot\sample\payload" --no-options --dry-run 2>&1 | Out-String
+    Check "the plan lists the contents of the selected options" ($plan -match 'Always there 1\.0, by Someone: Part of every install\.' -and $plan -notmatch 'Only with saves')
+    $contentsRecipe.contents[1].when = 'missing'
+    $contentsRecipe | ConvertTo-Json -Depth 5 | Set-Content "$root\contents.json"
+    $output = & $Engine "$root\contents.json" --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "contents of an unknown option are refused" ($LASTEXITCODE -ne 0 -and $output -match 'unknown option')
+
     # Uninstall. First we set three traps that it must not fall into.
     Set-Content "$root\Saves\slot1.sav" "played more"
     Set-ItemProperty "HKCU:\Software\AppRecipesTest\Sample" -Name InstallDir -Value "changed by the user"

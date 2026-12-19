@@ -1,0 +1,72 @@
+{
+  "name": "GTA IV (Faithful and RTX)",
+  "writeRoots": ["{Builds}", "{SteamGame}", "{Desktop}"],
+  "registryRoots": [],
+  "variables": {
+    "Root": "C:\\Games",
+    "Builds": "{Root}\\GTAIV-Builds",
+    "Base": "{Builds}\\Base",
+    "Faithful": "{Builds}\\Faithful",
+    "Rtx": "{Builds}\\RTX",
+    "Addons": "{Builds}\\Addons",
+    "RtxProfile": "{Builds}\\Profile-RTX",
+    "SteamGame": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto IV"
+  },
+  "options": [
+    { "id": "faithful", "label": "Faithful build (Gillian's pack, DLSS-IV)", "default": true },
+    { "id": "rtx", "label": "RTX build (gta4-rtx, RTX Remix)", "default": true },
+    { "id": "textures", "label": "4K textures and AutoPBR for RTX", "default": true, "requires": ["rtx"] },
+    { "id": "faithfulSettings", "label": "My Faithful graphics settings and key bindings", "default": false, "requires": ["faithful"] },
+    { "id": "rtxSettings", "label": "My RTX graphics settings and key bindings", "default": false, "requires": ["rtx"] }
+  ],
+  "contents": [
+    { "name": "GTA IV Complete Edition", "version": "1.2.0.59", "description": "The Steam game. We move its folder to Base and build both versions from it with hard links, so they use no extra disk space." },
+    { "name": "Liberty Drag-and-Drop, Faithful CE 1.2", "author": "Gillian", "when": "faithful", "description": "FusionFix, Console Visuals, Various Fixes, Project Glass, restored props, pedestrians, graffiti and radio songs, the EFLC vehicle extras, SISCO and the console-style select menu. Runs on Vulkan through DXVK." },
+    { "name": "DLSS-IV", "when": "faithful", "description": "DLAA at full resolution and HDR output, set in plugins\\DLSS-IV.cfg." },
+    { "name": "gta4-rtx", "version": "1.8.0", "author": "xoxor4d", "source": "https://github.com/xoxor4d/gta4-rtx", "when": "rtx", "description": "Path tracing with NVIDIA RTX Remix, with its own FusionFix. Ctrl+L opens the Remix menu and F4 the gta4-rtx menu. The slider caps are off, and two anti-culling distances are lowered to 250." },
+    { "name": "Warcaco", "version": "1.5", "when": "textures", "description": "4K textures for RTX (Nexus Mods 858), with the reflections of six dark car materials toned down." },
+    { "name": "AutoPBR", "version": "1.1.0", "when": "textures", "description": "Material maps for RTX Remix." },
+    { "name": "Liberty Loadout", "version": "0.23.0", "description": "Weapon wheel (hold L1) and radio wheel (hold next station in a car). Tab on a keyboard. Also a flashlight on L." },
+    { "name": "Native PS5", "version": "0.3.1", "description": "DualSense over Bluetooth with adaptive triggers and haptics (Nexus Mods 1480). F10 opens its menu." },
+    { "name": "Proper Cover and Drive-By", "description": "Changes how cover and shooting from cars work." },
+    { "name": "Subtitle scale", "description": "Subtitles at 120% of their normal size (Nexus Mods 1823)." },
+    { "name": "ScriptHook 0.5.1, Complete Edition Hook 0.4 and ScriptHook .NET 1.7.1.7", "description": "Required by the Native PS5 menu. The .NET build is the Complete Edition build by LMS from LCPDFR." },
+    { "name": "Start-GTAIV.ps1 and two desktop shortcuts", "description": "Each shortcut points the Steam game folder at its build and starts the game through Steam." }
+  ],
+  "notes": [
+    "In Steam, turn Steam Input off for GTA IV. Native PS5 does not work with it on.",
+    "Leave the Steam launch options for GTA IV empty. Each build has its own commandline.txt.",
+    "The game needs the Rockstar Games Launcher. It may show an error message at start, and the game starts anyway."
+  ],
+  "saveBackupFolder": "{Root}\\_mods\\save_backups",
+  "saves": [
+    { "id": "saves", "label": "Saves", "path": "{Documents}\\Rockstar Games\\GTA IV" },
+    { "id": "faithful-settings", "label": "Faithful settings", "path": "{Faithful}", "include": ["Savefiles\\**\\*", "plugins\\*.cfg", "plugins\\*.ini", "commandline.txt"] },
+    { "id": "rtx-profile", "label": "RTX graphics settings and key bindings", "path": "{RtxProfile}" },
+    { "id": "rtx-settings", "label": "RTX mod settings", "path": "{Rtx}", "include": ["plugins\\*.cfg", "plugins\\*.ini", "rtx.conf", "rtx_comp\\*.toml", "commandline.txt"] }
+  ],
+  "steps": [
+    { "kind": "requireSteamApp", "title": "GTA IV in Steam", "appId": "12210", "saveAs": "SteamGame" },
+    { "kind": "moveFolder", "title": "Move the Steam game folder to Base", "from": "{SteamGame}\\GTAIV", "to": "{Base}" },
+
+    { "kind": "files", "title": "Faithful: mod files", "when": "faithful", "from": "{Payload}\\faithful", "to": "{Faithful}", "mode": "link" },
+    { "kind": "files", "title": "Faithful: game files from Base", "when": "faithful", "from": "{Base}", "to": "{Faithful}", "mode": "link", "existing": "keep" },
+    { "kind": "files", "title": "Faithful: my settings", "when": "faithfulSettings", "from": "{Payload}\\faithful-settings", "to": "{Faithful}\\Savefiles", "mode": "copy", "existing": "replace" },
+
+    { "kind": "files", "title": "RTX: mod files", "when": "rtx", "from": "{Payload}\\rtx", "to": "{Rtx}", "mode": "link" },
+    { "kind": "files", "title": "RTX: game files from Base", "when": "rtx", "from": "{Base}", "to": "{Rtx}", "mode": "link", "existing": "keep" },
+    { "kind": "folder", "title": "RTX: settings folder", "when": "rtx", "path": "{RtxProfile}" },
+    { "kind": "files", "title": "RTX: my settings", "when": "rtxSettings", "from": "{Payload}\\rtx-settings", "to": "{RtxProfile}", "mode": "copy", "existing": "replace" },
+    { "kind": "junction", "title": "RTX: settings folder in the game folder", "when": "rtx", "path": "{Rtx}\\Savefiles", "target": "{RtxProfile}" },
+
+    { "kind": "files", "title": "RTX: 4K textures and AutoPBR", "when": "textures", "from": "{Payload}\\addons", "to": "{Addons}", "mode": "link" },
+    { "kind": "junction", "title": "RTX: turn on the 4K textures", "when": "textures", "path": "{Rtx}\\rtx-remix\\mods\\A_WarcacoRTX", "target": "{Addons}\\Warcaco-1.5\\A_WARCACORTX" },
+    { "kind": "junction", "title": "RTX: turn on AutoPBR", "when": "textures", "path": "{Rtx}\\rtx-remix\\mods\\z_gta4rtx_autopbr", "target": "{Addons}\\AutoPBR-1.1.0\\rtx-remix\\mods\\z_gta4rtx_autopbr" },
+
+    { "kind": "files", "title": "Launch script", "from": "{Payload}\\launcher", "to": "{Builds}", "mode": "copy" },
+    { "kind": "junction", "title": "Steam game folder: Faithful", "when": "faithful", "path": "{SteamGame}\\GTAIV", "target": "{Faithful}", "keepExisting": true },
+    { "kind": "junction", "title": "Steam game folder: RTX", "when": "rtx", "path": "{SteamGame}\\GTAIV", "target": "{Rtx}", "keepExisting": true },
+    { "kind": "shortcut", "title": "Desktop shortcut: Faithful", "when": "faithful", "path": "{Desktop}\\GTA IV Faithful.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build Faithful", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" },
+    { "kind": "shortcut", "title": "Desktop shortcut: RTX", "when": "rtx", "path": "{Desktop}\\GTA IV RTX.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build RTX", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" }
+  ]
+}

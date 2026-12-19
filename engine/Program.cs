@@ -143,6 +143,12 @@ to the private folder, not into the recipe.";
         Console.WriteLine($"Recipe: {recipe.Name}");
         Console.WriteLine($"Payload: {payload}");
         Console.WriteLine($"Options: {(options.Count == 0 ? "none" : string.Join(", ", options))}");
+        var contents = recipe.Contents.Where(c => c.When == null || options.Contains(c.When, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (contents.Count > 0)
+        {
+            Console.WriteLine("Contents:");
+            foreach (var content in contents) Console.WriteLine($"  - {content.Heading}{(content.Description == null ? "" : ": " + content.Description)}");
+        }
         Console.WriteLine();
         Console.WriteLine("Plan (nothing has been changed yet):");
         using (var planLog = new Log(null, Log.ToConsole))
