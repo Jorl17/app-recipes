@@ -43,7 +43,6 @@ sealed class RegistryStep : Step
     public override void Run(InstallContext context)
     {
         var fullKey = context.WritableRegistryKey(key);
-        var (hive, subKey) = RegistryPaths.Split(fullKey);
         var label = name.Length == 0 ? $"{fullKey} (default)" : $"{fullKey}\\{name}";
 
         string text;
@@ -66,7 +65,18 @@ sealed class RegistryStep : Step
             text = context.Expand(value!);
             shown = text;
         }
-        var wanted = ToRegistryValue(text);
+        SetValue(context, fullKey, name, text, shown, type, secret: valueFromFile != null);
+    }
+
+    /// <summary>
+    /// Set one value and record it, unless it already has this value. When the
+    /// value is secret, the log shows only "shown" and the record only a hash.
+    /// </summary>
+    public static void SetValue(InstallContext context, string fullKey, string name, string text, string shown, RegistryType type, bool secret)
+    {
+        var (hive, subKey) = RegistryPaths.Split(fullKey);
+        var label = name.Length == 0 ? $"{fullKey} (default)" : $"{fullKey}\\{name}";
+        var wanted = ToRegistryValue(text, type);
 
         using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
         object? previous;
@@ -102,11 +112,10 @@ sealed class RegistryStep : Step
         }
         using var writable = baseKey.CreateSubKey(subKey)
             ?? throw new RecipeException($"Could not open {fullKey} for writing.");
-        writable.SetValue(name, wanted, ValueKind());
+        writable.SetValue(name, wanted, ValueKind(type));
 
         // For a secret, we record only a hash of the new value and nothing of
         // the previous one, so that the record never contains the secret.
-        var secret = valueFromFile != null;
         context.RecordChange(new Change
         {
             Kind = nameof(ChangeKind.RegistrySet),
@@ -114,7 +123,7 @@ sealed class RegistryStep : Step
             Name = name,
             Secret = secret,
             Value = secret ? InstallRecord.HashText(Convert.ToString(wanted)) : Convert.ToString(wanted),
-            ValueKind = ValueKind().ToString(),
+            ValueKind = ValueKind(type).ToString(),
             PreviousExists = previous != null,
             PreviousValue = previous == null || secret ? null : Convert.ToString(previous),
             PreviousValueKind = previous == null ? null : previousKind.ToString(),
@@ -123,14 +132,14 @@ sealed class RegistryStep : Step
         });
     }
 
-    object ToRegistryValue(string text) => type switch
+    static object ToRegistryValue(string text, RegistryType type) => type switch
     {
         RegistryType.DWord => unchecked((int)uint.Parse(text)),
         RegistryType.QWord => unchecked((long)ulong.Parse(text)),
         _ => text,
     };
 
-    RegistryValueKind ValueKind() => type switch
+    static RegistryValueKind ValueKind(RegistryType type) => type switch
     {
         RegistryType.String => RegistryValueKind.String,
         RegistryType.ExpandString => RegistryValueKind.ExpandString,
@@ -167,6 +176,30 @@ static class RegistryPaths
         {
             if (parts[index].Equals(forbidden, StringComparison.OrdinalIgnoreCase))
                 throw new RecipeException($"\"registryRoots\" contains {root}. Keys under {forbidden} are never allowed.");
+        }
+    }
+
+    /// <summary>
+    /// Check a key that a recipe lists in "registryKeys": the key of one
+    /// program under Software, such as HKCU\Software\HEDGEMM. The recipe may
+    /// set values in it, but create no subkeys.
+    /// </summary>
+    public static void ValidateExactKey(string key)
+    {
+        var parts = key.TrimEnd('\\').Split('\\');
+        var hive = parts[0].ToUpperInvariant();
+        if (hive != "HKCU" && hive != "HKLM")
+            throw new RecipeException($"\"registryKeys\" contains {key}. Only HKCU\\ and HKLM\\ keys are allowed.");
+        if (parts.Length < 2 || !parts[1].Equals("Software", StringComparison.OrdinalIgnoreCase))
+            throw new RecipeException($"\"registryKeys\" contains {key}. Only keys under Software are allowed.");
+        var index = 2;
+        if (parts.Length > index && parts[index].Equals("WOW6432Node", StringComparison.OrdinalIgnoreCase)) index++;
+        if (parts.Length < index + 1)
+            throw new RecipeException($"\"registryKeys\" contains {key}. A key must name a program, such as Software\\Name.");
+        foreach (var forbidden in ForbiddenVendors)
+        {
+            if (parts[index].Equals(forbidden, StringComparison.OrdinalIgnoreCase))
+                throw new RecipeException($"\"registryKeys\" contains {key}. Keys under {forbidden} are never allowed.");
         }
     }
 

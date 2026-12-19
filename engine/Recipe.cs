@@ -47,7 +47,13 @@ sealed class Recipe
     public string? SaveBackupFolder { get; private set; }
 
     /// <summary>True when the recipe writes machine-wide registry keys, which needs administrator rights.</summary>
-    public bool NeedsAdministrator => RegistryRoots.Any(RegistryPaths.IsMachineKey);
+    /// <summary>Exact registry keys in which the recipe may set values, but create no subkeys, for a program that keeps its settings in Software\Name.</summary>
+    public IReadOnlyList<string> RegistryKeys { get; private set; } = Array.Empty<string>();
+
+    /// <summary>The link schemes that the recipe registers with urlProtocol steps.</summary>
+    public IEnumerable<string> UrlSchemes => Steps.OfType<UrlProtocolStep>().Select(step => step.Scheme);
+
+    public bool NeedsAdministrator => RegistryRoots.Concat(RegistryKeys).Any(RegistryPaths.IsMachineKey);
 
     Recipe(string name, string recipeDirectory, IReadOnlyDictionary<string, string> variables,
         IReadOnlyList<RecipeOption> options, IReadOnlyList<Step> steps,
@@ -94,6 +100,8 @@ sealed class Recipe
         var writeRoots = root.RequiredStringArray("writeRoots").ToList();
         var registryRoots = root.OptionalStringArray("registryRoots")?.ToList() ?? new List<string>();
         foreach (var key in registryRoots) RegistryPaths.ValidateRoot(key);
+        var registryKeys = root.OptionalStringArray("registryKeys")?.ToList() ?? new List<string>();
+        foreach (var key in registryKeys) RegistryPaths.ValidateExactKey(key);
         var notes = root.OptionalStringArray("notes")?.ToList() ?? new List<string>();
 
         var contents = root.OptionalArray("contents")?.Select(RecipeContent.FromJson).ToList() ?? new List<RecipeContent>();
@@ -112,6 +120,7 @@ sealed class Recipe
             SaveBackupFolder = root.OptionalString("saveBackupFolder"),
             PackagedBy = root.OptionalString("packagedBy"),
             OptionGroups = groups,
+            RegistryKeys = registryKeys,
         };
     }
 }

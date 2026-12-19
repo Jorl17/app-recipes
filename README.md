@@ -173,7 +173,7 @@ The engine follows these rules for every recipe, and the tests check them:
 - **Before it replaces a file, it moves the file to `%LOCALAPPDATA%\AppRecipes\backups`,** so uninstall can put it back. Moving one name of a hard-linked file keeps its other names linked.
 - **It deletes a hard link without changing the read-only flag of the other links.** That keeps a read-only Base folder read-only.
 - **Before it edits a file that has other hard links, it gives the file its own copy,** so that the edit does not reach Base.
-- **It writes registry values only under `HKCU\Software\`, inside the keys listed in `registryRoots`.**
+- **It writes registry values only inside the keys listed in `registryRoots`, which must name a vendor and a product, such as `Software\Vendor\Product`.** A program that keeps its settings directly in `Software\Name` gets that exact key in `registryKeys`: the recipe may set values in it, but create no subkeys. Under `Software\Classes`, a recipe writes only the link handlers of its own `urlProtocol` steps.
 
 ## Recipe format
 
@@ -222,6 +222,7 @@ Options that belong together, such as the builds of a game, can form a group in 
 | `editText` | `file`, `find`, `replace` | Replaces every match of the regular expression `find`. Write `find` so that it also matches the wanted result, such as `^Windowed = \d`. No match stops the install. |
 | `registry` | `key`, `name`, `value`, `type` (`string`, `expandString`, `dWord` or `qWord`) | Sets one registry value. |
 | `shortcut` | `path`, `target`, `arguments`, `workingDirectory`, `icon` | Creates or updates a `.lnk` file. |
+| `urlProtocol` | `scheme`, `description`, `command` | Registers a handler for links of a custom scheme, such as `hedgemm:`, for the current user, in `HKCU\Software\Classes\<scheme>`. This is the only way a recipe writes under `Software\Classes`. We refuse schemes of Windows, the web and well-known programs, such as `http`, `file`, `steam` or any `ms-` scheme. The uninstall removes the handler. |
 | `run` | `program`, `arguments`, `unlessExists` | Runs an outside program, such as a runtime installer, unless the file or folder in `unlessExists` exists. |
 
 ## Licence
