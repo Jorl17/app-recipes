@@ -46,6 +46,30 @@ static class Elevation
         }
     }
 
+    /// <summary>
+    /// Start this program again with administrator rights and the given
+    /// arguments, without waiting. Returns false when the person declines the
+    /// Windows prompt.
+    /// </summary>
+    public static bool StartElevated(string[] arguments)
+    {
+        var start = new ProcessStartInfo(Process.GetCurrentProcess().MainModule!.FileName,
+            string.Join(" ", arguments.Select(Quote)))
+        {
+            UseShellExecute = true,
+            Verb = "runas",
+        };
+        try
+        {
+            Process.Start(start);
+            return true;
+        }
+        catch (Win32Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Quote one argument for the Windows command line, following the rules of CommandLineToArgvW.</summary>
     static string Quote(string argument)
     {

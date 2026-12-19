@@ -68,7 +68,7 @@ try {
     # Second install: nothing to change.
     $second = Install $recipe $root
     Check "second install succeeds" ($second.Code -eq 0)
-    Check "second install changes nothing" ($second.Output -notmatch 'placed [1-9]|replaced [1-9]|\(would|-> .* =|backed up')
+    Check "second install changes nothing" ($second.Output -notmatch '[1-9][0-9,]* (to place|placed|to replace|replaced|identical copies)|\(would|backed up')
 
     # The option restores saves.
     $withSaves = Install $recipe $root @('--option', 'userData')

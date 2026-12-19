@@ -54,10 +54,15 @@ sealed class Uninstaller
     }
 
     /// <summary>Undo every recorded change, or describe the undo in a dry run. Returns the number of changes left in place.</summary>
+    /// <summary>Called with the number of changes handled so far and the total.</summary>
+    public Action<int, int>? Progress { get; set; }
+
     public int Run()
     {
+        var total = record.Changes.Count;
         for (var i = record.Changes.Count - 1; i >= 0; i--)
         {
+            Progress?.Invoke(total - 1 - i, total);
             var change = record.Changes[i];
             bool done;
             try
@@ -76,6 +81,7 @@ sealed class Uninstaller
             }
             else skipped++;
         }
+        Progress?.Invoke(total, total);
         if (!context.DryRun) record.Compact();
         var verb = context.DryRun ? "would undo" : "undid";
         context.Log.Info($"{verb} {undone} changes, left {skipped} in place");

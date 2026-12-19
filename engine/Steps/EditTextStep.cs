@@ -29,7 +29,7 @@ sealed class EditTextStep : Step
         if (!File.Exists(path))
         {
             if (!context.DryRun) throw new RecipeException($"{path} does not exist.");
-            context.Log.Warning($"{path} does not exist yet. The plan assumes an earlier step creates it.");
+            context.Log.Skip($"{path}: created by an earlier step");
             return;
         }
 

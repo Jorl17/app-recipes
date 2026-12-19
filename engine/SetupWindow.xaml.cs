@@ -1,0 +1,562 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace AppRecipes;
+
+/// <summary>
+/// The setup window: components, a log with the same colours as the
+/// console, and Install and Uninstall buttons.
+///
+/// When the window opens, and whenever the components change, we show the
+/// planned changes. Nothing changes until the person clicks Install, or
+/// confirms an uninstall. The progress bar only shows during a real install
+/// or uninstall. The work runs on a background thread, and we add log lines
+/// in batches to a virtualized list, so thousands of lines stay responsive.
+/// </summary>
+public partial class SetupWindow : Window
+{
+    /// <summary>What the log shows at the moment.</summary>
+    enum Phase
+    {
+        Preview,
+        Installing,
+        UninstallPreview,
+        Uninstalling,
+    }
+
+    /// <summary>The kinds of notification bar, as in Windows.</summary>
+    enum Severity
+    {
+        Warning,
+        Error,
+        Success,
+    }
+
+    public sealed class LogLine
+    {
+        public LogLine(string text, Brush brush)
+        {
+            Text = text;
+            Brush = brush;
+        }
+
+        public string Text { get; }
+        public Brush Brush { get; }
+    }
+
+    static readonly Regex StepHeading = new(@"^\[(\d+)/(\d+)\]");
+
+    readonly Recipe recipe;
+    readonly string payload;
+    readonly Arguments arguments;
+    readonly string[] originalArgs;
+    readonly bool canChange;
+
+    readonly List<CheckBox> optionBoxes = new();
+    readonly ObservableCollection<LogLine> lines = new();
+    readonly ConcurrentQueue<(LogLevel Level, string Text)> pendingLines = new();
+    readonly DispatcherTimer flushTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
+
+    volatile int progressDone, progressTotal;
+    bool busy;
+    bool updatingOptions;
+    bool previewHasChanges;
+
+    // Counted on the background thread while a run writes to the log.
+    int changeLines, warningLines, errorLines, currentStep, skippedSteps;
+    readonly HashSet<int> stepsWithChanges = new();
+
+    /// <summary>Open the window. Called from Main when there are no arguments, or with --gui.</summary>
+    public static int Run(string[] args)
+    {
+        // Started by a double-click, Windows gave this console program a
+        // console window. The setup window replaces it.
+        FreeConsole();
+        var application = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+        var guiArgs = args.Contains("--gui") ? args : args.Append("--gui").ToArray();
+
+        Arguments arguments;
+        Recipe recipe;
+        try
+        {
+            arguments = Arguments.Parse(args);
+            (recipe, _) = Program.LoadRecipe(arguments);
+        }
+        catch (RecipeException error)
+        {
+            MessageBox.Show(error.Message, "AppRecipes", MessageBoxButton.OK, MessageBoxImage.Error);
+            return 1;
+        }
+
+        // Ask for administrator rights once, when the window opens, so that an
+        // install never stops halfway at a prompt.
+        var canChange = true;
+        if (Runner.NeedsAdministrator(recipe, Runner.OpenRecord(recipe, arguments.Variables)) && !Elevation.IsAdministrator())
+        {
+            if (Elevation.StartElevated(guiArgs)) return 0;
+            canChange = false;
+        }
+
+        var window = new SetupWindow(recipe, Program.PayloadFor(recipe, arguments), arguments, guiArgs, canChange);
+        return application.Run(window);
+    }
+
+    SetupWindow(Recipe recipe, string payload, Arguments arguments, string[] originalArgs, bool canChange)
+    {
+        this.recipe = recipe;
+        this.payload = payload;
+        this.arguments = arguments;
+        this.originalArgs = originalArgs;
+        this.canChange = canChange;
+        InitializeComponent();
+
+        SourceInitialized += (_, _) => PlaceOnMonitorUnderCursor();
+
+        Title = recipe.Name;
+        TitleText.Text = recipe.Name;
+        LocationText.Text = Runner.InstallLocation(recipe, arguments.Variables);
+        BuildOptions();
+        if (!canChange)
+        {
+            ShowInfo(Severity.Warning, "Preview only. Installing requires administrator rights.",
+                "Restart as administrator", RestartAsAdministrator);
+        }
+
+        LogList.ItemsSource = lines;
+        LogList.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.C && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) CopySelectedLines();
+        };
+        InstallButton.Click += (_, _) => Install();
+        UninstallButton.Click += (_, _) => Uninstall();
+        CloseButton.Click += (_, _) => Close();
+        flushTimer.Tick += (_, _) => FlushLog();
+        flushTimer.Start();
+        Loaded += (_, _) => ShowPreview();
+        Closing += (_, e) =>
+        {
+            if (!busy) return;
+            e.Cancel = true;
+            MessageBox.Show(this, "Wait until the current operation finishes.", Title);
+        };
+    }
+
+    void RestartAsAdministrator()
+    {
+        if (Elevation.StartElevated(originalArgs)) Close();
+    }
+
+    void BuildOptions()
+    {
+        if (recipe.Options.Count == 0)
+        {
+            ComponentsSection.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var defaults = OptionRules.Complete(
+            arguments.Options.Count > 0 ? arguments.Options : recipe.Options.Where(o => o.Default).Select(o => o.Id),
+            recipe.Options);
+        foreach (var option in recipe.Options)
+        {
+            var box = new CheckBox
+            {
+                Content = option.Label,
+                Tag = option.Id,
+                IsChecked = defaults.Contains(option.Id, StringComparer.OrdinalIgnoreCase),
+                Margin = new Thickness(0, 0, 28, 6),
+            };
+            box.Checked += (_, _) => OnOptionChanged(box);
+            box.Unchecked += (_, _) => OnOptionChanged(box);
+            optionBoxes.Add(box);
+            OptionsPanel.Children.Add(box);
+        }
+    }
+
+    List<string> SelectedOptions() =>
+        OptionRules.Complete(optionBoxes.Where(b => b.IsChecked == true).Select(b => (string)b.Tag), recipe.Options);
+
+    /// <summary>Ticking an option ticks what it requires. Unticking an option unticks every option that requires it.</summary>
+    void OnOptionChanged(CheckBox changed)
+    {
+        if (updatingOptions) return;
+        updatingOptions = true;
+        var id = (string)changed.Tag;
+        var isChecked = changed.IsChecked == true;
+        foreach (var other in optionBoxes)
+        {
+            var otherId = (string)other.Tag;
+            if (isChecked && OptionRules.WithRequirements(new[] { id }, recipe.Options).Contains(otherId, StringComparer.OrdinalIgnoreCase))
+                other.IsChecked = true;
+            if (!isChecked && OptionRules.WithRequirements(new[] { otherId }, recipe.Options).Skip(1).Contains(id, StringComparer.OrdinalIgnoreCase))
+                other.IsChecked = false;
+        }
+        updatingOptions = false;
+        ShowPreview();
+    }
+
+    void ShowPreview()
+    {
+        var options = SelectedOptions();
+        RunInBackground(Phase.Preview, log =>
+        {
+            Runner.Install(recipe, payload, arguments.Variables, options, dryRun: true, log);
+            Runner.WriteNotes(recipe, log, "Notes:");
+        }, onSuccess: () =>
+        {
+            previewHasChanges = stepsWithChanges.Count > 0;
+            StatusText.Text = previewHasChanges ? "Ready to install" : "Already installed";
+            ShowStepCounts();
+        });
+    }
+
+    void Install()
+    {
+        var options = SelectedOptions();
+        var logPath = Runner.NewLogPath(recipe, "install");
+        RunInBackground(Phase.Installing, log =>
+        {
+            Runner.Install(recipe, payload, arguments.Variables, options, dryRun: false, log, ReportProgress);
+            log.Info("");
+            log.Info($"Log: {logPath}");
+            Runner.WriteNotes(recipe, log, "Notes:");
+        }, logPath, onSuccess: () =>
+        {
+            previewHasChanges = false;
+            StatusText.Text = "Installed";
+            ShowStepCounts();
+            if (recipe.Notes.Count > 0) ShowInfo(Severity.Success, "Installed. See the notes at the end of the log.");
+        });
+    }
+
+    void Uninstall()
+    {
+        RunInBackground(Phase.UninstallPreview, log =>
+        {
+            Runner.Uninstall(recipe, arguments.Variables, dryRun: true, log);
+        }, onSuccess: () =>
+        {
+            var undoCount = changeLines;
+            var keepCount = warningLines;
+            StatusText.Text = undoCount == 0 ? "Nothing to uninstall" : "Ready to uninstall";
+            ShowChangeCounts("to undo");
+            if (undoCount == 0) return;
+
+            var question = $"Uninstall {recipe.Name}?\n\n{undoCount} recorded changes will be undone."
+                + (keepCount == 0 ? "" : $"\n{keepCount} changes that were modified after the install will be kept.");
+            if (MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            {
+                ShowPreview();
+                return;
+            }
+
+            var logPath = Runner.NewLogPath(recipe, "uninstall");
+            RunInBackground(Phase.Uninstalling, log =>
+            {
+                Runner.Uninstall(recipe, arguments.Variables, dryRun: false, log, ReportProgress);
+                log.Info("");
+                log.Info($"Log: {logPath}");
+            }, logPath, onSuccess: () =>
+            {
+                previewHasChanges = false;
+                StatusText.Text = "Uninstalled";
+                ShowChangeCounts("undone");
+                if (warningLines > 0)
+                    ShowInfo(Severity.Warning, $"{warningLines} changes were kept because they were modified after the install. They are listed in yellow.");
+            });
+        });
+    }
+
+    void ReportProgress(int done, int total)
+    {
+        progressDone = done;
+        progressTotal = total;
+    }
+
+    /// <summary>Run work on a background thread with the controls disabled, and show its log.</summary>
+    void RunInBackground(Phase phase, Action<Log> work, string? logPath = null, Action? onSuccess = null)
+    {
+        if (busy) return;
+        busy = true;
+        UpdateControls();
+        if (canChange) HideInfo();
+
+        while (pendingLines.TryDequeue(out _)) { }
+        lines.Clear();
+        Counts.Children.Clear();
+        changeLines = warningLines = errorLines = currentStep = skippedSteps = 0;
+        stepsWithChanges.Clear();
+        progressDone = 0;
+        progressTotal = 0;
+
+        var real = phase is Phase.Installing or Phase.Uninstalling;
+        LogHeading.Text = phase switch
+        {
+            Phase.Preview => "Planned changes",
+            Phase.Installing => "Installation log",
+            Phase.UninstallPreview => "Planned uninstall",
+            _ => "Uninstall log",
+        };
+        StatusText.Text = phase switch
+        {
+            Phase.Preview => "Previewing…",
+            Phase.Installing => "Installing…",
+            Phase.UninstallPreview => "Previewing uninstall…",
+            _ => "Uninstalling…",
+        };
+        Progress.Visibility = Visibility.Visible;
+        Progress.IsIndeterminate = !real;
+        Progress.Value = 0;
+
+        Task.Run(() =>
+        {
+            using var log = new Log(logPath, Collect);
+            try
+            {
+                work(log);
+                return (Ok: true, Message: "");
+            }
+            catch (RecipeException error)
+            {
+                log.Error(error.Message);
+                return (Ok: false, Message: error.Message);
+            }
+            catch (Exception error)
+            {
+                log.Error(error.ToString());
+                return (Ok: false, Message: "Unexpected error. Details are in the log.");
+            }
+        }).ContinueWith(task =>
+        {
+            FlushLog();
+            busy = false;
+            Progress.Visibility = Visibility.Collapsed;
+            if (task.Result.Ok) onSuccess?.Invoke();
+            else
+            {
+                previewHasChanges = false;
+                StatusText.Text = phase is Phase.Preview or Phase.UninstallPreview ? "Preview failed" : "Stopped";
+                ShowInfo(Severity.Error, task.Result.Message);
+            }
+            UpdateControls();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>Receive a log line on the background thread: count it, and queue it for the window.</summary>
+    void Collect(LogLevel level, string text)
+    {
+        var heading = StepHeading.Match(text);
+        if (heading.Success)
+        {
+            currentStep = int.Parse(heading.Groups[1].Value);
+            if (text.Contains("(skipped, option")) skippedSteps++;
+        }
+        switch (level)
+        {
+            case LogLevel.Change:
+                changeLines++;
+                if (currentStep > 0) lock (stepsWithChanges) stepsWithChanges.Add(currentStep);
+                break;
+            case LogLevel.Warning: warningLines++; break;
+            case LogLevel.Error: errorLines++; break;
+        }
+        pendingLines.Enqueue((level, text));
+    }
+
+    /// <summary>Show how many steps change, are unchanged and are skipped, in the colours of the log.</summary>
+    void ShowStepCounts()
+    {
+        var changed = stepsWithChanges.Count;
+        var unchanged = recipe.Steps.Count - changed - skippedSteps;
+        AddCount(changed, changed == 1 ? "step to change" : "steps to change", LogLevel.Change);
+        AddCount(unchanged, "unchanged", LogLevel.Skip);
+        AddCount(skippedSteps, "skipped", LogLevel.Skip);
+        AddCount(warningLines, warningLines == 1 ? "warning" : "warnings", LogLevel.Warning);
+    }
+
+    /// <summary>Show how many recorded changes the uninstall undoes and keeps.</summary>
+    void ShowChangeCounts(string verb)
+    {
+        AddCount(changeLines, verb, LogLevel.Change);
+        AddCount(warningLines, "kept", LogLevel.Warning);
+    }
+
+    void AddCount(int count, string label, LogLevel level)
+    {
+        if (count == 0 && level != LogLevel.Change) return;
+        Counts.Children.Add(new TextBlock
+        {
+            Text = $"{count} {label}",
+            Foreground = CountBrushes[level],
+            FontSize = 12.5,
+            Margin = new Thickness(Counts.Children.Count == 0 ? 0 : 16, 0, 0, 0),
+        });
+    }
+
+    void ShowInfo(Severity severity, string text, string? actionLabel = null, Action? action = null)
+    {
+        var (background, border, icon, iconBrush) = severity switch
+        {
+            Severity.Error => ("#FDE7E9", "#F1BBBC", "", "#C42B1C"),
+            Severity.Success => ("#DFF6DD", "#B7E3B3", "", "#107C10"),
+            _ => ("#FFF4CE", "#F2DE9C", "", "#9D5D00"),
+        };
+        InfoBar.Background = Brush(background);
+        InfoBar.BorderBrush = Brush(border);
+        InfoIcon.Text = icon;
+        InfoIcon.Foreground = Brush(iconBrush);
+        InfoText.Text = text;
+        InfoAction.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
+        if (action != null)
+        {
+            InfoAction.Content = actionLabel;
+            InfoAction.Click -= OnInfoAction;
+            infoAction = action;
+            InfoAction.Click += OnInfoAction;
+        }
+        InfoBar.Visibility = Visibility.Visible;
+    }
+
+    Action? infoAction;
+
+    void OnInfoAction(object sender, RoutedEventArgs e) => infoAction?.Invoke();
+
+    void HideInfo() => InfoBar.Visibility = Visibility.Collapsed;
+
+    void UpdateControls()
+    {
+        var hasRecord = Runner.OpenRecord(recipe, arguments.Variables).Changes.Count > 0;
+        InstallButton.IsEnabled = !busy && canChange && previewHasChanges;
+        UninstallButton.IsEnabled = !busy && canChange && hasRecord;
+        CloseButton.IsEnabled = !busy;
+        foreach (var box in optionBoxes) box.IsEnabled = !busy;
+    }
+
+    /// <summary>Add the waiting log lines to the list, keep the newest line in view, and update the progress bar.</summary>
+    void FlushLog()
+    {
+        if (progressTotal > 0 && !Progress.IsIndeterminate)
+        {
+            Progress.Maximum = progressTotal;
+            Progress.Value = Math.Min(progressDone, progressTotal);
+        }
+        if (pendingLines.IsEmpty) return;
+        while (pendingLines.TryDequeue(out var line)) lines.Add(new LogLine(line.Text, LogBrushes[line.Level]));
+        LogList.ScrollIntoView(lines[lines.Count - 1]);
+    }
+
+    void CopySelectedLines()
+    {
+        var selected = LogList.SelectedItems.Cast<LogLine>().OrderBy(l => lines.IndexOf(l)).Select(l => l.Text);
+        Clipboard.SetText(string.Join(Environment.NewLine, selected));
+    }
+
+    /// <summary>Colours of log lines on the dark log background, as in the console.</summary>
+    static readonly Dictionary<LogLevel, Brush> LogBrushes = new()
+    {
+        [LogLevel.Info] = Brush("#D8D8D8"),
+        [LogLevel.Change] = Brush("#16C60C"),
+        [LogLevel.Skip] = Brush("#8A8A8A"),
+        [LogLevel.Warning] = Brush("#F9F1A5"),
+        [LogLevel.Error] = Brush("#E74856"),
+        [LogLevel.Note] = Brush("#61D6D6"),
+    };
+
+    /// <summary>The same colours, darker, for counts on the light window background.</summary>
+    static readonly Dictionary<LogLevel, Brush> CountBrushes = new()
+    {
+        [LogLevel.Change] = Brush("#107C10"),
+        [LogLevel.Skip] = Brush("#6E6E6E"),
+        [LogLevel.Warning] = Brush("#9D5D00"),
+        [LogLevel.Error] = Brush("#C42B1C"),
+    };
+
+    static Brush Brush(string hex)
+    {
+        var brush = (Brush)new BrushConverter().ConvertFromString(hex)!;
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>
+    /// Open on the monitor under the mouse pointer, centred in its usable
+    /// area, with a size that fits that monitor at its own scaling: at most
+    /// 960 by 680 device-independent units, and less on a small monitor.
+    /// We place the window twice, because moving it to a monitor with
+    /// another scaling makes Windows rescale it once on arrival.
+    /// </summary>
+    void PlaceOnMonitorUnderCursor()
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        GetCursorPos(out var cursor);
+        var monitor = MonitorFromPoint(cursor, MonitorDefaultToNearest);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(monitor, ref info)) return;
+        var scale = GetDpiForMonitor(monitor, 0, out var dpi, out _) == 0 ? dpi / 96.0 : 1.0;
+
+        var work = info.Work;
+        var workWidth = (work.Right - work.Left) / scale;
+        var workHeight = (work.Bottom - work.Top) / scale;
+        var width = Math.Max(MinWidth, Math.Min(960, workWidth * 0.9));
+        var height = Math.Max(MinHeight, Math.Min(680, workHeight * 0.85));
+        var pixelWidth = (int)(width * scale);
+        var pixelHeight = (int)(height * scale);
+        var left = work.Left + (work.Right - work.Left - pixelWidth) / 2;
+        var top = work.Top + (work.Bottom - work.Top - pixelHeight) / 2;
+        for (var i = 0; i < 2; i++)
+            SetWindowPos(handle, IntPtr.Zero, left, top, pixelWidth, pixelHeight, SwpNoZOrder | SwpNoActivate);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct NativePoint
+    {
+        public int X, Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct NativeRect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorInfo
+    {
+        public int Size;
+        public NativeRect Monitor;
+        public NativeRect Work;
+        public uint Flags;
+    }
+
+    const uint MonitorDefaultToNearest = 2;
+    const uint SwpNoZOrder = 0x0004;
+    const uint SwpNoActivate = 0x0010;
+
+    [DllImport("user32.dll")]
+    static extern bool GetCursorPos(out NativePoint point);
+
+    [DllImport("user32.dll")]
+    static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);
+
+    [DllImport("user32.dll")]
+    static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    [DllImport("shcore.dll")]
+    static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    [DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+    [DllImport("kernel32.dll")]
+    static extern bool FreeConsole();
+}

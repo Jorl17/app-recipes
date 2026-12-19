@@ -26,7 +26,7 @@ sealed class JunctionStep : Step
         if (!Directory.Exists(destination))
         {
             if (!context.DryRun) throw new RecipeException($"The junction target {destination} does not exist.");
-            context.Log.Warning($"{destination} does not exist yet. The plan assumes an earlier step creates it.");
+            context.Log.Skip($"{destination}: created by an earlier step");
         }
 
         string? previousTarget = null;

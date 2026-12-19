@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 
 namespace AppRecipes;
 
@@ -51,7 +52,7 @@ sealed class FilesStep : Step
         if (!Directory.Exists(source))
         {
             if (!context.DryRun) throw new RecipeException($"The source folder {source} does not exist.");
-            context.Log.Warning($"{source} does not exist yet. The plan assumes an earlier step creates it.");
+            context.Log.Skip($"{source}: created by an earlier step");
             return;
         }
 
@@ -109,8 +110,16 @@ sealed class FilesStep : Step
             if (readOnly) File.SetAttributes(targetFile, File.GetAttributes(targetFile) | FileAttributes.ReadOnly);
         }
 
-        var verb = context.DryRun ? "would place" : "placed";
-        var summary = $"{source} -> {target} ({mode.ToString().ToLowerInvariant()}): {verb} {placed}, replaced {replaced}, identical copies turned into links {relinked}, already in place {skipped}, kept as changed by later steps {kept}";
+        var dry = context.DryRun;
+        var parts = new[]
+        {
+            (placed, dry ? "to place" : "placed"),
+            (replaced, dry ? "to replace" : "replaced"),
+            (relinked, dry ? "identical copies to link" : "identical copies linked"),
+            (skipped, "already in place"),
+            (kept, "kept as changed by later steps"),
+        }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1:N0} {p.Item2}").ToList();
+        var summary = $"{target}: {(parts.Count == 0 ? "no files" : string.Join(", ", parts))} ({mode.ToString().ToLowerInvariant()}s from {source})";
         if (placed + replaced + relinked > 0) context.Log.Change(summary);
         else context.Log.Skip(summary);
     }

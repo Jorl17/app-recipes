@@ -181,31 +181,3 @@ sealed class InstallContext
 
     public string ExpandPath(string text) => Path.GetFullPath(Expand(text));
 }
-
-/// <summary>Writes progress to the console and to a log file.</summary>
-sealed class Log : IDisposable
-{
-    readonly StreamWriter? file;
-
-    public Log(string? filePath)
-    {
-        if (filePath != null) file = new StreamWriter(filePath, append: false) { AutoFlush = true };
-    }
-
-    public void Info(string message) => Write(message, ConsoleColor.Gray);
-    public void Change(string message) => Write(message, ConsoleColor.Green);
-    public void Skip(string message) => Write(message, ConsoleColor.DarkGray);
-    public void Warning(string message) => Write("WARNING: " + message, ConsoleColor.Yellow);
-    public void Error(string message) => Write("ERROR: " + message, ConsoleColor.Red);
-
-    void Write(string message, ConsoleColor color)
-    {
-        var previous = Console.ForegroundColor;
-        Console.ForegroundColor = color;
-        Console.WriteLine(message);
-        Console.ForegroundColor = previous;
-        file?.WriteLine($"{DateTime.Now:HH:mm:ss} {message}");
-    }
-
-    public void Dispose() => file?.Dispose();
-}

@@ -5,7 +5,8 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>10</LangVersion>
     <Nullable>enable</Nullable>
-    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>AppRecipes</AssemblyName>
     <RootNamespace>AppRecipes</RootNamespace>
     <Version>0.1.0</Version>
@@ -13,6 +14,7 @@
 
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 
