@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AppRecipes;
@@ -60,6 +61,12 @@ sealed class InstallContext
     }
 
     public void RecordChange(Change change) => Record?.Add(change);
+
+    /// <summary>Return true when the record has a file that we linked or copied to this path and have not undone.</summary>
+    public bool PlacedByThisInstall(string path) =>
+        Record != null && Record.Changes.Any(c =>
+            (c.ParsedKind == ChangeKind.FileLinked || c.ParsedKind == ChangeKind.FileCopied)
+            && string.Equals(c.Path, path, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Create a folder and any missing folders above it, and record each one

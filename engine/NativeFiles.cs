@@ -40,6 +40,21 @@ static class NativeFiles
             throw new IOException($"Could not create the hard link {linkPath} -> {existingPath}: {LastError()}");
     }
 
+    /// <summary>Return true when both paths are on the same volume. The paths do not need to exist.</summary>
+    public static bool OnSameVolume(string a, string b) =>
+        string.Equals(VolumeOf(a), VolumeOf(b), StringComparison.OrdinalIgnoreCase);
+
+    static string VolumeOf(string path)
+    {
+        var buffer = new System.Text.StringBuilder(1024);
+        if (!GetVolumePathNameW(Path.GetFullPath(path), buffer, buffer.Capacity))
+            throw new IOException($"Could not find the volume of {path}: {LastError()}");
+        return buffer.ToString();
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool GetVolumePathNameW(string fileName, System.Text.StringBuilder volumePath, int length);
+
     public static FileIdentity GetIdentity(string path)
     {
         using var handle = Open(path, access: 0, FileFlagBackupSemantics);

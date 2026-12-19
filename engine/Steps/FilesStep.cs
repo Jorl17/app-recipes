@@ -56,6 +56,9 @@ sealed class FilesStep : Step
             return;
         }
 
+        if (mode == PlaceMode.Link && !NativeFiles.OnSameVolume(source, target))
+            throw new RecipeException($"{source} and {target} are on different drives. Hard links only work within one drive.");
+
         int placed = 0, skipped = 0, replaced = 0, kept = 0, relinked = 0;
         foreach (var sourceFile in PathSafety.FilesWithoutFollowingLinks(source))
         {
@@ -75,8 +78,12 @@ sealed class FilesStep : Step
                 {
                     relinked++;
                     if (context.DryRun) continue;
-                    NativeFiles.DeleteLink(targetFile);
+                    // A file we placed earlier can go. Someone else's file
+                    // goes to the backups, so the uninstall puts it back.
+                    if (context.PlacedByThisInstall(targetFile)) NativeFiles.DeleteLink(targetFile);
+                    else context.RemoveForReplacement(targetFile);
                     NativeFiles.CreateHardLink(targetFile, sourceFile);
+                    RecordLink(context, targetFile);
                     continue;
                 }
                 if (existing == ExistingFiles.Keep)
@@ -99,8 +106,7 @@ sealed class FilesStep : Step
             if (mode == PlaceMode.Link)
             {
                 NativeFiles.CreateHardLink(targetFile, sourceFile);
-                var identity = NativeFiles.GetIdentity(targetFile);
-                context.RecordChange(new Change { Kind = nameof(ChangeKind.FileLinked), Path = targetFile, Volume = identity.Volume, Index = identity.Index });
+                RecordLink(context, targetFile);
             }
             else
             {
@@ -122,6 +128,12 @@ sealed class FilesStep : Step
         var summary = $"{target}: {(parts.Count == 0 ? "no files" : string.Join(", ", parts))} ({mode.ToString().ToLowerInvariant()}s from {source})";
         if (placed + replaced + relinked > 0) context.Log.Change(summary);
         else context.Log.Skip(summary);
+    }
+
+    static void RecordLink(InstallContext context, string targetFile)
+    {
+        var identity = NativeFiles.GetIdentity(targetFile);
+        context.RecordChange(new Change { Kind = nameof(ChangeKind.FileLinked), Path = targetFile, Volume = identity.Volume, Index = identity.Index });
     }
 
     bool IsAlreadyPlaced(string sourceFile, string targetFile) => mode switch
