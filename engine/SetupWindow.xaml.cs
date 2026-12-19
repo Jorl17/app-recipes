@@ -34,6 +34,7 @@ public partial class SetupWindow : Window
         UninstallPreview,
         Uninstalling,
         BackingUp,
+        Unpacking,
     }
 
     /// <summary>The kinds of notification bar, as in Windows.</summary>
@@ -62,6 +63,7 @@ public partial class SetupWindow : Window
     readonly string payload;
     readonly Arguments arguments;
     readonly string[] originalArgs;
+    readonly PackedSetup? packed;
     readonly bool canChange;
 
     readonly List<CheckBox> optionBoxes = new();
@@ -79,7 +81,7 @@ public partial class SetupWindow : Window
     readonly HashSet<int> stepsWithChanges = new();
 
     /// <summary>Open the window. Called from Main when there are no arguments, or with --gui.</summary>
-    public static int Run(string[] args)
+    internal static int Run(string[] args, PackedSetup? packed)
     {
         // Started by a double-click, Windows gave this console program a
         // console window. The setup window replaces it.
@@ -87,18 +89,9 @@ public partial class SetupWindow : Window
         var application = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
         var guiArgs = args.Contains("--gui") ? args : args.Append("--gui").ToArray();
 
-        Arguments arguments;
-        Recipe recipe;
-        try
-        {
-            arguments = Arguments.Parse(args);
-            (recipe, _) = Program.LoadRecipe(arguments);
-        }
-        catch (RecipeException error)
-        {
-            MessageBox.Show(error.Message, "AppRecipes", MessageBoxButton.OK, MessageBoxImage.Error);
-            return 1;
-        }
+        var arguments = Arguments.Parse(args);
+        if (packed != null) arguments.UsePackedSetup(packed);
+        var (recipe, _) = Program.LoadRecipe(arguments);
 
         // Ask for administrator rights once, when the window opens, so that an
         // install never stops halfway at a prompt.
@@ -109,12 +102,13 @@ public partial class SetupWindow : Window
             canChange = false;
         }
 
-        var window = new SetupWindow(recipe, Program.PayloadFor(recipe, arguments), arguments, guiArgs, canChange);
+        var window = new SetupWindow(recipe, Program.PayloadFor(recipe, arguments), arguments, guiArgs, canChange, packed);
         return application.Run(window);
     }
 
-    SetupWindow(Recipe recipe, string payload, Arguments arguments, string[] originalArgs, bool canChange)
+    SetupWindow(Recipe recipe, string payload, Arguments arguments, string[] originalArgs, bool canChange, PackedSetup? packed)
     {
+        this.packed = packed;
         this.recipe = recipe;
         this.payload = payload;
         this.arguments = arguments;
@@ -146,7 +140,11 @@ public partial class SetupWindow : Window
         CloseButton.Click += (_, _) => Close();
         flushTimer.Tick += (_, _) => FlushLog();
         flushTimer.Start();
-        Loaded += (_, _) => ShowPreview();
+        Loaded += (_, _) =>
+        {
+            if (packed == null) ShowPreview();
+            else RunInBackground(Phase.Unpacking, log => packed.ExtractPayload(log, ReportProgress), onSuccess: ShowPreview);
+        };
         Closing += (_, e) =>
         {
             if (!busy) return;
@@ -317,13 +315,14 @@ public partial class SetupWindow : Window
         progressDone = 0;
         progressTotal = 0;
 
-        var real = phase is Phase.Installing or Phase.Uninstalling;
+        var real = phase is Phase.Installing or Phase.Uninstalling or Phase.Unpacking;
         LogHeading.Text = phase switch
         {
             Phase.Preview => "Planned changes",
             Phase.Installing => "Installation log",
             Phase.UninstallPreview => "Planned uninstall",
             Phase.BackingUp => "Save backup",
+            Phase.Unpacking => "Unpacking",
             _ => "Uninstall log",
         };
         StatusText.Text = phase switch
@@ -332,6 +331,7 @@ public partial class SetupWindow : Window
             Phase.Installing => "Installing…",
             Phase.UninstallPreview => "Previewing uninstall…",
             Phase.BackingUp => "Backing up saves…",
+            Phase.Unpacking => "Unpacking…",
             _ => "Uninstalling…",
         };
         Progress.Visibility = Visibility.Visible;
@@ -369,6 +369,7 @@ public partial class SetupWindow : Window
                 {
                     Phase.Preview or Phase.UninstallPreview => "Preview failed",
                     Phase.BackingUp => "Backup failed",
+                    Phase.Unpacking => "Unpacking failed",
                     _ => "Stopped",
                 };
                 ShowInfo(Severity.Error, task.Result.Message);

@@ -220,6 +220,66 @@ try {
     $output = & $Engine uninstall $nestedPath --set "Root=$root" --yes 2>&1 | Out-String
     Check "uninstalling a clean install removes everything it created" ($LASTEXITCODE -eq 0 -and @(Get-ChildItem "$root\Clean" -Force).Count -eq 0)
 
+    # Pack: one setup file with the engine, the recipe folder and the payload.
+    # We pack a copy of the sample recipe without its registry steps, with a
+    # private folder next to it that must stay out of the setup.
+    $packRecipeDir = "$root\pack-recipe"
+    New-Item -ItemType Directory -Force "$packRecipeDir\private" | Out-Null
+    Set-Content "$packRecipeDir\private\key.txt" $secret
+    $packRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $packRecipe.name = 'Sample packed'
+    $packRecipe.steps = @($packRecipe.steps | Where-Object { $_.kind -ne 'registry' })
+    $packRecipe | ConvertTo-Json -Depth 5 | Set-Content "$packRecipeDir\recipe.json"
+    Set-Content "$packRecipeDir\readme.txt" "notes"
+    $setup = "$root\setup.exe"
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
+    Check "pack writes a setup file" ($LASTEXITCODE -eq 0 -and (Test-Path $setup))
+
+    # Read the archive out of the setup file and list its entries.
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $bytes = [IO.File]::ReadAllBytes($setup)
+    $zipStart = [BitConverter]::ToInt64($bytes, $bytes.Length - 32)
+    $zipLength = [BitConverter]::ToInt64($bytes, $bytes.Length - 24)
+    $marker = [Text.Encoding]::ASCII.GetString($bytes, $bytes.Length - 16, 16)
+    $zipBytes = New-Object byte[] $zipLength
+    [Array]::Copy($bytes, $zipStart, $zipBytes, 0, $zipLength)
+    $archive = New-Object IO.Compression.ZipArchive (New-Object IO.MemoryStream (, $zipBytes))
+    $names = @($archive.Entries | ForEach-Object FullName)
+    $archive.Dispose()
+    Check "the setup ends with the pack marker" ($marker -eq 'APPRECIPES-PACK1')
+    Check "the setup contains the recipe, its other files and the payload" (
+        ($names -contains 'recipe/recipe.json') -and ($names -contains 'recipe/readme.txt') -and
+        ($names -contains 'payload/mods/plugins/mod.asi') -and ($names -contains 'manifest.txt'))
+    Check "the setup leaves out the private folder" (-not ($names | Where-Object { $_ -like '*private*' }))
+    $result = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
+    Check "pack never overwrites a file" ($LASTEXITCODE -ne 0)
+
+    # A damaged setup file stops with a clear message and leaves nothing unpacked.
+    $damaged = "$root\damaged.exe"
+    $copy = [byte[]]$bytes.Clone()
+    $copy[$zipStart + 60] = $copy[$zipStart + 60] -bxor 0xFF
+    [IO.File]::WriteAllBytes($damaged, $copy)
+    $unpackedBeforeDamaged = @(Get-ChildItem (Join-Path $stateDirectory 'unpack') -Directory -ErrorAction SilentlyContinue).Count
+    $output = & $damaged --set "Root=$root\damaged-root" --no-options --dry-run 2>&1 | Out-String
+    Check "a damaged setup file stops with a clear message" ($LASTEXITCODE -eq 1 -and $output -match 'damaged')
+    Check "a damaged setup file leaves nothing unpacked" (@(Get-ChildItem (Join-Path $stateDirectory 'unpack') -Directory -ErrorAction SilentlyContinue).Count -eq $unpackedBeforeDamaged)
+
+    # Install with the setup file into a new location, then uninstall.
+    $unpackRoot = Join-Path $stateDirectory 'unpack'
+    $unpackedBefore = @(Get-ChildItem $unpackRoot -Directory -ErrorAction SilentlyContinue).Count
+    $packRoot = "$root\packed"
+    New-Item -ItemType Directory -Force "$packRoot\Original\data" | Out-Null
+    Copy-Item "$root\Original\*" "$packRoot\Original" -Recurse -Force
+    $output = & $setup --set "Root=$packRoot" --set "Secrets=$root\private" --no-options --yes 2>&1 | Out-String
+    Check "the setup file installs" ($LASTEXITCODE -eq 0 -and (Test-Path "$packRoot\Build\plugins\mod.asi"))
+    Check "the installed file is the only name left after the unpacked folder is deleted" ((& fsutil hardlink list "$packRoot\Build\plugins\mod.asi" | Measure-Object).Count -eq 1)
+    Check "the setup file deletes its unpacked folder" (@(Get-ChildItem $unpackRoot -Directory -ErrorAction SilentlyContinue).Count -eq $unpackedBefore)
+    $output = & $setup --set "Root=$packRoot" --set "Secrets=$root\private" --no-options --yes 2>&1 | Out-String
+    Check "the setup file runs again" ($LASTEXITCODE -eq 0)
+    $output = & $setup uninstall --set "Root=$packRoot" --yes 2>&1 | Out-String
+    Check "the uninstall from the setup file removes what it installed" (
+        $LASTEXITCODE -eq 0 -and -not (Test-Path "$packRoot\Build") -and -not (Test-Path "$packRoot\Base") -and (Test-Path "$packRoot\Original\game.exe"))
+
     # Uninstall. First we set three traps that it must not fall into.
     Set-Content "$root\Saves\slot1.sav" "played more"
     Set-ItemProperty "HKCU:\Software\AppRecipesTest\Sample" -Name InstallDir -Value "changed by the user"

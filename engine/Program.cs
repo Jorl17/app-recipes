@@ -14,6 +14,7 @@ Usage:
               [--option <id>]... [--no-options] [--dry-run] [--yes]
   AppRecipes uninstall [recipe.json] [--set Name=Value]... [--dry-run] [--yes]
   AppRecipes backup-saves [recipe.json] [--set Name=Value]... [--to <folder>]
+  AppRecipes pack [recipe.json] [--payload <folder>] --out <setup.exe>
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
 
 Without arguments, or with --gui, we open the setup window. Without a
@@ -26,30 +27,54 @@ install recorded, and only those that are still as we left them.
 
 backup-saves copies the save and settings folders that the recipe lists
 into a new folder named after the date and time, and checks every copy.
-Without --to, we use the recipe's saveBackupFolder.";
+Without --to, we use the recipe's saveBackupFolder.
+
+pack writes one setup file with this program, the recipe folder and the
+payload, without the recipe's private folder. Started without a recipe
+path, the setup file uses the recipe inside it.";
 
     [STAThread]
     static int Main(string[] args)
     {
-        if (args.Length == 0 || args.Contains("--gui")) return SetupWindow.Run(args);
-
+        var gui = args.Length == 0 || args.Contains("--gui");
+        PackedSetup? packed = null;
         try
         {
-            return RunCommandLine(args);
+            packed = Pack.OpenSelf();
+            if (gui) return SetupWindow.Run(args, packed);
+            return RunCommandLine(args, packed);
         }
-        catch (RecipeException error)
+        catch (Exception error) when (error is RecipeException or IOException)
         {
-            Log.ToConsole(LogLevel.Error, "ERROR: " + error.Message);
+            if (gui) System.Windows.MessageBox.Show(error.Message, "AppRecipes", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            else Log.ToConsole(LogLevel.Error, "ERROR: " + error.Message);
             return 1;
         }
         finally
         {
+            RemoveUnpackedFolder(packed, gui);
             if (Environment.UserInteractive && args.Contains("--pause-at-end"))
             {
                 Console.WriteLine();
                 Console.WriteLine("Press any key to close.");
                 Console.ReadKey(true);
             }
+        }
+    }
+
+    /// <summary>Delete the folder that a packed setup unpacked into. When that fails, we say where it is.</summary>
+    static void RemoveUnpackedFolder(PackedSetup? packed, bool gui)
+    {
+        if (packed == null) return;
+        try
+        {
+            packed.Dispose();
+        }
+        catch (Exception error) when (error is RecipeException or IOException or UnauthorizedAccessException)
+        {
+            var message = $"Could not delete the unpacked setup in {packed.Folder}: {error.Message}";
+            if (gui) System.Windows.MessageBox.Show(message, "AppRecipes", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            else Log.ToConsole(LogLevel.Warning, message);
         }
     }
 
@@ -65,9 +90,10 @@ Without --to, we use the recipe's saveBackupFolder.";
     public static string PayloadFor(Recipe recipe, Arguments arguments) =>
         Path.GetFullPath(arguments.PayloadDirectory ?? Path.Combine(recipe.RecipeDirectory, "payload"));
 
-    static int RunCommandLine(string[] args)
+    static int RunCommandLine(string[] args, PackedSetup? packed)
     {
         var arguments = Arguments.Parse(args);
+        if (packed != null) arguments.UsePackedSetup(packed);
         if (arguments.ShowHelp)
         {
             Console.WriteLine(Usage);
@@ -78,6 +104,12 @@ Without --to, we use the recipe's saveBackupFolder.";
         switch (arguments.Command)
         {
             case Command.Uninstall: return Uninstall(recipe, recipePath, arguments);
+            case Command.Pack:
+                if (packed != null) throw new RecipeException("Run pack with the plain AppRecipes.exe, not with a packed setup.");
+                if (arguments.Output == null) throw new RecipeException("Give the setup file to write with --out.");
+                using (var packLog = new Log(null, Log.ToConsole))
+                    Pack.Create(recipe, recipePath, PayloadFor(recipe, arguments), arguments.Output, packLog);
+                return 0;
             case Command.BackupSaves:
                 using (var backupLog = new Log(null, Log.ToConsole))
                     SaveBackup.Run(recipe, arguments.Variables, arguments.BackupFolder, backupLog);
@@ -94,6 +126,7 @@ Without --to, we use the recipe's saveBackupFolder.";
         Console.WriteLine("Plan (nothing has been changed yet):");
         using (var planLog = new Log(null, Log.ToConsole))
         {
+            packed?.ExtractPayload(planLog, null);
             Runner.Install(recipe, payload, arguments.Variables, options, dryRun: true, planLog);
             Runner.WriteNotes(recipe, planLog, "Notes for this install:");
         }
@@ -184,6 +217,14 @@ sealed class Arguments
     public bool ShowHelp { get; private set; }
     public Command Command { get; private set; } = Command.Install;
     public string? BackupFolder { get; private set; }
+    public string? Output { get; private set; }
+
+    /// <summary>Use the recipe and payload of a packed setup, unless the arguments name others.</summary>
+    public void UsePackedSetup(PackedSetup packed)
+    {
+        RecipePath ??= packed.RecipePath;
+        PayloadDirectory ??= packed.PayloadDirectory;
+    }
 
     public static Arguments Parse(string[] args)
     {
@@ -199,6 +240,11 @@ sealed class Arguments
             result.Command = Command.BackupSaves;
             first = 1;
         }
+        else if (args.Length > 0 && args[0].Equals("pack", StringComparison.OrdinalIgnoreCase))
+        {
+            result.Command = Command.Pack;
+            first = 1;
+        }
         for (var i = first; i < args.Length; i++)
         {
             string Next() => i + 1 < args.Length ? args[++i] : throw new RecipeException($"{args[i]} needs a value.");
@@ -206,6 +252,7 @@ sealed class Arguments
             {
                 case "--payload": result.PayloadDirectory = Next(); break;
                 case "--to": result.BackupFolder = Next(); break;
+                case "--out": result.Output = Next(); break;
                 case "--option": result.Options.Add(Next()); break;
                 case "--no-options": result.NoOptions = true; break;
                 case "--dry-run": result.DryRun = true; break;
@@ -234,4 +281,5 @@ enum Command
     Install,
     Uninstall,
     BackupSaves,
+    Pack,
 }
