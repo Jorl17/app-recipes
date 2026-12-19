@@ -85,10 +85,23 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
 ";
 
     /// <summary>Files that are compressed already. Compressing them again takes time and saves almost nothing.</summary>
-    static readonly HashSet<string> StoredExtensions = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// Choose how to store a file in the archive. We compress the first
+    /// megabyte with the fast level, and store the file uncompressed when that
+    /// saves less than a tenth, as for music, video and archives. Compressing
+    /// such files costs time and saves almost nothing.
+    /// </summary>
+    static CompressionLevel CompressionFor(string file)
     {
-        ".zip", ".7z", ".rar", ".gz", ".cab", ".png", ".jpg", ".jpeg", ".mp3", ".ogg", ".mp4", ".webm", ".bik", ".usm", ".xwb",
-    };
+        const int SampleSize = 1 << 20;
+        var sample = new byte[SampleSize];
+        int read;
+        using (var input = File.OpenRead(file)) read = input.Read(sample, 0, SampleSize);
+        if (read == 0) return CompressionLevel.NoCompression;
+        var compressed = new MemoryStream();
+        using (var deflate = new DeflateStream(compressed, CompressionLevel.Fastest, leaveOpen: true)) deflate.Write(sample, 0, read);
+        return compressed.Length > read * 0.9 ? CompressionLevel.NoCompression : CompressionLevel.Fastest;
+    }
 
     /// <summary>
     /// Write a packed setup for the recipe and its payload to the output
@@ -194,8 +207,7 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
             var progress = new DataProgress(entries.Sum(e => new FileInfo(e.File).Length), log);
             foreach (var (name, file) in entries)
             {
-                var level = StoredExtensions.Contains(Path.GetExtension(file)) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
-                var entry = archive.CreateEntry(name, level);
+                var entry = archive.CreateEntry(name, CompressionFor(file));
                 entry.LastWriteTime = File.GetLastWriteTime(file);
                 using (var input = File.OpenRead(file))
                 using (var entryStream = entry.Open())
