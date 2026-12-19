@@ -49,6 +49,9 @@ static class Recorder
         var setValues = new Dictionary<int, HashSet<(string Key, string Name)>>();
         var deletedValues = new Dictionary<int, HashSet<(string Key, string Name)>>();
         var gate = new object();
+        var keyNames = new Dictionary<ulong, string>();
+        // A key with a name in the event, or the handle until we know the name.
+        static string Key(ulong handle, string? name) => string.IsNullOrEmpty(name) ? "#" + handle.ToString("x") : name!;
         void Add<T>(Dictionary<int, HashSet<T>> map, int process, T item)
         {
             lock (gate)
@@ -58,6 +61,7 @@ static class Recorder
             }
         }
 
+        PlaceKernelTraceControl();
         using var session = new TraceEventSession(KernelTraceEventParser.KernelSessionName);
         session.EnableKernelProvider(
             // With the thread events, TraceEvent can tell which process each file event came from.
@@ -74,8 +78,15 @@ static class Recorder
                 Add(written, e.ProcessID, e.FileName);
         };
         kernel.FileIODelete += e => { if (!string.IsNullOrEmpty(e.FileName)) Add(deleted, e.ProcessID, e.FileName); };
-        kernel.RegistrySetValue += e => { if (!string.IsNullOrEmpty(e.KeyName)) Add(setValues, e.ProcessID, (e.KeyName, e.ValueName ?? "")); };
-        kernel.RegistryDeleteValue += e => { if (!string.IsNullOrEmpty(e.KeyName)) Add(deletedValues, e.ProcessID, (e.KeyName, e.ValueName ?? "")); };
+        // In a live recording, Windows gives the set and delete events only a
+        // handle for the key. The key names come from the events for loading
+        // a key and from the list of loaded keys at the end of the recording.
+        kernel.RegistrySetValue += e => Add(setValues, e.ProcessID, (Key(e.KeyHandle, e.KeyName), e.ValueName ?? ""));
+        kernel.RegistryDeleteValue += e => Add(deletedValues, e.ProcessID, (Key(e.KeyHandle, e.KeyName), e.ValueName ?? ""));
+        void Name(RegistryTraceData e) { if (!string.IsNullOrEmpty(e.KeyName)) lock (gate) keyNames[e.KeyHandle] = e.KeyName; }
+        kernel.RegistryKCBCreate += Name;
+        kernel.RegistryKCBRundownBegin += Name;
+        kernel.RegistryKCBRundownEnd += Name;
         var reader = new Thread(() => session.Source.Process()) { IsBackground = true };
         reader.Start();
         Thread.Sleep(1000);
@@ -107,18 +118,24 @@ static class Recorder
         log.Info($"Recorded {recorded.Count} processes: the installer, the processes it started, and {windowsInstaller.Count} of the Windows Installer service");
 
         IEnumerable<T> Of<T>(Dictionary<int, HashSet<T>> map) => map.Where(p => recorded.Contains(p.Key)).SelectMany(p => p.Value).Distinct();
+        string KeyName(string key) =>
+            key.StartsWith("#") && keyNames.TryGetValue(Convert.ToUInt64(key.Substring(1), 16), out var name) ? name : key;
+        List<Dictionary<string, object>> Values(Dictionary<int, HashSet<(string Key, string Name)>> map) => Of(map)
+            .Select(v => (Key: KeyName(v.Key), v.Name)).Distinct()
+            .Select(v => new Dictionary<string, object> { ["key"] = v.Key, ["name"] = v.Name }).ToList();
         var recording = new Dictionary<string, object>
         {
             ["installer"] = installer,
             ["files"] = new Dictionary<string, object>
             {
-                ["written"] = Of(written).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
+                // Creating a folder also counts as a write, so we leave out the folders.
+                ["written"] = Of(written).Where(f => !Directory.Exists(f)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
                 ["deleted"] = Of(deleted).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
             },
             ["registry"] = new Dictionary<string, object>
             {
-                ["set"] = Of(setValues).Select(v => new Dictionary<string, object> { ["key"] = v.Key, ["name"] = v.Name }).ToList(),
-                ["deleted"] = Of(deletedValues).Select(v => new Dictionary<string, object> { ["key"] = v.Key, ["name"] = v.Name }).ToList(),
+                ["set"] = Values(setValues),
+                ["deleted"] = Values(deletedValues),
             },
             ["temporaryFolders"] = new List<string>
             {
@@ -134,6 +151,26 @@ static class Recorder
         log.Change($"Recording: {recordingPath}");
         RecordingDraft.Run(recordingPath, Path.Combine(output, "draft"), name, log);
         return process.ExitCode;
+    }
+
+    /// <summary>
+    /// Put KernelTraceControl.dll, which is embedded in this program, where
+    /// TraceEvent loads it from to start a kernel trace: in amd64\ or x86\
+    /// next to the TraceEvent library file. Costura writes that library file
+    /// to a temporary folder (CreateTemporaryAssemblies in FodyWeavers.xml).
+    /// </summary>
+    static void PlaceKernelTraceControl()
+    {
+        var library = typeof(TraceEventSession).Assembly.Location;
+        if (string.IsNullOrEmpty(library)) throw new InvalidOperationException("The TraceEvent library was loaded without a file.");
+        var architecture = Environment.Is64BitProcess ? "amd64" : "x86";
+        var target = Path.Combine(Path.GetDirectoryName(library)!, architecture, "KernelTraceControl.dll");
+        if (File.Exists(target)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        using var resource = typeof(Recorder).Assembly.GetManifestResourceStream($"KernelTraceControl.{architecture}.dll")!;
+        var partial = target + ".partial";
+        using (var file = new FileStream(partial, FileMode.Create, FileAccess.Write)) resource.CopyTo(file);
+        File.Move(partial, target);
     }
 
     /// <summary>The installer and every process that it, or one of its processes, started.</summary>

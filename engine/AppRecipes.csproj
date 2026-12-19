@@ -40,4 +40,9 @@
     <PackageReference Include="SharpZipLib" Version="1.4.2" />
   </ItemGroup>
 
+  <!-- TraceEvent loads KernelTraceControl.dll from amd64\ or x86\ next to its own library file. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(NuGetPackageRoot)microsoft.diagnostics.tracing.traceevent\4.0.2\build\native\amd64\KernelTraceControl.dll" LogicalName="KernelTraceControl.amd64.dll" Visible="false" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)microsoft.diagnostics.tracing.traceevent\4.0.2\build\native\x86\KernelTraceControl.dll" LogicalName="KernelTraceControl.x86.dll" Visible="false" />
+  </ItemGroup>
 </Project>

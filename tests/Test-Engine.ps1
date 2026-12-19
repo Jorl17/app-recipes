@@ -617,18 +617,22 @@ try {
 
     # Recording an installer. Windows allows the kernel trace only to
     # administrators, so without administrator rights we check the message.
+    # The draft leaves out temporary folders, so the test installer writes
+    # outside the temporary folder.
     $fakeInstaller = "$root\installer\setup.cmd"
-    New-Item -ItemType Directory -Force "$root\installer", "$root\installed-by-recording" | Out-Null
+    $installedByRecording = "$env:LOCALAPPDATA\AppRecipesRecordTest"
+    Remove-Item $installedByRecording -Recurse -Force -ErrorAction SilentlyContinue
+    New-Item -ItemType Directory -Force "$root\installer" | Out-Null
     Set-Content $fakeInstaller @"
 @echo off
-mkdir "$root\installed-by-recording\plugins" 2>nul
-echo recorded> "$root\installed-by-recording\plugins\recorded.asi"
-reg add HKCU\Software\AppRecipesTest\Installer /v Path /d "$root\installed-by-recording" /f >nul
+mkdir "$installedByRecording\plugins" 2>nul
+echo recorded> "$installedByRecording\plugins\recorded.asi"
+reg add HKCU\Software\AppRecipesTest\Installer /v Path /d "$installedByRecording" /f >nul
 "@
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $output = & $Engine record --out "$root\recording" -- $fakeInstaller 2>&1 | Out-String
     if (-not $isAdmin) {
-        Check "recording without administrator rights stops with a message" ($LASTEXITCODE -ne 0 -and $output -match 'administrator rights' -and -not (Test-Path "$root\installed-by-recording\plugins"))
+        Check "recording without administrator rights stops with a message" ($LASTEXITCODE -ne 0 -and $output -match 'administrator rights' -and -not (Test-Path $installedByRecording))
     } else {
         $recordedDraft = Get-Content "$root\recording\draft\recipe.json" -Raw -ErrorAction SilentlyContinue
         Check "recording an installer puts the files of it and of the programs it starts in the draft" (
@@ -636,6 +640,7 @@ reg add HKCU\Software\AppRecipesTest\Installer /v Path /d "$root\installed-by-re
         Check "recording an installer leaves out writes of other programs" ($recordedDraft -notmatch 'AppData\\\\Local\\\\AppRecipes\\\\logs')
     }
     Remove-Item 'HKCU:\Software\AppRecipesTest\Installer' -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $installedByRecording -Recurse -Force -ErrorAction SilentlyContinue
     cmd /c rmdir "$modded\SAVE" | Out-Null
 
     # Download: fetch a zip archive once, check its SHA-256, unpack it, and place its files.
