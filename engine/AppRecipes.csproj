@@ -11,6 +11,10 @@
     <AssemblyName>AppRecipes</AssemblyName>
     <RootNamespace>AppRecipes</RootNamespace>
     <Version>0.1.0</Version>
+    <Product>AppRecipes</Product>
+    <Company>João Ricardo Lourenço</Company>
+    <Authors>João Ricardo Lourenço</Authors>
+    <Copyright>João Ricardo Lourenço</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

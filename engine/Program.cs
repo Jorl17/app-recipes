@@ -52,6 +52,7 @@ to the private folder, not into the recipe.";
     static int Main(string[] args)
     {
         var gui = args.Length == 0 || args.Contains("--gui");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => WriteCrashLog(e.ExceptionObject as Exception, gui);
         if (!gui) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         PackedSetup? packed = null;
         // Folders that a setup left behind when it was killed or crashed.
@@ -70,7 +71,8 @@ to the private folder, not into the recipe.";
         }
         catch (Exception error) when (error is RecipeException or IOException)
         {
-            if (gui) System.Windows.MessageBox.Show(error.Message, "AppRecipes", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            if (gui && Environment.GetEnvironmentVariable("APPRECIPES_MONITOR") != null) WriteCrashLog(error, gui);
+            else if (gui) System.Windows.MessageBox.Show(error.Message, "AppRecipes", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
             else Log.ToConsole(LogLevel.Error, "ERROR: " + error.Message);
             return 1;
         }
@@ -83,6 +85,30 @@ to the private folder, not into the recipe.";
                 Console.WriteLine("Press any key to close.");
                 Console.ReadKey(true);
             }
+        }
+    }
+
+    /// <summary>
+    /// Write an unexpected error to a crash log in
+    /// %LOCALAPPDATA%\AppRecipes\logs, and tell the person where it is,
+    /// so an error never ends the program without a trace.
+    /// </summary>
+    public static void WriteCrashLog(Exception? error, bool gui)
+    {
+        try
+        {
+            var folder = Path.Combine(InstallRecord.StateDirectory, "logs");
+            Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, $"crash_{DateTime.Now:yyyy-MM-dd_HHmmss_fff}.log");
+            File.WriteAllText(file, error?.ToString() ?? "Unknown error");
+            var message = $"AppRecipes stopped because of an unexpected error. The details are in {file}.";
+            // With APPRECIPES_MONITOR set, someone uses the other screens, so we only write the log.
+            var quiet = Environment.GetEnvironmentVariable("APPRECIPES_MONITOR") != null;
+            if (gui && !quiet) System.Windows.MessageBox.Show(message, "AppRecipes", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            else Console.Error.WriteLine(message);
+        }
+        catch (Exception)
+        {
         }
     }
 
