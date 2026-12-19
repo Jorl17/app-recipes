@@ -54,6 +54,8 @@ to the private folder, not into the recipe.";
         var gui = args.Length == 0 || args.Contains("--gui");
         if (!gui) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         PackedSetup? packed = null;
+        // Folders that a setup left behind when it was killed or crashed.
+        using (var cleanupLog = gui ? null : new Log(null, Log.ToConsole)) PackedSetup.RemoveStaleFolders(cleanupLog);
         try
         {
             var tool = InstalledTool.Find();

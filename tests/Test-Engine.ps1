@@ -299,6 +299,22 @@ try {
     $output = & $splitSetup --dry-run 2>&1 | Out-String
     Check "without its zip file, the program does not act as a setup" ($LASTEXITCODE -ne 0 -and $output -match 'No recipe')
 
+    # Unpack folders left by a setup that was killed: we delete exactly those whose lock nobody holds.
+    $unpackRoot = Join-Path $stateDirectory 'unpack'
+    $tag = [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $stale = "$unpackRoot\test-stale-$tag"; $active = "$unpackRoot\test-active-$tag"
+    $fresh = "$unpackRoot\test-fresh-$tag"; $old = "$unpackRoot\test-old-$tag"
+    foreach ($folder in $stale, $active, $fresh, $old) { New-Item -ItemType Directory -Force "$folder\payload" | Out-Null; Set-Content "$folder\payload\file.txt" 'x' }
+    Set-Content "$stale\.lock" ''; Set-Content "$active\.lock" ''
+    (Get-Item $old).CreationTime = (Get-Date).AddDays(-2)
+    $held = [IO.File]::Open("$active\.lock", 'Open', 'ReadWrite', 'None')
+    try { $output = & $Engine --help 2>&1 | Out-String } finally { $held.Dispose() }
+    Check "a folder whose lock nobody holds is deleted at startup" (-not (Test-Path $stale))
+    Check "a folder whose lock is held stays" (Test-Path "$active\payload\file.txt")
+    Check "a recent folder without a lock stays" (Test-Path "$fresh\payload\file.txt")
+    Check "an old folder without a lock is deleted" (-not (Test-Path $old))
+    foreach ($folder in $active, $fresh) { Remove-TestTree $folder }
+
     # Install with the setup file into a new location, then uninstall.
     $unpackRoot = Join-Path $stateDirectory 'unpack'
     $unpackedBefore = @(Get-ChildItem $unpackRoot -Directory -ErrorAction SilentlyContinue).Count

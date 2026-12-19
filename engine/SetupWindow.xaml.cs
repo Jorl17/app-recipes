@@ -128,6 +128,7 @@ public partial class SetupWindow : Window
         this.canChange = canChange;
         InitializeComponent();
 
+        if (OnRightmostMonitor) ShowActivated = false;
         SourceInitialized += (_, _) => PlaceOnMonitorUnderCursor();
 
         Title = recipe.Name;
@@ -792,7 +793,7 @@ public partial class SetupWindow : Window
     {
         var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         GetCursorPos(out var cursor);
-        var monitor = MonitorFromPoint(cursor, MonitorDefaultToNearest);
+        var monitor = OnRightmostMonitor ? RightmostMonitor() : MonitorFromPoint(cursor, MonitorDefaultToNearest);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         if (!GetMonitorInfo(monitor, ref info)) return;
         var scale = GetDpiForMonitor(monitor, 0, out var dpi, out _) == 0 ? dpi / 96.0 : 1.0;
@@ -809,6 +810,35 @@ public partial class SetupWindow : Window
         for (var i = 0; i < 2; i++)
             SetWindowPos(handle, IntPtr.Zero, left, top, pixelWidth, pixelHeight, SwpNoZOrder | SwpNoActivate);
     }
+
+    /// <summary>
+    /// True when the environment variable APPRECIPES_MONITOR is "rightmost".
+    /// Then the window opens on the rightmost monitor and does not take the
+    /// focus, for screenshots while the person uses another screen.
+    /// </summary>
+    static bool OnRightmostMonitor =>
+        string.Equals(Environment.GetEnvironmentVariable("APPRECIPES_MONITOR"), "rightmost", StringComparison.OrdinalIgnoreCase);
+
+    static IntPtr RightmostMonitor()
+    {
+        var best = IntPtr.Zero;
+        var bestLeft = int.MinValue;
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr monitor, IntPtr _, ref NativeRect bounds, IntPtr __) =>
+        {
+            if (bounds.Left > bestLeft)
+            {
+                bestLeft = bounds.Left;
+                best = monitor;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return best;
+    }
+
+    delegate bool MonitorCallback(IntPtr monitor, IntPtr deviceContext, ref NativeRect bounds, IntPtr data);
+
+    [DllImport("user32.dll")]
+    static extern bool EnumDisplayMonitors(IntPtr deviceContext, IntPtr clip, MonitorCallback callback, IntPtr data);
 
     [StructLayout(LayoutKind.Sequential)]
     struct NativePoint

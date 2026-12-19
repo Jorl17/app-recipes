@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 namespace AppRecipes;
 
@@ -263,12 +264,61 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
 /// the window can open at once, and the payload when it is needed.
 /// Dispose deletes the folder: one file or empty folder at a time, through
 /// the verified delete, never following a link.
+///
+/// While the folder is in use, we keep its file ".lock" open with no
+/// sharing. Windows closes it when the program ends in any way, killed or
+/// crashed included, so a later start of AppRecipes can open the lock file
+/// exactly when no running program uses the folder, and delete the folder.
 /// </summary>
 sealed class PackedSetup : IDisposable
 {
+    const string LockName = ".lock";
+
     /// <summary>The file with the archive: the setup program itself, or the .zip file next to it.</summary>
     readonly string archiveFile;
+    readonly FileStream folderLock;
     bool payloadReady;
+
+    static string UnpackRoot => Path.Combine(InstallRecord.StateDirectory, "unpack");
+
+    /// <summary>
+    /// Delete unpack folders that no running program uses: those whose lock
+    /// file we can open, and those older than a day without a lock file. We
+    /// leave a folder in place when deleting it fails, and try again at the
+    /// next start.
+    /// </summary>
+    public static void RemoveStaleFolders(Log? log)
+    {
+        if (!Directory.Exists(UnpackRoot) || PathSafety.HasLinkInAncestors(UnpackRoot)) return;
+        foreach (var folder in Directory.EnumerateDirectories(UnpackRoot))
+        {
+            if (NativeFiles.IsReparsePoint(folder)) continue;
+            var lockFile = Path.Combine(folder, LockName);
+            if (File.Exists(lockFile))
+            {
+                try
+                {
+                    using (new FileStream(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                }
+                catch (IOException)
+                {
+                    continue;
+                }
+            }
+            else if (Directory.GetCreationTime(folder) > DateTime.Now.AddDays(-1))
+            {
+                continue;
+            }
+            try
+            {
+                NativeFiles.DeleteOwnFolder(folder);
+                log?.Info($"Removed {folder}, left by a setup that did not finish");
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or RecipeException)
+            {
+            }
+        }
+    }
 
     public PackedSetup(string archiveFile)
     {
@@ -278,9 +328,10 @@ sealed class PackedSetup : IDisposable
         if (PathSafety.HasLinkInAncestors(Path.GetDirectoryName(Folder)!))
             throw new RecipeException($"{Folder} is inside a junction or symbolic link.");
         Directory.CreateDirectory(Folder);
+        folderLock = new FileStream(Path.Combine(Folder, LockName), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
         try
         {
-            Extract("recipe/", Folder, null, null);
+            Extract("recipe/", Folder, null, null, CancellationToken.None);
         }
         catch
         {
@@ -293,12 +344,27 @@ sealed class PackedSetup : IDisposable
     public string RecipePath => Path.Combine(Folder, "recipe", "recipe.json");
     public string PayloadDirectory => Path.Combine(Folder, "payload");
 
-    /// <summary>Unpack the payload and check every file against the manifest. Does nothing the second time.</summary>
-    public void ExtractPayload(Log log, Action<int, int>? progress)
+    /// <summary>Return the size of the payload before compression, read from the archive without unpacking it.</summary>
+    public long PayloadBytes()
+    {
+        using var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var archive = new ZipArchive(file, ZipArchiveMode.Read);
+        return archive.Entries.Where(e => e.FullName.StartsWith("payload/", StringComparison.Ordinal)).Sum(e => e.Length);
+    }
+
+    public bool PayloadReady => payloadReady;
+
+    /// <summary>
+    /// Unpack the payload and check every file against the manifest. Does
+    /// nothing the second time. A cancelled or failed unpack leaves part of
+    /// the payload, which the next attempt deletes first.
+    /// </summary>
+    public void ExtractPayload(Log log, Action<int, int>? progress, CancellationToken cancel = default)
     {
         if (payloadReady) return;
+        NativeFiles.DeleteOwnFolder(PayloadDirectory);
         log.Info($"Unpacking to {Folder}");
-        var count = Extract("payload/", Folder, log, progress);
+        var count = Extract("payload/", Folder, log, progress, cancel);
         Directory.CreateDirectory(PayloadDirectory);
         log.Change($"Unpacked and checked {count:N0} files");
         payloadReady = true;
@@ -316,7 +382,7 @@ sealed class PackedSetup : IDisposable
         if (PathSafety.HasLinkInAncestors(Path.GetDirectoryName(folder)!)) throw new RecipeException($"{folder} is inside a junction or symbolic link.");
         Directory.CreateDirectory(folder);
         log.Info($"Extracting to {folder}");
-        var count = Extract("", folder, log, null);
+        var count = Extract("", folder, log, null, CancellationToken.None);
         using (var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read))
         using (var archive = new ZipArchive(file, ZipArchiveMode.Read))
             archive.GetEntry(Pack.ManifestName)!.ExtractToFile(Path.Combine(folder, Pack.ManifestName));
@@ -324,11 +390,11 @@ sealed class PackedSetup : IDisposable
     }
 
     /// <summary>Unpack the entries whose names start with the prefix. A damaged archive stops with a RecipeException.</summary>
-    int Extract(string prefix, string root, Log? log, Action<int, int>? progress)
+    int Extract(string prefix, string root, Log? log, Action<int, int>? progress, CancellationToken cancel)
     {
         try
         {
-            return ExtractUnchecked(prefix, root, log, progress);
+            return ExtractUnchecked(prefix, root, log, progress, cancel);
         }
         catch (InvalidDataException error)
         {
@@ -336,7 +402,7 @@ sealed class PackedSetup : IDisposable
         }
     }
 
-    int ExtractUnchecked(string prefix, string root, Log? log, Action<int, int>? progress)
+    int ExtractUnchecked(string prefix, string root, Log? log, Action<int, int>? progress, CancellationToken cancel)
     {
         using var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var archive = new ZipArchive(file, ZipArchiveMode.Read);
@@ -349,6 +415,7 @@ sealed class PackedSetup : IDisposable
         var data = new DataProgress(entries.Sum(e => e.Length), log);
         foreach (var entry in entries)
         {
+            cancel.ThrowIfCancellationRequested();
             if (!expected.TryGetValue(entry.FullName, out var hash))
                 throw new RecipeException($"{entry.FullName} is in the setup but not in its manifest. The setup file is damaged.");
             var target = PathSafety.ArchiveEntryPath(root, entry.FullName);
@@ -380,7 +447,11 @@ sealed class PackedSetup : IDisposable
         return result;
     }
 
-    public void Dispose() => NativeFiles.DeleteOwnFolder(Folder);
+    public void Dispose()
+    {
+        folderLock?.Dispose();
+        NativeFiles.DeleteOwnFolder(Folder);
+    }
 }
 
 /// <summary>Write progress through a known amount of data to the log, every 5 percent.</summary>
