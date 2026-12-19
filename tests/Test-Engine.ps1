@@ -624,43 +624,6 @@ try {
         $output = & $Engine record --out "$root\recording" -- "$root\installer\setup.cmd" 2>&1 | Out-String
         Check "recording without administrator rights stops with a message" ($LASTEXITCODE -ne 0 -and $output -match 'administrator rights' -and -not (Test-Path "$root\recording"))
     }
-    New-Item -ItemType Directory -Force "$root\installer" | Out-Null
-    # Besides writing a file and setting a value through reg.exe, the test
-    # installer moves a file from the temporary folder into place, makes a
-    # hard link and a junction, creates an empty key, and deletes a key that
-    # existed before.
-    New-Item 'HKCU:\Software\AppRecipesTest\Installer\Existing' -Force | Out-Null
-    Set-Content $fakeInstaller @"
-@echo off
-mkdir "$installedByRecording\plugins" 2>nul
-echo recorded> "$installedByRecording\plugins\recorded.asi"
-echo moved> "%TEMP%\AppRecipesMoved.dat"
-move "%TEMP%\AppRecipesMoved.dat" "$installedByRecording\plugins\moved.dat" >nul
-mklink /H "$installedByRecording\linked.asi" "$installedByRecording\plugins\recorded.asi" >nul
-mklink /J "$installedByRecording\plugins-junction" "$installedByRecording\plugins" >nul
-reg add HKCU\Software\AppRecipesTest\Installer /v Path /d "$installedByRecording" /f >nul
-reg add HKCU\Software\AppRecipesTest\Installer\Empty /f >nul
-reg delete HKCU\Software\AppRecipesTest\Installer\Existing /f >nul
-"@
-    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    $output = & $Engine record --out "$root\recording" -- $fakeInstaller 2>&1 | Out-String
-    if (-not $isAdmin) {
-        Check "recording without administrator rights stops with a message" ($LASTEXITCODE -ne 0 -and $output -match 'administrator rights' -and -not (Test-Path $installedByRecording))
-    } else {
-        $recordedDraft = Get-Content "$root\recording\draft\recipe.json" -Raw -ErrorAction SilentlyContinue
-        Check "recording an installer puts the files of it and of the programs it starts in the draft" (
-            $LASTEXITCODE -eq 0 -and (Get-ChildItem "$root\recording\draft\payload" -Recurse -Filter recorded.asi -ErrorAction SilentlyContinue) -and $recordedDraft -match 'AppRecipesTest\\\\Installer')
-        Check "recording an installer leaves out writes of other programs" ($recordedDraft -notmatch 'AppData\\\\Local\\\\AppRecipes\\\\logs')
-        $recordedReport = Get-Content "$root\recording\draft\recording-report.txt" -Raw -ErrorAction SilentlyContinue
-        Check "recording an installer finds a file moved into place" (Get-ChildItem "$root\recording\draft\payload" -Recurse -Filter moved.dat -ErrorAction SilentlyContinue)
-        Check "recording an installer finds a hard link and lists it as one" (
-            (Get-ChildItem "$root\recording\draft\payload" -Recurse -Filter linked.asi -ErrorAction SilentlyContinue) -and $recordedReport -match 'Hard links[\s\S]*linked\.asi')
-        Check "recording an installer turns a junction into a junction step" ($recordedDraft -match '"kind": "junction"' -and $recordedDraft -match 'plugins-junction')
-        Check "recording an installer lists an empty new key and a deleted key" (
-            $recordedReport -match 'AppRecipesTest\\Installer\\Empty' -and $recordedReport -match 'AppRecipesTest\\Installer\\Existing')
-    }
-    Remove-Item 'HKCU:\Software\AppRecipesTest\Installer' -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item $installedByRecording -Recurse -Force -ErrorAction SilentlyContinue
     cmd /c rmdir "$modded\SAVE" | Out-Null
 
     # Download: fetch a zip archive once, check its SHA-256, unpack it, and place its files.
