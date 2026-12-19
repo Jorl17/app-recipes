@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Web.Script.Serialization;
+
+namespace AppRecipes;
+
+/// <summary>
+/// A recipe: the ordered steps that turn a clean game install into a modded
+/// one. We read it from a recipe.json file. The folder that contains the file
+/// is the recipe folder, and the payload folder defaults to "payload" in it.
+/// </summary>
+sealed class Recipe
+{
+    public string Name { get; }
+    public string RecipeDirectory { get; }
+    public IReadOnlyDictionary<string, string> Variables { get; }
+    public IReadOnlyList<RecipeOption> Options { get; }
+    public IReadOnlyList<Step> Steps { get; }
+
+    /// <summary>The only folders the recipe may write to. Paths may contain variables.</summary>
+    public IReadOnlyList<string> WriteRoots { get; }
+
+    /// <summary>The only registry keys the recipe may write to. See RegistryPaths.ValidateRoot.</summary>
+    public IReadOnlyList<string> RegistryRoots { get; }
+
+    /// <summary>Reminders for the person installing, printed with the plan and after the install.</summary>
+    public IReadOnlyList<string> Notes { get; }
+
+    /// <summary>True when the recipe writes machine-wide registry keys, which needs administrator rights.</summary>
+    public bool NeedsAdministrator => RegistryRoots.Any(RegistryPaths.IsMachineKey);
+
+    Recipe(string name, string recipeDirectory, IReadOnlyDictionary<string, string> variables,
+        IReadOnlyList<RecipeOption> options, IReadOnlyList<Step> steps,
+        IReadOnlyList<string> writeRoots, IReadOnlyList<string> registryRoots, IReadOnlyList<string> notes)
+    {
+        Notes = notes;
+        Name = name;
+        RecipeDirectory = recipeDirectory;
+        Variables = variables;
+        Options = options;
+        Steps = steps;
+        WriteRoots = writeRoots;
+        RegistryRoots = registryRoots;
+    }
+
+    public static Recipe Load(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var json = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(fullPath));
+        var root = new JsonObject(json, "recipe");
+
+        var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var variablesNode = root.OptionalObject("variables");
+        if (variablesNode != null)
+        {
+            foreach (var name in variablesNode.Keys)
+                variables[name] = variablesNode.RequiredString(name);
+        }
+
+        var options = root.OptionalArray("options")?.Select(RecipeOption.FromJson).ToList()
+            ?? new List<RecipeOption>();
+        var optionIds = new HashSet<string>(options.Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
+
+        var steps = root.RequiredArray("steps").Select(Step.FromJson).ToList();
+        foreach (var step in steps)
+        {
+            if (step.When != null && !optionIds.Contains(step.When))
+                throw new RecipeException($"A {step.Kind} step uses \"when\": \"{step.When}\", but the recipe has no option with that id.");
+        }
+
+        var writeRoots = root.RequiredStringArray("writeRoots").ToList();
+        var registryRoots = root.OptionalStringArray("registryRoots")?.ToList() ?? new List<string>();
+        foreach (var key in registryRoots) RegistryPaths.ValidateRoot(key);
+        var notes = root.OptionalStringArray("notes")?.ToList() ?? new List<string>();
+
+        return new Recipe(root.RequiredString("name"), Path.GetDirectoryName(fullPath)!, variables, options, steps,
+            writeRoots, registryRoots, notes);
+    }
+}
+
+/// <summary>A checkbox in the install window, such as "Restore my saves".</summary>
+sealed class RecipeOption
+{
+    public string Id { get; }
+    public string Label { get; }
+    public bool Default { get; }
+
+    RecipeOption(string id, string label, bool @default)
+    {
+        Id = id;
+        Label = label;
+        Default = @default;
+    }
+
+    public static RecipeOption FromJson(JsonObject node) =>
+        new(node.RequiredString("id"), node.RequiredString("label"), node.OptionalBool("default") ?? false);
+}
+
+/// <summary>A mistake in a recipe, reported with a message for the person who wrote it.</summary>
+sealed class RecipeException : Exception
+{
+    public RecipeException(string message) : base(message) { }
+}
+
+/// <summary>
+/// Typed access to one JSON object from JavaScriptSerializer, with error
+/// messages that name the field and where it is.
+/// </summary>
+sealed class JsonObject
+{
+    readonly Dictionary<string, object> values;
+    readonly string where;
+
+    public JsonObject(object? value, string where)
+    {
+        this.where = where;
+        values = value as Dictionary<string, object>
+            ?? throw new RecipeException($"{where} must be a JSON object.");
+    }
+
+    public IEnumerable<string> Keys => values.Keys;
+
+    public bool Has(string key) => values.ContainsKey(key);
+
+    public string RequiredString(string key) =>
+        OptionalString(key) ?? throw new RecipeException($"{where} is missing \"{key}\".");
+
+    public string? OptionalString(string key)
+    {
+        if (!values.TryGetValue(key, out var value) || value == null) return null;
+        return value switch
+        {
+            string text => text,
+            int or long or decimal or double => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture),
+            _ => throw new RecipeException($"{where}: \"{key}\" must be text."),
+        };
+    }
+
+    public bool? OptionalBool(string key)
+    {
+        if (!values.TryGetValue(key, out var value) || value == null) return null;
+        return value as bool? ?? throw new RecipeException($"{where}: \"{key}\" must be true or false.");
+    }
+
+    public JsonObject? OptionalObject(string key) =>
+        values.TryGetValue(key, out var value) && value != null ? new JsonObject(value, $"{where}.{key}") : null;
+
+    public IEnumerable<JsonObject> RequiredArray(string key) =>
+        OptionalArray(key) ?? throw new RecipeException($"{where} is missing \"{key}\".");
+
+    public IEnumerable<JsonObject>? OptionalArray(string key)
+    {
+        if (!values.TryGetValue(key, out var value) || value == null) return null;
+        if (value is not object[] items) throw new RecipeException($"{where}: \"{key}\" must be a list.");
+        return items.Select((item, index) => new JsonObject(item, $"{where}.{key}[{index}]"));
+    }
+
+    public IEnumerable<string> RequiredStringArray(string key) =>
+        OptionalStringArray(key) ?? throw new RecipeException($"{where} is missing \"{key}\".");
+
+    public IEnumerable<string>? OptionalStringArray(string key)
+    {
+        if (!values.TryGetValue(key, out var value) || value == null) return null;
+        if (value is not object[] items || items.Any(item => item is not string))
+            throw new RecipeException($"{where}: \"{key}\" must be a list of text.");
+        return items.Cast<string>();
+    }
+
+    public TEnum RequiredEnum<TEnum>(string key) where TEnum : struct =>
+        OptionalEnum<TEnum>(key) ?? throw new RecipeException($"{where} is missing \"{key}\".");
+
+    public TEnum? OptionalEnum<TEnum>(string key) where TEnum : struct
+    {
+        var text = OptionalString(key);
+        if (text == null) return null;
+        if (Enum.TryParse<TEnum>(text, ignoreCase: true, out var parsed) && Enum.IsDefined(typeof(TEnum), parsed))
+            return parsed;
+        var allowed = string.Join(", ", Enum.GetNames(typeof(TEnum)).Select(n => char.ToLowerInvariant(n[0]) + n.Substring(1)));
+        throw new RecipeException($"{where}: \"{key}\" is \"{text}\", but it must be one of: {allowed}.");
+    }
+}

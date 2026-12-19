@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
+
+namespace AppRecipes;
+
+/// <summary>
+/// The state shared by all steps of one install: the variables, the chosen
+/// options, whether this is a dry run, and the log.
+/// </summary>
+sealed class InstallContext
+{
+    static readonly Regex VariablePattern = new(@"\{([A-Za-z][A-Za-z0-9_.]*)\}");
+
+    readonly Dictionary<string, string> variables = new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> enabledOptions = new(StringComparer.OrdinalIgnoreCase);
+    readonly Recipe recipe;
+    readonly string backupDirectory;
+
+    public bool DryRun { get; }
+    public Log Log { get; }
+
+    public InstallContext(Recipe recipe, string payloadDirectory, IReadOnlyDictionary<string, string> overrides,
+        IEnumerable<string> enabledOptions, bool dryRun, Log log)
+    {
+        this.recipe = recipe;
+        DryRun = dryRun;
+        Log = log;
+        foreach (var option in enabledOptions) this.enabledOptions.Add(option);
+
+        variables["RecipeDir"] = recipe.RecipeDirectory;
+        variables["Payload"] = payloadDirectory;
+        variables["Documents"] = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        variables["Desktop"] = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        variables["LocalAppData"] = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        variables["AppData"] = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        foreach (var pair in recipe.Variables) variables[pair.Key] = pair.Value;
+        foreach (var pair in overrides) variables[pair.Key] = pair.Value;
+
+        backupDirectory = Path.Combine(recipe.RecipeDirectory, "backups", DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
+    }
+
+    public bool IsEnabled(string optionId) => enabledOptions.Contains(optionId);
+
+    public void SetVariable(string name, string value) => variables[name] = value;
+
+    /// <summary>
+    /// Return the full path, after checking that the recipe may write there.
+    /// A recipe may only write inside the folders it lists in "writeRoots".
+    /// We refuse the root of a drive and the Windows folder even when a
+    /// recipe lists them, so a mistake in a recipe cannot damage the system.
+    ///
+    /// We also refuse a path that goes through a junction or symbolic link,
+    /// from the root down to the path itself, because writing or deleting
+    /// there would act on the folder the link points to, outside the root.
+    /// Only a junction step may have a junction as the last part of its path,
+    /// which it then replaces as a link.
+    /// </summary>
+    public string WritablePath(string text, bool lastPartMayBeLink = false)
+    {
+        var path = ExpandPath(text);
+        foreach (var root in recipe.WriteRoots)
+        {
+            var allowed = ExpandPath(root);
+            if (PathSafety.IsForbiddenRoot(allowed))
+                throw new RecipeException($"\"writeRoots\" contains {allowed}, which is never allowed.");
+            if (!PathSafety.IsInside(path, allowed)) continue;
+            PathSafety.EnsureNoLinksOnPath(allowed, path, lastPartMayBeLink);
+            return path;
+        }
+        throw new RecipeException($"The recipe tries to write to {path}, which is outside its \"writeRoots\".");
+    }
+
+    /// <summary>
+    /// Return the expanded key, after checking that it is inside one of the
+    /// recipe's "registryRoots".
+    /// </summary>
+    public string WritableRegistryKey(string text)
+    {
+        var key = Expand(text).TrimEnd('\\');
+        foreach (var root in recipe.RegistryRoots)
+        {
+            var allowed = Expand(root).TrimEnd('\\');
+            if (key.Equals(allowed, StringComparison.OrdinalIgnoreCase)
+                || key.StartsWith(allowed + "\\", StringComparison.OrdinalIgnoreCase))
+                return key;
+        }
+        throw new RecipeException($"The recipe tries to write the registry key {key}, which is outside its \"registryRoots\".");
+    }
+
+    /// <summary>
+    /// Move a file that exists nowhere else into this run's backup folder, so
+    /// that replacing it never loses data. A file with other hard links still
+    /// exists through them, so we only remove this link.
+    /// </summary>
+    public void RemoveForReplacement(string path)
+    {
+        if (NativeFiles.GetIdentity(path).LinkCount > 1)
+        {
+            NativeFiles.DeleteLink(path);
+            return;
+        }
+        var backup = Path.Combine(backupDirectory, PathSafety.RelativeBackupName(path));
+        Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+        File.Move(path, backup);
+        Log.Info($"  backed up {path} -> {backup}");
+    }
+
+    /// <summary>
+    /// Replace every {Name} in the text with the value of that variable.
+    /// Variables can refer to other variables. An unknown name is an error,
+    /// so a typo in a recipe never turns into a wrong path.
+    /// </summary>
+    public string Expand(string text)
+    {
+        for (var depth = 0; depth < 16; depth++)
+        {
+            var expanded = VariablePattern.Replace(text, match =>
+                variables.TryGetValue(match.Groups[1].Value, out var value)
+                    ? value
+                    : throw new RecipeException($"Unknown variable {{{match.Groups[1].Value}}} in \"{text}\"."));
+            if (expanded == text) return text;
+            text = expanded;
+        }
+        throw new RecipeException($"The variables in \"{text}\" refer to each other in a loop.");
+    }
+
+    public string ExpandPath(string text) => Path.GetFullPath(Expand(text));
+}
+
+/// <summary>Writes progress to the console and to a log file.</summary>
+sealed class Log : IDisposable
+{
+    readonly StreamWriter? file;
+
+    public Log(string? filePath)
+    {
+        if (filePath != null) file = new StreamWriter(filePath, append: false) { AutoFlush = true };
+    }
+
+    public void Info(string message) => Write(message, ConsoleColor.Gray);
+    public void Change(string message) => Write(message, ConsoleColor.Green);
+    public void Skip(string message) => Write(message, ConsoleColor.DarkGray);
+    public void Warning(string message) => Write("WARNING: " + message, ConsoleColor.Yellow);
+    public void Error(string message) => Write("ERROR: " + message, ConsoleColor.Red);
+
+    void Write(string message, ConsoleColor color)
+    {
+        var previous = Console.ForegroundColor;
+        Console.ForegroundColor = color;
+        Console.WriteLine(message);
+        Console.ForegroundColor = previous;
+        file?.WriteLine($"{DateTime.Now:HH:mm:ss} {message}");
+    }
+
+    public void Dispose() => file?.Dispose();
+}

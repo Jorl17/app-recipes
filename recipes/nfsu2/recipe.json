@@ -1,0 +1,53 @@
+{
+  "name": "Need for Speed Underground 2 (main and RTX)",
+  "writeRoots": ["{Main}", "{Rtx}", "{Desktop}"],
+  "registryRoots": [
+    "HKLM\\SOFTWARE\\WOW6432Node\\EA GAMES\\Need for Speed Underground 2",
+    "HKLM\\SOFTWARE\\WOW6432Node\\Electronic Arts\\EA Games\\Need for Speed Underground 2"
+  ],
+  "variables": {
+    "Root": "C:\\Games",
+    "Main": "{Root}\\Need for Speed Underground 2",
+    "Rtx": "{Root}\\Need for Speed Underground 2 RTX",
+    "Secrets": "{RecipeDir}\\private",
+    "EaKey": "HKLM\\SOFTWARE\\WOW6432Node\\EA GAMES\\Need for Speed Underground 2"
+  },
+  "options": [
+    { "id": "userData", "label": "Restore my saves (profile, covers and UltimateFix backups)", "default": false }
+  ],
+  "notes": [
+    "Turn NVIDIA RTX HDR off for SPEED2.EXE in the NVIDIA app. With RTX HDR on, the colours are wrong with DXVK.",
+    "RTX Remix needs the Microsoft Visual C++ runtimes. Which version this build needs is not checked yet."
+  ],
+  "steps": [
+    { "kind": "files", "title": "Main copy: files shared with RTX", "from": "{Payload}\\common", "to": "{Main}", "mode": "link" },
+    { "kind": "files", "title": "Main copy: its own files", "from": "{Payload}\\main", "to": "{Main}", "mode": "link" },
+    { "kind": "files", "title": "RTX copy: files shared with main", "from": "{Payload}\\common", "to": "{Rtx}", "mode": "link" },
+    { "kind": "files", "title": "RTX copy: its own files", "from": "{Payload}\\rtx", "to": "{Rtx}", "mode": "link" },
+
+    { "kind": "folder", "title": "Save folder in the main copy", "path": "{Main}\\SAVE" },
+    { "kind": "files", "title": "Restore saves", "when": "userData", "from": "{Payload}\\saves", "to": "{Main}\\SAVE", "mode": "copy" },
+    { "kind": "junction", "title": "RTX copy shares the main copy's saves", "path": "{Rtx}\\SAVE", "target": "{Main}\\SAVE" },
+
+    { "kind": "registry", "key": "{EaKey}", "name": "Install Dir", "value": "{Main}\\" },
+    { "kind": "registry", "key": "{EaKey}", "name": "DisplayName", "value": "Need for Speed Underground 2" },
+    { "kind": "registry", "key": "{EaKey}", "name": "Installed From", "value": "D:\\" },
+    { "kind": "registry", "key": "{EaKey}", "name": "CD Drive", "value": "D:\\" },
+    { "kind": "registry", "key": "{EaKey}", "name": "Language", "value": "English US" },
+    { "kind": "registry", "key": "{EaKey}", "name": "Locale", "value": "en_us" },
+    { "kind": "registry", "key": "{EaKey}", "name": "Region", "value": "region_us" },
+    { "kind": "registry", "key": "{EaKey}", "name": "Product GUID", "value": "{909F8EBC-EC7F-48FF-0085-475D818F0F31}" },
+    { "kind": "registry", "key": "{EaKey}", "name": "CacheSize", "value": "1879040000" },
+    { "kind": "registry", "key": "{EaKey}", "name": "SwapSize", "value": "0" },
+    { "kind": "registry", "key": "{EaKey}", "name": "SIZE", "value": "120", "type": "dWord" },
+    { "kind": "registry", "key": "{EaKey}", "name": "VERSION", "value": "1", "type": "dWord" },
+    { "kind": "registry", "key": "{EaKey}", "name": "NotFirstTime", "value": "1", "type": "dWord" },
+    { "kind": "registry", "key": "{EaKey}\\1.0", "name": "DisplayName", "value": "Need for Speed Underground 2" },
+    { "kind": "registry", "key": "{EaKey}\\1.0", "name": "Language", "value": "1", "type": "dWord" },
+    { "kind": "registry", "key": "{EaKey}\\1.0", "name": "LanguageName", "value": "English US" },
+    { "kind": "registry", "title": "CD key, from a private file", "key": "HKLM\\SOFTWARE\\WOW6432Node\\Electronic Arts\\EA Games\\Need for Speed Underground 2\\ergc", "valueFromFile": "{Secrets}\\nfsu2_cdkey.txt" },
+
+    { "kind": "shortcut", "path": "{Desktop}\\NFS Underground 2.lnk", "target": "{Main}\\SPEED2.EXE", "workingDirectory": "{Main}" },
+    { "kind": "shortcut", "path": "{Desktop}\\NFS Underground 2 RTX.lnk", "target": "{Rtx}\\SPEED2.EXE", "workingDirectory": "{Rtx}" }
+  ]
+}

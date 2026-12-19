@@ -1,0 +1,148 @@
+using System;
+using System.IO;
+using Microsoft.Win32;
+
+namespace AppRecipes;
+
+enum RegistryType
+{
+    String,
+    ExpandString,
+    DWord,
+    QWord,
+}
+
+/// <summary>
+/// Set one registry value inside the recipe's "registryRoots". Keys start
+/// with HKCU\ or HKLM\ and are used exactly as written, in the 64-bit view,
+/// so a 32-bit game's key is written as HKLM\SOFTWARE\WOW6432Node\....
+/// The value comes from "value", or from the first line of the private file
+/// in "valueFromFile", such as a CD key that must not be in the recipe. We
+/// never write a value from a file to the log.
+/// </summary>
+sealed class RegistryStep : Step
+{
+    readonly string key;
+    readonly string name;
+    readonly string? value;
+    readonly string? valueFromFile;
+    readonly RegistryType type;
+
+    public RegistryStep(JsonObject node) : base(StepKind.Registry, node)
+    {
+        key = node.RequiredString("key");
+        name = node.OptionalString("name") ?? "";
+        value = node.OptionalString("value");
+        valueFromFile = node.OptionalString("valueFromFile");
+        type = node.OptionalEnum<RegistryType>("type") ?? RegistryType.String;
+        if ((value == null) == (valueFromFile == null))
+            throw new RecipeException($"A registry step for {key} needs exactly one of \"value\" and \"valueFromFile\".");
+    }
+
+    public override void Run(InstallContext context)
+    {
+        var fullKey = context.WritableRegistryKey(key);
+        var (hive, subKey) = RegistryPaths.Split(fullKey);
+        var label = name.Length == 0 ? $"{fullKey} (default)" : $"{fullKey}\\{name}";
+
+        string text;
+        string shown;
+        if (valueFromFile != null)
+        {
+            var file = context.ExpandPath(valueFromFile);
+            if (!File.Exists(file))
+            {
+                if (!context.DryRun) throw new RecipeException($"The private value file {file} does not exist.");
+                context.Log.Warning($"{file} does not exist. The install needs it for {label}.");
+                return;
+            }
+            using var reader = new StreamReader(file);
+            text = (reader.ReadLine() ?? "").Trim();
+            shown = $"(the value in {file})";
+        }
+        else
+        {
+            text = context.Expand(value!);
+            shown = text;
+        }
+        var wanted = ToRegistryValue(text);
+
+        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+        using (var existing = baseKey.OpenSubKey(subKey))
+        {
+            var current = existing?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (current != null && Convert.ToString(current) == Convert.ToString(wanted))
+            {
+                context.Log.Skip($"registry {label}: already {shown}");
+                return;
+            }
+        }
+
+        context.Log.Change($"registry {label} = {shown}{(context.DryRun ? " (would set)" : "")}");
+        if (context.DryRun) return;
+        using var writable = baseKey.CreateSubKey(subKey)
+            ?? throw new RecipeException($"Could not open {fullKey} for writing.");
+        writable.SetValue(name, wanted, ValueKind());
+    }
+
+    object ToRegistryValue(string text) => type switch
+    {
+        RegistryType.DWord => unchecked((int)uint.Parse(text)),
+        RegistryType.QWord => unchecked((long)ulong.Parse(text)),
+        _ => text,
+    };
+
+    RegistryValueKind ValueKind() => type switch
+    {
+        RegistryType.String => RegistryValueKind.String,
+        RegistryType.ExpandString => RegistryValueKind.ExpandString,
+        RegistryType.DWord => RegistryValueKind.DWord,
+        RegistryType.QWord => RegistryValueKind.QWord,
+        _ => throw new InvalidOperationException(),
+    };
+}
+
+/// <summary>
+/// The registry keys a recipe may list in "registryRoots". A root must be
+/// one product's own key: HKCU\Software\Vendor\Product or
+/// HKLM\SOFTWARE\Vendor\Product, optionally with WOW6432Node after SOFTWARE.
+/// Keys of Windows itself are never allowed.
+/// </summary>
+static class RegistryPaths
+{
+    static readonly string[] ForbiddenVendors = { "Microsoft", "Classes", "Policies", "Clients", "RegisteredApplications", "Wow6432Node" };
+
+    public static void ValidateRoot(string root)
+    {
+        var parts = root.TrimEnd('\\').Split('\\');
+        var hive = parts[0].ToUpperInvariant();
+        if (hive != "HKCU" && hive != "HKLM")
+            throw new RecipeException($"\"registryRoots\" contains {root}. Only HKCU\\ and HKLM\\ keys are allowed.");
+        if (parts.Length < 2 || !parts[1].Equals("Software", StringComparison.OrdinalIgnoreCase))
+            throw new RecipeException($"\"registryRoots\" contains {root}. Only keys under Software are allowed.");
+
+        var index = 2;
+        if (parts.Length > index && parts[index].Equals("WOW6432Node", StringComparison.OrdinalIgnoreCase)) index++;
+        if (parts.Length < index + 2)
+            throw new RecipeException($"\"registryRoots\" contains {root}. A root must name a vendor and a product, such as Software\\Vendor\\Product.");
+        foreach (var forbidden in ForbiddenVendors)
+        {
+            if (parts[index].Equals(forbidden, StringComparison.OrdinalIgnoreCase))
+                throw new RecipeException($"\"registryRoots\" contains {root}. Keys under {forbidden} are never allowed.");
+        }
+    }
+
+    public static bool IsMachineKey(string key) => key.StartsWith(@"HKLM\", StringComparison.OrdinalIgnoreCase);
+
+    public static (RegistryHive Hive, string SubKey) Split(string key)
+    {
+        var separator = key.IndexOf('\\');
+        var hive = key.Substring(0, separator).ToUpperInvariant() switch
+        {
+            "HKCU" => RegistryHive.CurrentUser,
+            "HKLM" => RegistryHive.LocalMachine,
+            _ => throw new RecipeException($"{key} must start with HKCU\\ or HKLM\\."),
+        };
+        return (hive, key.Substring(separator + 1));
+    }
+}

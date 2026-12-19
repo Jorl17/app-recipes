@@ -1,0 +1,25 @@
+{
+  "name": "Sample game",
+  "writeRoots": ["{Root}"],
+  "registryRoots": ["HKCU\\Software\\AppRecipesTest\\Sample"],
+  "notes": ["Turn off RTX HDR for this game in the NVIDIA app."],
+  "variables": {
+    "Base": "{Root}\\Base",
+    "Build": "{Root}\\Build"
+  },
+  "options": [
+    { "id": "userData", "label": "Restore my saves and settings", "default": false }
+  ],
+  "steps": [
+    { "kind": "files", "title": "Copy the clean game into a read-only Base", "from": "{Root}\\Original", "to": "{Base}", "mode": "copy", "readOnly": true },
+    { "kind": "files", "title": "Hard-link Base into the build", "from": "{Base}", "to": "{Build}", "mode": "link", "existing": "keep" },
+    { "kind": "files", "title": "Add the mod files", "from": "{Payload}\\mods", "to": "{Build}", "mode": "link" },
+    { "kind": "editText", "title": "Turn on borderless", "file": "{Build}\\settings.ini", "find": "^Borderless = \\d", "replace": "Borderless = 1" },
+    { "kind": "junction", "title": "Point the game folder at the build", "path": "{Root}\\GameFolder", "target": "{Build}" },
+    { "kind": "registry", "title": "Remember the install folder", "key": "HKCU\\Software\\AppRecipesTest\\Sample", "name": "InstallDir", "value": "{Build}" },
+    { "kind": "registry", "title": "Product key from a private file", "key": "HKCU\\Software\\AppRecipesTest\\Sample\\ergc", "valueFromFile": "{Secrets}\\key.txt" },
+    { "kind": "folder", "title": "Empty saves folder", "path": "{Root}\\Saves" },
+    { "kind": "shortcut", "title": "Shortcut", "path": "{Root}\\Play.lnk", "target": "{Build}\\game.exe" },
+    { "kind": "files", "title": "Restore saves", "when": "userData", "from": "{Payload}\\saves", "to": "{Root}\\Saves", "mode": "copy" }
+  ]
+}

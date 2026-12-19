@@ -1,0 +1,8 @@
+payloads/
+private/
+backups/
+bin/
+obj/
+*.log
+.vs/
+
