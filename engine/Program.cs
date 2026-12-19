@@ -23,6 +23,7 @@ Usage:
   AppRecipes apps
   AppRecipes install-hub
   AppRecipes icon <program.exe> --out <icon.png>
+  AppRecipes update-tool <recipe.json>
 
 Without arguments, or with --gui, we open the setup window. Without a
 recipe path, we use recipe.json next to this program. When there is
@@ -83,6 +84,7 @@ to the private folder, not into the recipe.";
             if (args.Length > 0 && args[0].Equals("apps", StringComparison.OrdinalIgnoreCase)) return ListApps();
             if (args.Length > 0 && args[0].Equals("install-hub", StringComparison.OrdinalIgnoreCase)) return InstallHub();
             if (args.Length > 0 && args[0].Equals("icon", StringComparison.OrdinalIgnoreCase)) return SaveIcon(args);
+            if (args.Length > 0 && args[0].Equals("update-tool", StringComparison.OrdinalIgnoreCase)) return UpdateTool(args);
             packed = Pack.OpenSelf();
             if (args.Length > 0 && args[0].Equals("agent", StringComparison.OrdinalIgnoreCase))
             {
@@ -170,6 +172,23 @@ to the private folder, not into the recipe.";
             throw new RecipeException("Usage: AppRecipes icon <program.exe> --out <icon.png>");
         ProgramIcon.Save(args[1], args[outIndex + 1]);
         Console.WriteLine($"Saved the icon of {args[1]} to {args[outIndex + 1]}.");
+        return 0;
+    }
+
+    /// <summary>
+    /// The update-tool command: give the maintenance tool of an installed app
+    /// the newer recipe with the same id, without installing the app again.
+    /// </summary>
+    static int UpdateTool(string[] args)
+    {
+        if (args.Length < 2) throw new RecipeException("Usage: AppRecipes update-tool <recipe.json>");
+        var recipe = Recipe.Load(args[1]);
+        var apps = InstalledApps.Find().Where(app => app.Recipe.Id == recipe.Id).ToList();
+        if (apps.Count == 0) throw new RecipeException($"No install of {recipe.Id} with a maintenance tool is on this PC.");
+        if (apps.Count > 1) throw new RecipeException($"{recipe.Id} is installed in {apps.Count} places, and update-tool handles one install.");
+        using var log = new Log(Runner.NewLogPath(recipe, "update-tool"), Log.ToConsole);
+        Runner.UpdateMaintenanceTool(recipe, apps[0].Tool, log);
+        log.Info($"Updated the maintenance tool in {apps[0].Tool.Folder}.");
         return 0;
     }
 

@@ -32,12 +32,33 @@ sealed class MaintenanceToolStep : Step
         shortcut = node.OptionalString("shortcut");
     }
 
+    /// <summary>
+    /// Return the program with the recipe's icon, so the tool and its Start
+    /// menu entry show the icon of the app. A packed setup has the icon
+    /// already, and then the result is the same program.
+    /// </summary>
+    static byte[] WithIcon(byte[] program, string iconPath)
+    {
+        var temporary = Path.Combine(Path.GetTempPath(), $"AppRecipes-tool-{Guid.NewGuid():N}.exe");
+        try
+        {
+            File.WriteAllBytes(temporary, program);
+            ProgramIcon.Replace(temporary, iconPath);
+            return File.ReadAllBytes(temporary);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
     public override void Run(InstallContext context)
     {
         var target = context.WritablePath(folder);
         var program = ThisProgram.FilePath();
         var programBytes = new byte[Pack.ProgramLength(program)];
         using (var stream = File.OpenRead(program)) ReadExactly(stream, programBytes);
+        if (context.RecipeIconPath != null) programBytes = WithIcon(programBytes, context.RecipeIconPath);
 
         var installed = new Dictionary<string, object>
         {

@@ -164,6 +164,22 @@ static class Runner
         }
     }
 
+    /// <summary>
+    /// Refresh the maintenance tool of an install from a newer recipe: only the
+    /// recipe's maintenanceTool steps run, with the variables and options of
+    /// the install, so the tool gets the newer recipe, its icon and this
+    /// program. The rest of the install stays as it is.
+    /// </summary>
+    public static void UpdateMaintenanceTool(Recipe recipe, InstalledTool tool, Log log)
+    {
+        var context = new InstallContext(recipe, "", tool.Given, tool.Options, dryRun: false, log);
+        foreach (var pair in tool.Found) context.SetVariable(pair.Key, pair.Value);
+        log.Info($"Install record: {context.OpenRecord().FilePath}");
+        var steps = recipe.Steps.OfType<MaintenanceToolStep>().Where(step => step.When == null || context.IsEnabled(step.When)).ToList();
+        if (steps.Count == 0) throw new RecipeException("The recipe has no maintenanceTool step.");
+        foreach (var step in steps) step.Run(context);
+    }
+
     public static void WriteNotes(Recipe recipe, Log log, string heading)
     {
         if (recipe.Notes.Count == 0) return;

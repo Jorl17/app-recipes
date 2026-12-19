@@ -147,6 +147,8 @@ Started without a recipe, for example from the Start menu entry App Recipes or a
 
 "More options" on the home screen holds the prompt for installing with an AI agent and the folder with the logs. The hub finds the apps through the install records in `%LOCALAPPDATA%\AppRecipes\installs`: every record with a maintenance tool is one app, and the tool holds its recipe and variables. The hub remembers the backup folder and the last backups in `%LOCALAPPDATA%\AppRecipes\hub.json`.
 
+`AppRecipes update-tool <recipe.json>` gives the maintenance tool of an installed app the newer recipe with the same id, with its icon and this program, without installing the app again. Only the recipe's `maintenanceTool` steps run, with the variables and options of the install.
+
 `AppRecipes install-hub` copies the program to `%LOCALAPPDATA%\Programs\App Recipes` and adds the Start menu entry App Recipes. `AppRecipes apps` lists the installed apps on the command line.
 
 ## Using an AI agent
