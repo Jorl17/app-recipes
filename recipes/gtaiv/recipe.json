@@ -47,6 +47,9 @@
     { "id": "rtx-profile", "label": "RTX graphics settings and key bindings", "path": "{RtxProfile}" },
     { "id": "rtx-settings", "label": "RTX mod settings", "path": "{Rtx}", "include": ["plugins\\*.cfg", "plugins\\*.ini", "rtx.conf", "rtx_comp\\*.toml", "commandline.txt"] }
   ],
+  "optionGroups": [
+    { "label": "Builds", "options": ["faithful", "rtx"], "choose": "atLeastOne" }
+  ],
   "steps": [
     { "kind": "requireSteamApp", "title": "GTA IV in Steam", "appId": "12210", "saveAs": "SteamGame" },
     { "kind": "moveFolder", "title": "Move the Steam game folder to Base", "from": "{SteamGame}\\GTAIV", "to": "{Base}" },

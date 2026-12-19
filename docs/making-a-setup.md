@@ -33,7 +33,7 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
    - Give every step a `title` that a person understands.
    - Replace the absolute paths in `variables` with a `Root` variable and paths below it. For a Steam game, use a `requireSteamApp` step for the clean files instead of a clean copy.
    - Use `mode: "copy"` for files that the app or the person edits, such as settings and saves. Use `mode: "link"` for everything else.
-   - Add `options` for parts that the person may want to leave out, with `when` on their steps and `requires` between options.
+   - Add `options` for parts that the person may want to leave out, with `when` on their steps and `requires` between options. When some options belong together, such as two builds of a game, put them in `optionGroups` with `"choose": "atLeastOne"` or `"exactlyOne"`, so that the person cannot leave all of them out or tick two that exclude each other.
    - Add the `saves` section and `saveBackupFolder`.
    - Add `contents`, with the name, version and source of each add-on.
    - Set `packagedBy` when the person gave a name.

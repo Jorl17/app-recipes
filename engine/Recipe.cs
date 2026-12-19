@@ -37,6 +37,9 @@ sealed class Recipe
     /// <summary>The folders that hold the saves and settings of the app, for backups.</summary>
     public IReadOnlyList<SaveLocation> SaveLocations { get; private set; } = Array.Empty<SaveLocation>();
 
+    /// <summary>Options that belong together, such as the builds of a game, with how many of them the person must tick.</summary>
+    public IReadOnlyList<OptionGroup> OptionGroups { get; private set; } = Array.Empty<OptionGroup>();
+
     /// <summary>The name of the person who packaged this recipe, shown in the setup window when it is set.</summary>
     public string? PackagedBy { get; private set; }
 
@@ -77,6 +80,8 @@ sealed class Recipe
         var options = root.OptionalArray("options")?.Select(RecipeOption.FromJson).ToList()
             ?? new List<RecipeOption>();
         OptionRules.Validate(options);
+        var groups = root.OptionalArray("optionGroups")?.Select(OptionGroup.FromJson).ToList() ?? new List<OptionGroup>();
+        OptionRules.ValidateGroups(groups, options);
         var optionIds = new HashSet<string>(options.Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
 
         var steps = root.RequiredArray("steps").Select(Step.FromJson).ToList();
@@ -106,6 +111,7 @@ sealed class Recipe
             Contents = contents,
             SaveBackupFolder = root.OptionalString("saveBackupFolder"),
             PackagedBy = root.OptionalString("packagedBy"),
+            OptionGroups = groups,
         };
     }
 }
@@ -195,8 +201,76 @@ sealed class RecipeContent
 }
 
 /// <summary>The rules for which options go together.</summary>
+/// <summary>How many options of a group the person must tick.</summary>
+enum GroupRule
+{
+    AtLeastOne,
+    ExactlyOne,
+}
+
+/// <summary>
+/// Options that belong together, such as the builds of a game. The person
+/// must tick at least one or exactly one of them. The setup window shows
+/// a group under its label, with radio buttons for exactly one.
+/// </summary>
+sealed class OptionGroup
+{
+    public string Label { get; }
+    public IReadOnlyList<string> Options { get; }
+    public GroupRule Choose { get; }
+
+    OptionGroup(string label, IReadOnlyList<string> options, GroupRule choose)
+    {
+        Label = label;
+        Options = options;
+        Choose = choose;
+    }
+
+    public static OptionGroup FromJson(JsonObject node) =>
+        new(node.RequiredString("label"), node.RequiredStringArray("options").ToList(), node.RequiredEnum<GroupRule>("choose"));
+}
+
 static class OptionRules
 {
+    /// <summary>
+    /// Throw when a group names an unknown option, an option is in two
+    /// groups, an option requires another option of its exactly-one group,
+    /// or the default options already break a group.
+    /// </summary>
+    public static void ValidateGroups(IReadOnlyList<OptionGroup> groups, IReadOnlyList<RecipeOption> options)
+    {
+        var grouped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
+        {
+            if (group.Options.Count < 2) throw new RecipeException($"The option group \"{group.Label}\" needs at least two options.");
+            foreach (var id in group.Options)
+            {
+                if (!options.Any(o => o.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
+                    throw new RecipeException($"The option group \"{group.Label}\" lists \"{id}\", but the recipe has no option with that id.");
+                if (!grouped.Add(id)) throw new RecipeException($"The option \"{id}\" is in two option groups.");
+                if (group.Choose == GroupRule.ExactlyOne
+                    && WithRequirements(new[] { id }, options).Skip(1).Any(other => group.Options.Contains(other, StringComparer.OrdinalIgnoreCase)))
+                    throw new RecipeException($"The option \"{id}\" requires another option of the group \"{group.Label}\", which allows only one.");
+            }
+        }
+        var problem = Broken(groups, options, Complete(options.Where(o => o.Default).Select(o => o.Id), options));
+        if (problem != null) throw new RecipeException($"The default options break an option group. {problem}");
+    }
+
+    /// <summary>Return what the person must change so that the chosen options satisfy every group, or null when they do.</summary>
+    public static string? Broken(IReadOnlyList<OptionGroup> groups, IReadOnlyList<RecipeOption> options, IEnumerable<string> chosen)
+    {
+        var ticked = new HashSet<string>(chosen, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
+        {
+            var count = group.Options.Count(ticked.Contains);
+            var labels = string.Join(", ", group.Options.Select(id => options.First(o => o.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).Label));
+            if (group.Choose == GroupRule.AtLeastOne && count == 0) return $"Choose at least one of {labels}.";
+            if (group.Choose == GroupRule.ExactlyOne && count != 1) return $"Choose exactly one of {labels}.";
+        }
+        return null;
+    }
+
     /// <summary>Throw when an option requires an unknown option or, directly or through others, itself.</summary>
     public static void Validate(IReadOnlyList<RecipeOption> options)
     {

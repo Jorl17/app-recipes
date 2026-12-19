@@ -20,6 +20,8 @@ static class Runner
         IReadOnlyCollection<string> options, bool dryRun, Log log, Action<int, int>? progress = null,
         IReadOnlyDictionary<string, string>? chosenFiles = null)
     {
+        var broken = OptionRules.Broken(recipe.OptionGroups, recipe.Options, options);
+        if (broken != null) throw new RecipeException(broken);
         var context = new InstallContext(recipe, payload, variables, options, dryRun, log);
         foreach (var pair in chosenFiles ?? new Dictionary<string, string>()) context.ChosenFiles[pair.Key] = pair.Value;
         // A plan reads the record too, so that it knows which files an

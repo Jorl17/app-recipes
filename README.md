@@ -202,6 +202,14 @@ Every step can have a `title` for the log, and a `when` with an option id. A ste
 
 An option can list other options in `requires`. Ticking it ticks those options, and unticking one of them unticks it, in the window and on the command line. We refuse a recipe in which an option requires an unknown option, or requires itself through other options.
 
+Options that belong together, such as the builds of a game, can form a group in `optionGroups`, with a `label`, their `options` and a rule in `choose`: `atLeastOne` or `exactlyOne`. The setup window shows each group under its label, with radio buttons for `exactlyOne`, and keeps Next disabled until the ticked options satisfy every group. Every install checks the groups too, also on the command line. We refuse a recipe in which a group lists an unknown option, an option is in two groups, an option requires another option of its `exactlyOne` group, or the default options already break a group.
+
+```json
+"optionGroups": [
+  { "label": "Builds", "options": ["faithful", "rtx"], "choose": "atLeastOne" }
+]
+```
+
 | Kind | Fields | What it does |
 |---|---|---|
 | `requireSteamApp` | `appId`, `saveAs`, `buildId` (optional) | Finds the game in the Steam libraries and saves its install folder in the variable `saveAs`. When the game is missing, opens its install page in Steam and stops. |
@@ -209,7 +217,7 @@ An option can list other options in `requires`. Ticking it ticks those options, 
 | `moveFolder` | `from`, `to` | Moves a real folder to a new path on the same drive, as a rename, for example the store folder of a game that becomes the clean Base of a build. Already in place when `to` exists and `from` is missing or a link. Stops when both are real folders. The uninstall moves it back when the old path is free. |
 | `readOnly` | `path` | Makes every file in the folder read-only, for example the clean Base of a build. Hard links share the flag. The uninstall clears it on exactly the files that the step changed. |
 | `maintenanceTool` | `folder`, `shortcut` (optional) | Installs the maintenance tool described above, and a shortcut to it. |
-| `files` | `from`, `to`, `mode` (`link` or `copy`), `readOnly`, `existing` (`error`, `keep` or `replace`) | Places every file from `from` at the same path under `to`. `link` makes hard links, which use no extra disk space. `existing` decides what happens to a different file already at the target. Use `keep` when a later step edits or replaces some of the files. |
+| `files` | `from`, `to`, `mode` (`link` or `copy`), `readOnly`, `existing` (`error`, `keep` or `replace`) | Places every file from `from` at the same path under `to`. `link` makes hard links, which use no extra disk space. A file with the same contents that is already at the target stays untouched: the install takes it over, and the uninstall removes it while it is unchanged. `existing` decides what happens to a different file already at the target. Use `keep` when a later step edits or replaces some of the files. |
 | `junction` | `path`, `target`, `keepExisting` (optional) | Makes `path` a junction to `target`, or points an existing junction at `target`. With `"keepExisting": true`, an existing junction keeps its target, for a junction that the person switches between builds. Stops when `path` is a real folder, unless an earlier `moveFolder` step moves it away. |
 | `editText` | `file`, `find`, `replace` | Replaces every match of the regular expression `find`. Write `find` so that it also matches the wanted result, such as `^Windowed = \d`. No match stops the install. |
 | `registry` | `key`, `name`, `value`, `type` (`string`, `expandString`, `dWord` or `qWord`) | Sets one registry value. |

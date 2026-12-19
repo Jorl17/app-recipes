@@ -12,7 +12,7 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
 
 1. Which setup file or recipe is it?
 2. Where should the app go? The recipe has a default location, and the install changes only the folders that the recipe lists.
-3. When the recipe has options, which ones does the person want? Explain each option first.
+3. When the recipe has options, which ones does the person want? Explain each option first, and the rule of each group in `optionGroups`, for example "at least one of the builds".
 4. Did the person download any files by hand that the recipe asks for?
 
 ## Steps
@@ -25,7 +25,7 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
    <setup> --dry-run --set Root=<install folder> [--option <id>]... [--no-options] [--file <name>=<path>]...
    ```
 
-   Without `--option` or `--no-options`, the setup uses the options that the recipe ticks by default.
+   Without `--option` or `--no-options`, the setup uses the options that the recipe ticks by default. The setup refuses options that break a group, and says which ones to change.
 
 3. **Explain the plan,** above all the warnings, the files that the install would replace, and the downloads. When the app is already installed, offer to back up its settings and saves first with `<setup> backup-saves`, and tell the person where the backup is.
 

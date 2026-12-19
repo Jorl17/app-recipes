@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -130,7 +131,8 @@ public partial class SetupWindow : Window
     readonly InstalledTool? tool;
     readonly bool canChange;
 
-    readonly List<CheckBox> optionBoxes = new();
+    readonly List<ToggleButton> optionBoxes = new();
+    readonly Dictionary<OptionGroup, TextBlock> groupProblems = new();
     readonly Dictionary<Screen, ScreenLog> logs = Enum.GetValues(typeof(Screen)).Cast<Screen>().ToDictionary(s => s, _ => new ScreenLog());
     readonly ConcurrentQueue<(LogLevel Level, string Text)> pendingLines = new();
     readonly DispatcherTimer flushTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -348,6 +350,7 @@ public partial class SetupWindow : Window
             Screen.Review => canChange && checkValid && checkResults.Any(r => r.Changes.Count > 0) && downloads.All(d => d.IsReady),
             Screen.Uninstall => canChange,
             Screen.Backup => backupDestination.Length > 0,
+            Screen.Options => OptionsProblemText() == null,
             _ => true,
         };
 
@@ -414,6 +417,10 @@ public partial class SetupWindow : Window
 
     // ----- Options -----
 
+    /// <summary>
+    /// Show the options: first each group under its label, with radio buttons
+    /// when the person must tick exactly one, then the options outside groups.
+    /// </summary>
     void BuildOptions()
     {
         if (recipe.Options.Count == 0)
@@ -424,18 +431,52 @@ public partial class SetupWindow : Window
         var defaults = OptionRules.Complete(
             arguments.Options.Count > 0 ? arguments.Options : recipe.Options.Where(o => o.Default).Select(o => o.Id),
             recipe.Options);
-        foreach (var option in recipe.Options)
+        RecipeOption OptionById(string id) => recipe.Options.First(o => o.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        foreach (var group in recipe.OptionGroups)
         {
-            var box = new CheckBox
+            var rule = group.Choose == GroupRule.ExactlyOne ? "choose one" : "choose at least one";
+            OptionsPanel.Children.Add(new TextBlock { Text = $"{group.Label} ({rule})", FontSize = 13, Foreground = (Brush)FindResource("Subtle"), Margin = new Thickness(0, 4, 0, 8) });
+            foreach (var id in group.Options)
             {
-                Content = option.Label,
-                Tag = option.Id,
-                IsChecked = defaults.Contains(option.Id, StringComparer.OrdinalIgnoreCase),
-            };
-            box.Checked += (_, _) => OnOptionChanged(box);
-            box.Unchecked += (_, _) => OnOptionChanged(box);
-            optionBoxes.Add(box);
-            OptionsPanel.Children.Add(box);
+                ToggleButton box = group.Choose == GroupRule.ExactlyOne ? new RadioButton { GroupName = group.Label } : new CheckBox();
+                AddOptionBox(box, OptionById(id), defaults, indent: 12);
+            }
+            var problem = new TextBlock { FontSize = 13, Foreground = Brush("#C42B1C"), Margin = new Thickness(12, -4, 0, 10), Visibility = Visibility.Collapsed };
+            groupProblems[group] = problem;
+            OptionsPanel.Children.Add(problem);
+        }
+        var grouped = recipe.OptionGroups.SelectMany(g => g.Options).ToList();
+        var others = recipe.Options.Where(o => !grouped.Contains(o.Id, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (others.Count > 0 && recipe.OptionGroups.Count > 0)
+            OptionsPanel.Children.Add(new TextBlock { Text = "Other components", FontSize = 13, Foreground = (Brush)FindResource("Subtle"), Margin = new Thickness(0, 8, 0, 8) });
+        foreach (var option in others) AddOptionBox(new CheckBox(), option, defaults, indent: recipe.OptionGroups.Count > 0 ? 12 : 0);
+        UpdateOptionsProblem();
+    }
+
+    void AddOptionBox(ToggleButton box, RecipeOption option, IReadOnlyCollection<string> defaults, double indent)
+    {
+        box.Content = option.Label;
+        box.Tag = option.Id;
+        box.IsChecked = defaults.Contains(option.Id, StringComparer.OrdinalIgnoreCase);
+        box.Margin = new Thickness(indent, 0, 0, 10);
+        box.Checked += (_, _) => OnOptionChanged(box);
+        box.Unchecked += (_, _) => OnOptionChanged(box);
+        optionBoxes.Add(box);
+        OptionsPanel.Children.Add(box);
+    }
+
+    /// <summary>What the person must change in the options before the check, or null.</summary>
+    string? OptionsProblemText() => OptionRules.Broken(recipe.OptionGroups, recipe.Options, SelectedOptions());
+
+    /// <summary>Show, under each group that the ticked options break, what the person must change.</summary>
+    void UpdateOptionsProblem()
+    {
+        var selected = SelectedOptions();
+        foreach (var pair in groupProblems)
+        {
+            var broken = OptionRules.Broken(new[] { pair.Key }, recipe.Options, selected) != null;
+            pair.Value.Text = !broken ? "" : pair.Key.Choose == GroupRule.ExactlyOne ? "Choose one of these." : "Choose at least one of these.";
+            pair.Value.Visibility = broken ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -447,7 +488,7 @@ public partial class SetupWindow : Window
     /// every option that requires it. A change only marks the earlier check as
     /// out of date. Nothing runs until the person presses Next.
     /// </summary>
-    void OnOptionChanged(CheckBox changed)
+    void OnOptionChanged(ToggleButton changed)
     {
         if (updatingOptions) return;
         updatingOptions = true;
@@ -463,6 +504,7 @@ public partial class SetupWindow : Window
         }
         updatingOptions = false;
         UpdateFolders();
+        UpdateOptionsProblem();
         InvalidateCheck();
     }
 
