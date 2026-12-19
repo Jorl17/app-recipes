@@ -7,6 +7,11 @@
     "Base": "{Root}\\Base",
     "Build": "{Root}\\Build"
   },
+  "saveBackupFolder": "{Root}\\Backups",
+  "saves": [
+    { "id": "saves", "label": "Saves", "path": "{Root}\\Saves" },
+    { "id": "settings", "label": "Settings", "path": "{Build}", "include": ["*.ini", "plugins\\*.ini"] }
+  ],
   "options": [
     { "id": "userData", "label": "Restore my saves and settings", "default": false }
   ],

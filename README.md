@@ -62,6 +62,28 @@ Uninstall undoes only recorded changes, newest first, and only when the thing is
 
 Uninstall shows its plan and asks first, like an install. It ends with exit code 3 when it left changes in place.
 
+## Backing up saves
+
+A recipe can list the folders with the app's saves and settings, and a default folder for backups:
+
+```json
+"saveBackupFolder": "{Root}\\_mods\\save_backups",
+"saves": [
+  { "id": "saves", "label": "Saves", "path": "{Main}\\SAVE" },
+  { "id": "settings", "label": "Settings", "path": "{Main}", "include": ["scripts\\*.ini", "server.cfg"] }
+]
+```
+
+`include` lists file patterns relative to `path`. `*` matches within one folder, and `**\\` matches any number of folders. Without `include`, the backup takes every file in the folder.
+
+```
+AppRecipes backup-saves recipe.json [--set Name=Value]... [--to <folder>]
+```
+
+The setup window has a "Back up saves" button for the same thing. We copy the files into a new folder named after the date, the time and the recipe, for example `20261219_181500_Sample-game`, with one subfolder per save location. We compare the SHA-256 of every copy with its original and write the hashes to `manifest.txt`. We never follow a junction or symbolic link inside a save folder. We list it in the log and skip it. We refuse a backup folder inside a save folder, and a drive root or another protected folder as the backup folder.
+
+There is no restore command yet. To restore, copy the files back by hand.
+
 ## Safety rules
 
 The engine follows these rules for every recipe, and the tests check them:

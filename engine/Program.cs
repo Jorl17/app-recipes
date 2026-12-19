@@ -13,6 +13,7 @@ Usage:
   AppRecipes [recipe.json] [--payload <folder>] [--set Name=Value]...
               [--option <id>]... [--no-options] [--dry-run] [--yes]
   AppRecipes uninstall [recipe.json] [--set Name=Value]... [--dry-run] [--yes]
+  AppRecipes backup-saves [recipe.json] [--set Name=Value]... [--to <folder>]
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
 
 Without arguments, or with --gui, we open the setup window. Without a
@@ -21,7 +22,11 @@ or --no-options, we use the options that the recipe ticks by default.
 
 We always show the plan first and ask before changing anything,
 unless --yes is given. Uninstall undoes only the changes that the
-install recorded, and only those that are still as we left them.";
+install recorded, and only those that are still as we left them.
+
+backup-saves copies the save and settings folders that the recipe lists
+into a new folder named after the date and time, and checks every copy.
+Without --to, we use the recipe's saveBackupFolder.";
 
     [STAThread]
     static int Main(string[] args)
@@ -70,7 +75,14 @@ install recorded, and only those that are still as we left them.";
         }
 
         var (recipe, recipePath) = LoadRecipe(arguments);
-        if (arguments.Uninstall) return Uninstall(recipe, recipePath, arguments);
+        switch (arguments.Command)
+        {
+            case Command.Uninstall: return Uninstall(recipe, recipePath, arguments);
+            case Command.BackupSaves:
+                using (var backupLog = new Log(null, Log.ToConsole))
+                    SaveBackup.Run(recipe, arguments.Variables, arguments.BackupFolder, backupLog);
+                return 0;
+        }
 
         var payload = PayloadFor(recipe, arguments);
         var options = ChooseOptions(recipe, arguments);
@@ -170,7 +182,8 @@ sealed class Arguments
     public bool DryRun { get; private set; }
     public bool Yes { get; private set; }
     public bool ShowHelp { get; private set; }
-    public bool Uninstall { get; private set; }
+    public Command Command { get; private set; } = Command.Install;
+    public string? BackupFolder { get; private set; }
 
     public static Arguments Parse(string[] args)
     {
@@ -178,7 +191,12 @@ sealed class Arguments
         var first = 0;
         if (args.Length > 0 && args[0].Equals("uninstall", StringComparison.OrdinalIgnoreCase))
         {
-            result.Uninstall = true;
+            result.Command = Command.Uninstall;
+            first = 1;
+        }
+        else if (args.Length > 0 && args[0].Equals("backup-saves", StringComparison.OrdinalIgnoreCase))
+        {
+            result.Command = Command.BackupSaves;
             first = 1;
         }
         for (var i = first; i < args.Length; i++)
@@ -187,6 +205,7 @@ sealed class Arguments
             switch (args[i])
             {
                 case "--payload": result.PayloadDirectory = Next(); break;
+                case "--to": result.BackupFolder = Next(); break;
                 case "--option": result.Options.Add(Next()); break;
                 case "--no-options": result.NoOptions = true; break;
                 case "--dry-run": result.DryRun = true; break;
@@ -208,4 +227,11 @@ sealed class Arguments
         }
         return result;
     }
+}
+
+enum Command
+{
+    Install,
+    Uninstall,
+    BackupSaves,
 }

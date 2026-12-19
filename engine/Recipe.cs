@@ -28,6 +28,12 @@ sealed class Recipe
     /// <summary>Reminders for the person installing, printed with the plan and after the install.</summary>
     public IReadOnlyList<string> Notes { get; }
 
+    /// <summary>The folders that hold the saves and settings of the app, for backups.</summary>
+    public IReadOnlyList<SaveLocation> SaveLocations { get; private set; } = Array.Empty<SaveLocation>();
+
+    /// <summary>The folder in which backups of the saves go, unless the person chooses another. May contain variables.</summary>
+    public string? SaveBackupFolder { get; private set; }
+
     /// <summary>True when the recipe writes machine-wide registry keys, which needs administrator rights.</summary>
     public bool NeedsAdministrator => RegistryRoots.Any(RegistryPaths.IsMachineKey);
 
@@ -76,8 +82,16 @@ sealed class Recipe
         foreach (var key in registryRoots) RegistryPaths.ValidateRoot(key);
         var notes = root.OptionalStringArray("notes")?.ToList() ?? new List<string>();
 
+        var saves = root.OptionalArray("saves")?.Select(SaveLocation.FromJson).ToList() ?? new List<SaveLocation>();
+        var duplicate = saves.GroupBy(s => s.Id, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+        if (duplicate != null) throw new RecipeException($"Two save locations have the id \"{duplicate.Key}\".");
+
         return new Recipe(root.RequiredString("name"), Path.GetDirectoryName(fullPath)!, variables, options, steps,
-            writeRoots, registryRoots, notes);
+            writeRoots, registryRoots, notes)
+        {
+            SaveLocations = saves,
+            SaveBackupFolder = root.OptionalString("saveBackupFolder"),
+        };
     }
 }
 
@@ -104,6 +118,37 @@ sealed class RecipeOption
     public static RecipeOption FromJson(JsonObject node) =>
         new(node.RequiredString("id"), node.RequiredString("label"), node.OptionalBool("default") ?? false,
             node.OptionalStringArray("requires")?.ToList() ?? new List<string>());
+}
+
+/// <summary>
+/// One folder with saves or settings, such as a game's save folder in
+/// Documents or the folder with its mod settings. "include" lists file
+/// patterns relative to the folder, such as "plugins\*.ini". Without it,
+/// every file in the folder belongs to the backup.
+/// </summary>
+sealed class SaveLocation
+{
+    public string Id { get; }
+    public string Label { get; }
+    public string Path { get; }
+    public IReadOnlyList<string> Include { get; }
+
+    SaveLocation(string id, string label, string path, IReadOnlyList<string> include)
+    {
+        Id = id;
+        Label = label;
+        Path = path;
+        Include = include;
+    }
+
+    public static SaveLocation FromJson(JsonObject node)
+    {
+        var id = node.RequiredString("id");
+        if (id.Any(c => !char.IsLetterOrDigit(c) && c != '-' && c != '_'))
+            throw new RecipeException($"The save location id \"{id}\" may only contain letters, digits, - and _.");
+        return new SaveLocation(id, node.RequiredString("label"), node.RequiredString("path"),
+            node.OptionalStringArray("include")?.ToList() ?? new List<string>());
+    }
 }
 
 /// <summary>The rules for which options go together.</summary>

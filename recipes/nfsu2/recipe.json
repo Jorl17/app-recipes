@@ -12,6 +12,12 @@
     "Secrets": "{RecipeDir}\\private",
     "EaKey": "HKLM\\SOFTWARE\\WOW6432Node\\EA GAMES\\Need for Speed Underground 2"
   },
+  "saveBackupFolder": "{Root}\\_mods\\save_backups",
+  "saves": [
+    { "id": "saves", "label": "Saves", "path": "{Main}\\SAVE" },
+    { "id": "main-settings", "label": "Main copy settings", "path": "{Main}", "include": ["scripts\\*.ini", "server.cfg"] },
+    { "id": "rtx-settings", "label": "RTX copy settings", "path": "{Rtx}", "include": ["scripts\\*.ini", "server.cfg", "rtx.conf", "dxvk.conf", ".trex\\bridge.conf"] }
+  ],
   "options": [
     { "id": "rtx", "label": "RTX Remix copy", "default": true },
     { "id": "userData", "label": "Restore my saves (profile, covers and UltimateFix backups)", "default": false }

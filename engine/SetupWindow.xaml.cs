@@ -33,6 +33,7 @@ public partial class SetupWindow : Window
         Installing,
         UninstallPreview,
         Uninstalling,
+        BackingUp,
     }
 
     /// <summary>The kinds of notification bar, as in Windows.</summary>
@@ -140,6 +141,8 @@ public partial class SetupWindow : Window
         };
         InstallButton.Click += (_, _) => Install();
         UninstallButton.Click += (_, _) => Uninstall();
+        BackupButton.Click += (_, _) => BackUpSaves();
+        if (recipe.SaveLocations.Count > 0 && recipe.SaveBackupFolder != null) BackupButton.Visibility = Visibility.Visible;
         CloseButton.Click += (_, _) => Close();
         flushTimer.Tick += (_, _) => FlushLog();
         flushTimer.Start();
@@ -277,6 +280,21 @@ public partial class SetupWindow : Window
         });
     }
 
+    /// <summary>Copy the saves and settings to a new backup folder. Needs no administrator rights.</summary>
+    void BackUpSaves()
+    {
+        var backup = "";
+        RunInBackground(Phase.BackingUp, log =>
+        {
+            backup = SaveBackup.Run(recipe, arguments.Variables, null, log);
+        }, onSuccess: () =>
+        {
+            StatusText.Text = "Saves backed up";
+            ShowInfo(Severity.Success, $"Saves backed up to {backup}", "Open folder",
+                () => System.Diagnostics.Process.Start("explorer.exe", $"\"{backup}\""));
+        });
+    }
+
     void ReportProgress(int done, int total)
     {
         progressDone = done;
@@ -305,6 +323,7 @@ public partial class SetupWindow : Window
             Phase.Preview => "Planned changes",
             Phase.Installing => "Installation log",
             Phase.UninstallPreview => "Planned uninstall",
+            Phase.BackingUp => "Save backup",
             _ => "Uninstall log",
         };
         StatusText.Text = phase switch
@@ -312,6 +331,7 @@ public partial class SetupWindow : Window
             Phase.Preview => "Previewing…",
             Phase.Installing => "Installing…",
             Phase.UninstallPreview => "Previewing uninstall…",
+            Phase.BackingUp => "Backing up saves…",
             _ => "Uninstalling…",
         };
         Progress.Visibility = Visibility.Visible;
@@ -345,7 +365,12 @@ public partial class SetupWindow : Window
             else
             {
                 previewHasChanges = false;
-                StatusText.Text = phase is Phase.Preview or Phase.UninstallPreview ? "Preview failed" : "Stopped";
+                StatusText.Text = phase switch
+                {
+                    Phase.Preview or Phase.UninstallPreview => "Preview failed",
+                    Phase.BackingUp => "Backup failed",
+                    _ => "Stopped",
+                };
                 ShowInfo(Severity.Error, task.Result.Message);
             }
             UpdateControls();
@@ -439,6 +464,7 @@ public partial class SetupWindow : Window
         InstallButton.IsEnabled = !busy && canChange && previewHasChanges;
         UninstallButton.IsEnabled = !busy && canChange && hasRecord;
         CloseButton.IsEnabled = !busy;
+        BackupButton.IsEnabled = !busy;
         foreach (var box in optionBoxes) box.IsEnabled = !busy;
     }
 

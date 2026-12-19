@@ -74,6 +74,36 @@ try {
     $withSaves = Install $recipe $root @('--option', 'userData')
     Check "option restores saves" ($withSaves.Code -eq 0 -and (Test-Path "$root\Saves\slot1.sav"))
 
+    # Save backup. A junction inside a save folder must not be followed.
+    $linkedSaves = Join-Path $env:TEMP ("AppRecipesLinkedSaves-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Force $linkedSaves | Out-Null
+    Set-Content "$linkedSaves\elsewhere.sav" "not ours"
+    cmd /c mklink /J "$root\Saves\linked" "$linkedSaves" | Out-Null
+    $backupOutput = & $Engine backup-saves $recipe --set "Root=$root" 2>&1 | Out-String
+    $backupCode = $LASTEXITCODE
+    $backups = @(Get-ChildItem "$root\Backups" -Directory -ErrorAction SilentlyContinue)
+    Check "save backup succeeds and creates one folder" ($backupCode -eq 0 -and $backups.Count -eq 1)
+    if ($backups.Count -eq 1) {
+        $backup = $backups[0].FullName
+        Check "save backup contains the saves" ((Get-Content "$backup\saves\slot1.sav") -eq 'save')
+        Check "save backup contains the matching settings only" ((Test-Path "$backup\settings\settings.ini") -and -not (Test-Path "$backup\settings\plugins\mod.asi"))
+        Check "save backup does not follow a junction" (-not (Test-Path "$backup\saves\linked"))
+        $manifest = @(Get-Content "$backup\manifest.txt")
+        $hashesMatch = $manifest.Count -eq 2 -and @($manifest | Where-Object {
+            $hash, $name = $_ -split '  ', 2
+            (Get-FileHash "$backup\$name" -Algorithm SHA256).Hash -eq $hash.ToUpperInvariant()
+        }).Count -eq 2
+        Check "the backup manifest lists every file with its hash" $hashesMatch
+    }
+    cmd /c rmdir "$root\Saves\linked" | Out-Null
+    Check "the folder behind the save junction is intact" ((Get-Content "$linkedSaves\elsewhere.sav") -eq 'not ours')
+    Remove-TestTree $linkedSaves
+
+    $result = & $Engine backup-saves $recipe --set "Root=$root" --to "$root\Saves\inner" 2>&1 | Out-String
+    Check "a backup folder inside a save folder is refused" ($LASTEXITCODE -ne 0 -and -not (Test-Path "$root\Saves\inner"))
+    $result = & $Engine backup-saves $recipe --set "Root=$root" --to "C:\" 2>&1 | Out-String
+    Check "a backup into a drive root is refused" ($LASTEXITCODE -ne 0)
+
     # Safety: writing outside writeRoots is refused, and nothing is written.
     $outside = Join-Path $env:TEMP ("AppRecipesOutside-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
     $bad = Get-Content $recipe -Raw | ConvertFrom-Json
@@ -82,6 +112,16 @@ try {
     $badPath = "$root\bad-recipe.json"; $bad | ConvertTo-Json -Depth 5 | Set-Content $badPath
     $result = Install $badPath $root
     Check "writing outside writeRoots is refused" ($result.Code -ne 0 -and -not (Test-Path $outside))
+
+    # Safety: a drive root is never a write root. We only plan here, so a
+    # mistake in this check cannot write anything.
+    $driveTarget = "C:\AppRecipesMustNotExist-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    $bad.writeRoots = @('C:\')
+    $bad.steps = @(@{ kind = 'files'; from = '{Payload}\mods'; to = $driveTarget; mode = 'copy' })
+    $bad | ConvertTo-Json -Depth 5 | Set-Content $badPath
+    $result = & $Engine $badPath --set "Root=$root" --payload "$PSScriptRoot\sample\payload" --no-options --dry-run 2>&1 | Out-String
+    Check "a drive root as write root is refused" ($LASTEXITCODE -ne 0 -and $result -match 'never allowed' -and -not (Test-Path $driveTarget))
+    $bad.writeRoots = @('{Root}')
 
     # Safety: never write through a junction inside the root.
     New-Item -ItemType Directory -Force "$outside" | Out-Null
