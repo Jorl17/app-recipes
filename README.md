@@ -136,6 +136,10 @@ The setup hard-links from the unpacked folder, so the install location must be o
 
 A setup is about as large as its payload after compression. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB, so a large `.zip` needs NTFS or exFAT.
 
+## Making a setup with an AI agent
+
+An AI agent such as Claude Code can make the recipe and the setup file. When AppRecipes starts without a recipe, for example after a double-click on `AppRecipes.exe`, or with `AppRecipes create`, it opens a window with a prompt for the agent and a button that copies it. The prompt tells the agent to ask the person first which app it is, then where it is installed, whether there is a clean copy and where to save the setup. After the prompt comes the guide [docs/making-a-setup.md](docs/making-a-setup.md), which we build into the program, with the rules the agent must follow. `AppRecipes create --print` prints the same prompt.
+
 ## Capturing a draft recipe
 
 ```
@@ -149,7 +153,7 @@ This compares a clean folder with the same folder after modding, reads the liste
 - `private\` contains registry values whose key or name looks secret, for example `ergc`, a key or a serial. The recipe reads them with `valueFromFile`.
 - `capture-report.txt` lists what the draft does not cover: files that the mod removed, symbolic links, and registry values of unsupported types.
 
-We never follow a link while reading, and write only into the new output folder. `AGENTS.md` describes how to turn a draft into a recipe.
+We never follow a link while reading, and write only into the new output folder. [docs/making-a-setup.md](docs/making-a-setup.md) describes how to turn a draft into a recipe.
 
 ## Safety rules
 

@@ -19,10 +19,16 @@ Usage:
   AppRecipes capture --clean <folder> --modded <folder> --out <new folder>
               [--name <name>] [--registry <key>]...
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
+  AppRecipes create [--print]
 
 Without arguments, or with --gui, we open the setup window. Without a
-recipe path, we use recipe.json next to this program. Without --option
-or --no-options, we use the options that the recipe ticks by default.
+recipe path, we use recipe.json next to this program. When there is
+none, we open the window for making a setup, as create does. That
+window shows a prompt for an AI agent. With --print, create prints
+the prompt instead.
+
+Without --option or --no-options, we use the options that the recipe
+ticks by default.
 
 We always show the plan first and ask before changing anything,
 unless --yes is given. Uninstall undoes only the changes that the
@@ -65,7 +71,17 @@ to the private folder, not into the recipe.";
                 if (gui) return SetupWindow.Run(args, null, tool);
                 return RunCommandLine(args, null, tool);
             }
+            if (args.Length > 0 && args[0].Equals("create", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!args.Contains("--print")) return CreateWindow.Run();
+                Console.Write(CreateWindow.Prompt(ThisProgram.FilePath()));
+                return 0;
+            }
             packed = Pack.OpenSelf();
+            // Started without a recipe, for example by a double-click on the
+            // program: we help the person make a setup.
+            var recipeBeside = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "recipe.json"));
+            if (gui && packed == null && !recipeBeside && args.All(a => a == "--gui")) return CreateWindow.Run();
             if (gui) return SetupWindow.Run(args, packed, null);
             return RunCommandLine(args, packed, null);
         }

@@ -572,6 +572,12 @@ try {
     Check "the build folder we created is removed" (-not (Test-Path "$root\Build"))
     Check "the original game files are untouched" ((Test-Path "$root\Original\game.exe") -and (Get-Content "$root\Original\settings.ini" -Raw) -match 'Borderless = 0')
     Check "the moved real folder is untouched" (Test-Path "$root\Base\data-moved\level.dat")
+    # The prompt for making a setup: the questions first, then the guide from docs\making-a-setup.md.
+    $prompt = (& $Engine create --print) -join "`n"
+    $guide = (Get-Content "$PSScriptRoot\..\docs\making-a-setup.md" -Raw -Encoding UTF8).Replace("`r", '').TrimEnd()
+    Check "the prompt for making a setup asks which app it is before anything else" ($prompt -match '(?s)^.*?Start by asking me which app it is\..*----- The guide -----')
+    Check "the prompt for making a setup contains the whole guide" ($prompt.Replace("`r", '').TrimEnd().EndsWith($guide))
+    Check "the prompt for making a setup names this program" ($prompt.Contains((Resolve-Path $Engine).Path))
 }
 finally {
     Remove-Item "HKCU:\Software\AppRecipesTest" -Recurse -ErrorAction SilentlyContinue

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Resource Include="logo.ico" />
+    <EmbeddedResource Include="..\docs\making-a-setup.md" LogicalName="making-a-setup.md" />
   </ItemGroup>
 
   <ItemGroup>
