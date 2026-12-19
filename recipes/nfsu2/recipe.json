@@ -9,7 +9,6 @@
     "Root": "C:\\Games",
     "Main": "{Root}\\Need for Speed Underground 2",
     "Rtx": "{Root}\\Need for Speed Underground 2 RTX",
-    "Secrets": "{RecipeDir}\\private",
     "EaKey": "HKLM\\SOFTWARE\\WOW6432Node\\EA GAMES\\Need for Speed Underground 2"
   },
   "saveBackupFolder": "{Root}\\_mods\\save_backups",
@@ -52,7 +51,6 @@
     { "kind": "registry", "key": "{EaKey}\\1.0", "name": "DisplayName", "value": "Need for Speed Underground 2" },
     { "kind": "registry", "key": "{EaKey}\\1.0", "name": "Language", "value": "1", "type": "dWord" },
     { "kind": "registry", "key": "{EaKey}\\1.0", "name": "LanguageName", "value": "English US" },
-    { "kind": "registry", "title": "CD key, from a private file", "key": "HKLM\\SOFTWARE\\WOW6432Node\\Electronic Arts\\EA Games\\Need for Speed Underground 2\\ergc", "valueFromFile": "{Secrets}\\nfsu2_cdkey.txt" },
 
     { "kind": "shortcut", "path": "{Desktop}\\Need for Speed Underground 2.lnk", "target": "{Main}\\SPEED2.EXE", "workingDirectory": "{Main}" },
     { "kind": "shortcut", "when": "rtx", "path": "{Desktop}\\Need for Speed Underground 2 RTX.lnk", "target": "{Rtx}\\SPEED2.EXE", "workingDirectory": "{Rtx}" },
