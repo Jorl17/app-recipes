@@ -24,7 +24,7 @@ We researched this in December 2026 with several research agents and by hand. Ne
 
 ## San Andreas
 
-**Base:** the Steam version, downgraded to 1.0 US with the Jetpack Downgrader (github.com/Zalexanninev15/Jetpack-Downgrader), which supports Steam copies. If the game crashes after downgrading, the usual fix is to delete `gta_sa.set`.
+**Base:** the Steam version, downgraded to 1.0 US with the Jetpack Downgrader (decided) (github.com/Zalexanninev15/Jetpack-Downgrader), which supports Steam copies. If the game crashes after downgrading, the usual fix is to delete `gta_sa.set`.
 
 **Planned builds,** set up like GTA IV with a read-only Base, hard links and one shared save folder:
 
@@ -44,7 +44,7 @@ We researched this in December 2026 with several research agents and by hand. Ne
 - GInput by Silent, with `ControlsSet=2` for GTA IV-style controls and R2/L2 driving.
 - **Alek's DualSense SA** v2.2.1 (github.com/Alexgg1014/aleks-dualsense-sa, MIT): adaptive triggers per weapon and vehicle, rumble, light bar and battery level over Bluetooth. HD haptics need USB. Triggers plus rumble over Bluetooth works as in NFSU2UltimateFix. Requires 1.0 US, GInput and Steam Input off.
 - Void Weapon Wheel 1.5 (23 June 2026, about 62,500 downloads, rated 9.8) and Void Radio Wheel, by void.
-- Manual Drive-By Remake, Weapon Recoil, and ragdoll (Proper Ragdoll by Junior_Djjr, or Ragdoll Bullet Physics by madleg).
+- Manual Drive-By Remake, Weapon Recoil, and Proper Ragdoll by Junior_Djjr (decided).
 - Optional and switchable: GTA V HUD by DK22Pac.
 - **Urbanize** by Junior_Djjr (version 12-25 "Final 1", public since February 2026, free on MixMods): people doing things in fixed places all over the map, and about 20,000 decorative objects. It needs CLEO+. Single places can be switched off in its settings files. Older forum posts report crashes with Proper Fixes, which we test.
 - **Soundize** by Junior_Djjr (version 06-26 with the October 2026 hotfix, free on MixMods): a new sound system on FMOD, with 3D engine sounds, ambient sounds, rain and thunder. It runs its sounds in a separate process, SoundizeServer.exe, so it stays outside the game's 4 GB memory limit.
