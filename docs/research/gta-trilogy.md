@@ -122,6 +122,11 @@ The Patreon posts link to their files on Google Drive. Those links are for payin
 
 ## Open questions
 
-- **HDR:** none of the graphics mods is confirmed to output real HDR. Proper Shaders has internal HDR tone mapping. HDR output probably needs NVIDIA RTX HDR or Special K for these DirectX 9 games. To research and test.
+- **HDR:** none of the mods outputs real HDR. Proper Shaders renders HDR internally and tone maps it to SDR (ACES, AgX or Timothy), and SA_DirectX 3.0 does the same. No HDR mod exists for the classic games, and RenoDX supports only the Definitive Edition. The routes, in the order to test:
+  - **NVIDIA RTX HDR** (NVIDIA App, per game). It supports Direct3D 9 and leaves `d3d9.dll` alone, so it works with Proper Shaders and with the ENB. It needs exclusive fullscreen, Windows Auto HDR off, in-game HDR off and Fast Sync off. It turns the final SDR picture into HDR, so it cannot bring back highlights that the mods already clipped.
+  - **Lilium's DXVK HDR fork with Special K:** Direct3D 9 to Vulkan with 16-bit render targets and scRGB or PQ output. It replaces the layer under Proper Shaders, so its ray tracing, DLSS and frame generation may stop working.
+  - **dgVoodoo 2 with Special K:** Direct3D 9 to Direct3D 11. Reports say it costs a lot of performance.
+  - Windows Auto HDR does not work with Direct3D 9.
+  - Real scene HDR would need an HDR output mode in Proper Shaders itself, which is a question for its authors.
 - Whether the Patreon pages for Proper Shaders, RoSA and SA_DirectX 3.0 give the expected files, and at which tiers. These files are downloaded by hand.
 - Whether Alek's DualSense SA, GInput, the Void wheels and Proper Shaders work together.
