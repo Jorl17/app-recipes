@@ -175,7 +175,7 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         var manifest = new StringBuilder();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
-            var done = 0;
+            var progress = new DataProgress(entries.Sum(e => new FileInfo(e.File).Length), log);
             foreach (var (name, file) in entries)
             {
                 var level = StoredExtensions.Contains(Path.GetExtension(file)) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
@@ -184,7 +184,7 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
                 using (var input = File.OpenRead(file))
                 using (var entryStream = entry.Open())
                     manifest.AppendLine($"{CopyAndHash(input, entryStream)}  {name}");
-                if (++done % 500 == 0) log.Info($"  {done:N0} of {entries.Count:N0} files");
+                progress.Add(new FileInfo(file).Length);
             }
             var readmeEntry = archive.CreateEntry(ReadmeName, CompressionLevel.Optimal);
             var readme = Encoding.UTF8.GetBytes(Readme(recipe).Replace("\n", "\r\n"));
@@ -346,6 +346,7 @@ sealed class PackedSetup : IDisposable
         var missing = expected.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).Except(entries.Select(e => e.FullName)).FirstOrDefault();
         if (missing != null) throw new RecipeException($"{missing} is in the manifest but not in the setup. The setup file is damaged.");
         var done = 0;
+        var data = new DataProgress(entries.Sum(e => e.Length), log);
         foreach (var entry in entries)
         {
             if (!expected.TryGetValue(entry.FullName, out var hash))
@@ -360,7 +361,7 @@ sealed class PackedSetup : IDisposable
             File.SetLastWriteTime(target, entry.LastWriteTime.DateTime);
             done++;
             progress?.Invoke(done, entries.Count);
-            if (log != null && done % 500 == 0) log.Info($"  {done:N0} of {entries.Count:N0} files");
+            data.Add(entry.Length);
         }
         return done;
     }
@@ -380,6 +381,31 @@ sealed class PackedSetup : IDisposable
     }
 
     public void Dispose() => NativeFiles.DeleteOwnFolder(Folder);
+}
+
+/// <summary>Write progress through a known amount of data to the log, every 5 percent.</summary>
+sealed class DataProgress
+{
+    readonly long total;
+    readonly Log? log;
+    long done;
+    int lastStep;
+
+    public DataProgress(long total, Log? log)
+    {
+        this.total = total;
+        this.log = log;
+    }
+
+    public void Add(long bytes)
+    {
+        done += bytes;
+        if (log == null || total <= 0) return;
+        var step = (int)(done * 20 / total);
+        if (step <= lastStep) return;
+        lastStep = step;
+        log.Info($"  {step * 5}% ({done / 1073741824.0:N1} of {total / 1073741824.0:N1} GB)");
+    }
 }
 
 static class ThisProgram
