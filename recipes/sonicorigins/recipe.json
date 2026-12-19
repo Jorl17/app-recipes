@@ -1,0 +1,75 @@
+{
+  "name": "Sonic Origins (Hedge Mod Manager, Ultrafix and mods)",
+  "packagedBy": "João Ricardo Lourenço",
+  "writeRoots": ["{Exec}", "{Desktop}", "{AppData}\\SEGA", "{StartMenu}\\AppRecipes"],
+  "registryKeys": ["HKCU\\Software\\HEDGEMM"],
+  "notes": [
+    "Start Sonic Origins from Steam or from Hedge Mod Manager. The mod loader works with both.",
+    "The saves are in the game folder, under savedata, and not in Steam Cloud. Back them up with the Start menu entry Sonic Origins (saves and uninstall).",
+    "When Steam updates Sonic Origins, the mod loader or Ultrafix may stop working until Hedge Mod Manager updates them.",
+    "The mods need the Microsoft Visual C++ 2015-2022 runtime (x64)."
+  ],
+  "variables": {
+    "SteamGame": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\SonicOrigins",
+    "Exec": "{SteamGame}\\build\\main\\projects\\exec",
+    "Mods": "{Exec}\\mods",
+    "HedgeModManager": "{Desktop}\\hedgemodmanager_33586.exe"
+  },
+  "saveBackupFolder": "{Documents}\\App Recipes backups",
+  "saves": [
+    { "id": "saves", "label": "Saves (in the game folder)", "path": "{Exec}\\savedata" },
+    { "id": "display", "label": "Display settings", "path": "{AppData}\\SEGA\\SonicOrigins\\steam\\x64" },
+    { "id": "mods", "label": "Mod list and mod settings", "path": "{Exec}", "include": ["cpkredir.ini", "profiles.json", "mods\\ModsDB.ini", "mods\\*\\mod.ini", "mods\\Origins Blur Fix\\OriginsPixelFilter.ini"] },
+    { "id": "reshade", "label": "ReShade settings and presets", "path": "{Exec}", "include": ["ReShade.ini", "reshade-presets\\*.ini"] }
+  ],
+  "options": [
+    { "id": "reshade", "label": "ReShade with the PAL CRT filter", "default": true },
+    { "id": "userData", "label": "Restore my saves and display settings", "default": true }
+  ],
+  "contents": [
+    { "name": "Sonic Origins", "version": "2.0.2.2667", "description": "The Steam game (Steam build 12197262). The setup adds the mods to the game folder." },
+    { "name": "Hedge Mod Manager", "version": "7.15", "description": "The mod manager, as a single program file on the desktop. It checks for updates of itself, the loader and the mods." },
+    { "name": "HiteModLoader", "version": "1.4.5.12", "description": "The mod loader for Sonic Origins, which Hedge Mod Manager installs as dinput8.dll." },
+    { "name": "Sonic Origins Ultrafix", "version": "3.0.8", "description": "By Team Ultrafix (GameBanana 452036)." },
+    { "name": "OriginsPlayerPatcher", "version": "1.4", "description": "By SuperSonic16 (GameBanana 388187). Required by Ultrafix." },
+    { "name": "Minor Tweaks", "version": "2.7", "description": "By Keat." },
+    { "name": "Origins Blur Fix", "version": "1.2", "description": "By Darío and Skyth, with the pixel filter off." },
+    { "name": "Sonic CD - Fix timing and restore SFX for CD Ending", "version": "1.6", "description": "By TheA_Gamer554." },
+    { "name": "Sonic CD - Intro Music Restoration", "version": "1.2", "description": "By TheA_Gamer554." },
+    { "name": "The HQ OST Compilation Ultimate Config Edition", "version": "17.02", "description": "By Cubie Judy. High-quality music for all four games (12.5 GB)." },
+    { "name": "Sonic 1 - Super with Six Emeralds, Sonic CD - Super with Time Stones, Sonic CD - Japanese Soundtrack", "version": "1.0", "description": "Mods by João Ricardo Lourenço." },
+    { "name": "ReShade with the RetroArch shader add-on", "version": "6.8.0", "when": "reshade", "description": "A PAL CRT filter (CRT Guest Advanced). Toggle-PAL-CRT.bat in the game folder turns it on and off." }
+  ],
+  "steps": [
+    { "kind": "requireSteamApp", "title": "Sonic Origins in Steam", "appId": "1794960", "saveAs": "SteamGame" },
+    { "kind": "files", "title": "Hedge Mod Manager", "from": "{Payload}\\desktop", "to": "{Desktop}", "mode": "copy" },
+    { "kind": "files", "title": "Mod loader", "from": "{Payload}\\loader", "to": "{Exec}", "mode": "link" },
+    { "kind": "files", "title": "Mods", "from": "{Payload}\\mods", "to": "{Mods}", "mode": "link" },
+    { "kind": "files", "title": "Mod list and mod settings", "from": "{Payload}\\mods-config", "to": "{Mods}", "mode": "copy", "existing": "replace" },
+    { "kind": "files", "title": "Mod loader settings", "from": "{Payload}\\exec-config", "to": "{Exec}", "mode": "copy", "existing": "replace" },
+    { "kind": "editText", "title": "Mod list: mod folders on this PC", "file": "{Mods}\\ModsDB.ini", "find": "^([0-9a-f-]+=\")[^\"\\r\\n]*\\\\mods\\\\", "replace": "$1{Mods}\\" },
+    { "kind": "editText", "title": "Mod loader settings: mod list on this PC", "file": "{Exec}\\cpkredir.ini", "find": "^ModsDbIni=\"[^\"\\r\\n]*\"", "replace": "ModsDbIni=\"{Mods}\\ModsDB.ini\"" },
+    { "kind": "folder", "title": "Save folder in the game folder", "path": "{Exec}\\savedata" },
+    { "kind": "files", "title": "Restore saves", "when": "userData", "from": "{Payload}\\saves\\savedata", "to": "{Exec}\\savedata", "mode": "copy", "existing": "replace" },
+    { "kind": "files", "title": "Restore display settings", "when": "userData", "from": "{Payload}\\saves\\x64", "to": "{AppData}\\SEGA\\SonicOrigins\\steam\\x64", "mode": "copy", "existing": "replace" },
+    { "kind": "files", "title": "ReShade and shaders", "when": "reshade", "from": "{Payload}\\reshade", "to": "{Exec}", "mode": "link" },
+    { "kind": "files", "title": "ReShade settings and presets", "when": "reshade", "from": "{Payload}\\reshade-config", "to": "{Exec}", "mode": "copy", "existing": "replace" },
+    { "kind": "editText", "title": "ReShade settings: cache folder on this PC", "when": "reshade", "file": "{Exec}\\ReShade.ini", "find": "^IntermediateCachePath=[^\\r\\n]*", "replace": "IntermediateCachePath={LocalAppData}\\Temp\\ReShade" },
+    { "kind": "registry", "title": "Hedge Mod Manager: program", "key": "HKCU\\Software\\HEDGEMM", "name": "ExecutablePath", "value": "{HedgeModManager}" },
+    { "kind": "registry", "title": "Hedge Mod Manager: game", "key": "HKCU\\Software\\HEDGEMM", "name": "LastGameInstall", "value": "{Exec}\\SonicOrigins.exe" },
+    { "kind": "registry", "title": "Hedge Mod Manager: language", "key": "HKCU\\Software\\HEDGEMM", "name": "UILanguage", "value": "en-US" },
+    { "kind": "registry", "title": "Hedge Mod Manager: theme", "key": "HKCU\\Software\\HEDGEMM", "name": "UITheme", "value": "LightTheme" },
+    { "kind": "registry", "title": "Hedge Mod Manager: check for its own updates", "key": "HKCU\\Software\\HEDGEMM", "name": "CheckManagerUpdates", "value": "1", "type": "dWord" },
+    { "kind": "registry", "title": "Hedge Mod Manager: check for loader updates", "key": "HKCU\\Software\\HEDGEMM", "name": "CheckLoaderUpdates", "value": "1", "type": "dWord" },
+    { "kind": "registry", "title": "Hedge Mod Manager: check for mod updates", "key": "HKCU\\Software\\HEDGEMM", "name": "CheckModUpdates", "value": "1", "type": "dWord" },
+    { "kind": "registry", "title": "Hedge Mod Manager: update codes at start", "key": "HKCU\\Software\\HEDGEMM", "name": "UpdateCodesOnLaunch", "value": "1", "type": "dWord" },
+    { "kind": "registry", "title": "Hedge Mod Manager: stay open after starting the game", "key": "HKCU\\Software\\HEDGEMM", "name": "KeepOpen", "value": "1", "type": "dWord" },
+    { "kind": "registry", "title": "Hedge Mod Manager: events", "key": "HKCU\\Software\\HEDGEMM", "name": "AllowEvents", "value": "1", "type": "dWord" },
+    { "kind": "registry", "title": "Hedge Mod Manager: alternating rows", "key": "HKCU\\Software\\HEDGEMM", "name": "UseAlternatingRows", "value": "1", "type": "dWord" },
+    { "kind": "registry", "title": "Hedge Mod Manager: codes as a tree", "key": "HKCU\\Software\\HEDGEMM", "name": "CodesUseTreeView", "value": "1", "type": "dWord" },
+    { "kind": "registry", "title": "Hedge Mod Manager: codes sorted by the second column", "key": "HKCU\\Software\\HEDGEMM", "name": "CodesSortingColumnIndex", "value": "1", "type": "dWord" },
+    { "kind": "urlProtocol", "title": "Links from GameBanana open Hedge Mod Manager", "scheme": "hedgemm", "description": "HedgeModManager", "command": "\"{HedgeModManager}\" \"%1\"" },
+    { "kind": "urlProtocol", "title": "Links from GameBanana for Sonic Origins open Hedge Mod Manager", "scheme": "hedgemmhite", "description": "HedgeModManager for Sonic Origins", "command": "\"{HedgeModManager}\" -gb \"%1\"" },
+    { "kind": "maintenanceTool", "title": "Maintenance tool for saves and uninstall", "folder": "{Exec}\\_AppRecipes", "shortcut": "{StartMenu}\\AppRecipes\\Sonic Origins (saves and uninstall).lnk" }
+  ]
+}

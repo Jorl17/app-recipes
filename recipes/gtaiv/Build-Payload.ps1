@@ -4,54 +4,9 @@
 # space. Settings become copies, because the game changes them.
 # Usage: powershell -ExecutionPolicy Bypass -File recipes\gtaiv\Build-Payload.ps1
 param([string]$Builds = 'C:\Path\To\GTAIV-Builds')
-$ErrorActionPreference = 'Stop'
-$repository = Resolve-Path "$PSScriptRoot\..\.."
-$engine = "$repository\engine\bin\Release\net48\AppRecipes.exe"
-$payloads = "$repository\payloads"
+. "$PSScriptRoot\..\Payload-Tools.ps1"
 $payload = "$payloads\gtaiv"
 if (Test-Path $payload) { throw "$payload already exists. Remove it first." }
-
-Add-Type @'
-using System; using System.Runtime.InteropServices;
-public static class HardLink {
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    public static extern bool CreateHardLinkW(string link, string existing, IntPtr security);
-}
-'@
-
-# List the files under a folder without following junctions or symbolic links.
-function Get-RealFiles([string]$folder) {
-    foreach ($entry in [IO.Directory]::EnumerateFileSystemEntries($folder)) {
-        $attributes = [IO.File]::GetAttributes($entry)
-        if ($attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-        if ($attributes -band [IO.FileAttributes]::Directory) { Get-RealFiles $entry }
-        else { $entry }
-    }
-}
-
-# Remove a folder inside the payloads folder: one file or empty folder at a
-# time, never following a link. These are our own hard link names, so the
-# files in the builds stay.
-function Remove-PayloadTree([string]$path) {
-    if (-not (Test-Path -LiteralPath $path)) { return }
-    if (-not ([IO.Path]::GetFullPath($path)).StartsWith("$payloads\", [StringComparison]::OrdinalIgnoreCase)) { throw "$path is outside $payloads." }
-    $attributes = [IO.File]::GetAttributes($path)
-    if ($attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$path is a link. We never expect one here." }
-    if (-not ($attributes -band [IO.FileAttributes]::Directory)) { [IO.File]::Delete($path); return }
-    foreach ($entry in [IO.Directory]::EnumerateFileSystemEntries($path)) { Remove-PayloadTree $entry }
-    [IO.Directory]::Delete($path)
-}
-
-function Copy-Tree([string]$from, [string]$to, [switch]$Link) {
-    foreach ($file in Get-RealFiles $from) {
-        $target = Join-Path $to $file.Substring($from.TrimEnd('\').Length + 1)
-        New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
-        if ($Link) {
-            if (-not [HardLink]::CreateHardLinkW($target, $file, [IntPtr]::Zero)) { throw "Could not hard-link $file." }
-        }
-        else { [IO.File]::Copy($file, $target) }
-    }
-}
 
 New-Item -ItemType Directory $payload | Out-Null
 foreach ($build in 'Faithful', 'RTX') {
@@ -74,6 +29,4 @@ Copy-Tree "$Builds\Faithful\Savefiles" "$payload\faithful-settings"
 Copy-Tree "$Builds\Profile-RTX" "$payload\rtx-settings"
 Copy-Tree "$Builds\Addons" "$payload\addons" -Link
 
-foreach ($part in Get-ChildItem $payload -Directory) {
-    "{0,-18} {1,7} files" -f $part.Name, @(Get-RealFiles $part.FullName).Count
-}
+Show-Payload $payload
