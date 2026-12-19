@@ -205,3 +205,7 @@ An option can list other options in `requires`. Ticking it ticks those options, 
 | `registry` | `key`, `name`, `value`, `type` (`string`, `expandString`, `dWord` or `qWord`) | Sets one registry value. |
 | `shortcut` | `path`, `target`, `arguments`, `workingDirectory`, `icon` | Creates or updates a `.lnk` file. |
 | `run` | `program`, `arguments`, `unlessExists` | Runs an outside program, such as a runtime installer, unless the file or folder in `unlessExists` exists. |
+
+## Licence
+
+AppRecipes is free software, under the GNU General Public License, version 3. The full text is in [LICENSE](LICENSE). Copyright João Ricardo Lourenço.

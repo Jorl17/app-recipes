@@ -1,5 +1,6 @@
 {
   "name": "GTA IV (Faithful and RTX)",
+  "packagedBy": "João Ricardo Lourenço",
   "writeRoots": ["{Builds}", "{SteamGame}", "{Desktop}", "{StartMenu}\\AppRecipes"],
   "registryRoots": [],
   "variables": {

@@ -510,7 +510,7 @@ public partial class SetupWindow : Window
 
     /// <summary>The line at the bottom: who packaged this setup, when the recipe says, then the program, its version and its author.</summary>
     static string MadeWith(Recipe recipe) =>
-        (recipe.PackagedBy == null ? "" : $"Packaged by {recipe.PackagedBy} · ")
+        (recipe.PackagedBy == null || recipe.PackagedBy == ProductInfo.Author ? "" : $"Packaged by {recipe.PackagedBy} · ")
         + $"{ProductInfo.Name} {ProductInfo.Version}"
         + (string.IsNullOrEmpty(ProductInfo.Author) ? "" : $" · {ProductInfo.Author}");
 

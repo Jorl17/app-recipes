@@ -1,5 +1,6 @@
 {
   "name": "Need for Speed Underground 2 (main and RTX)",
+  "packagedBy": "João Ricardo Lourenço",
   "writeRoots": ["{Main}", "{Rtx}", "{Desktop}", "{StartMenu}\\AppRecipes"],
   "registryRoots": [
     "HKLM\\SOFTWARE\\WOW6432Node\\EA GAMES\\Need for Speed Underground 2",
