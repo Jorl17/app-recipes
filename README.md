@@ -6,6 +6,8 @@ A recipe does not list single files. A step such as "place everything in `payloa
 
 This project is for personal use. Recipes and payloads are not meant for distribution.
 
+**A setup file never locks its files in.** Every setup file is also a zip archive, so you can get all files out without installing anything, with `setup.exe --extract <folder>` or with any zip tool, even when the program no longer runs. See [Getting the files out of a setup file](docs/getting-files-out-of-a-setup.md).
+
 ## Folders
 
 | Folder | Contents |
@@ -100,7 +102,7 @@ Started without a recipe path, the setup file uses the recipe inside it. It work
 
 The setup hard-links from the unpacked folder, so the install location must be on the same drive as `%LOCALAPPDATA%`. The plan stops with a message when it is not. After the unpacked folder is deleted, the installed files keep their contents, and each has one name fewer.
 
-**Getting the files out without installing.** `setup.exe --extract <new folder>` unpacks the recipe, the payload and `manifest.txt`, checks every file against its SHA-256, and installs nothing. Without running the setup at all, zip tools open it like any zip archive, for example `tar -xf setup.exe -C <folder>` with the `tar.exe` in Windows, 7-Zip, or Python's `zipfile`. The tests check this with Windows `tar`. `recipe/recipe.json` then says, in plain text, where each folder of the payload belongs.
+**Getting the files out without installing.** `setup.exe --extract <new folder>` unpacks and checks everything without installing, and any zip tool opens a setup file. Every setup file also contains a `README.txt` that explains this. The full description is in [Getting the files out of a setup file](docs/getting-files-out-of-a-setup.md).
 
 A setup file is about as large as its payload after compression. On NTFS that is no problem. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB.
 

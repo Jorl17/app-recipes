@@ -249,7 +249,7 @@ try {
     Check "the setup ends with the pack marker" ($marker -eq 'APPRECIPES-PACK1')
     Check "the setup contains the recipe, its other files and the payload" (
         ($names -contains 'recipe/recipe.json') -and ($names -contains 'recipe/readme.txt') -and
-        ($names -contains 'payload/mods/plugins/mod.asi') -and ($names -contains 'manifest.txt'))
+        ($names -contains 'payload/mods/plugins/mod.asi') -and ($names -contains 'manifest.txt') -and ($names -contains 'README.txt'))
     Check "the setup leaves out the private folder" (-not ($names | Where-Object { $_ -like '*private*' }))
     $result = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
     Check "pack never overwrites a file" ($LASTEXITCODE -ne 0)
@@ -265,7 +265,8 @@ try {
     $output = & $setup --extract $extractOut 2>&1 | Out-String
     Check "--extract unpacks the recipe, the payload and the manifest" (
         $LASTEXITCODE -eq 0 -and (Test-Path "$extractOut\recipe\readme.txt") -and (Test-Path "$extractOut\payload\mods\plugins\mod.asi") -and
-        (Test-Path "$extractOut\manifest.txt") -and $output -match 'Nothing was installed')
+        (Test-Path "$extractOut\manifest.txt") -and $output -match 'Nothing was installed' -and
+        (Get-Content "$extractOut\README.txt" -Raw) -match '--extract' -and (Get-Content "$extractOut\README.txt" -Raw) -match 'in recipe\\recipe\.json\.')
     $output = & $setup --extract $extractOut 2>&1 | Out-String
     Check "--extract never writes into an existing folder" ($LASTEXITCODE -ne 0)
 

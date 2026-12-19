@@ -29,6 +29,47 @@ static class Pack
     const int EndRecordLength = 22;
     const uint EndRecordSignature = 0x06054b50;
     public const string ManifestName = "manifest.txt";
+    public const string ReadmeName = "README.txt";
+
+    /// <summary>
+    /// The text file at the top of every setup archive. Anyone who opens the
+    /// setup file with a zip tool sees it first, so the setup explains how to
+    /// get its files out, even without this program or its repository.
+    /// </summary>
+    static string Readme(Recipe recipe) => $@"{recipe.Name}
+
+This file is an AppRecipes setup. It is a Windows program and a zip
+archive at the same time. Running it installs the files with the steps
+in recipe\recipe.json. You can also get the files out without
+installing anything.
+
+Getting the files out
+- With the setup: run  setup.exe --extract <new folder>  in a command
+  prompt. It unpacks everything into the new folder and checks every
+  file against manifest.txt. It installs nothing.
+- Without running the setup: open it with any zip tool. For example,
+  rename it to .zip and open it in 7-Zip, or run
+  tar -xf setup.exe -C <folder>  with the tar.exe that comes with
+  Windows 10 and later.
+
+What is inside
+- recipe\recipe.json: the recipe, in plain text (JSON). Its ""steps"" say
+  where each folder of the payload goes. {{Payload}} means the payload
+  folder of this archive, and the ""variables"" give the other folders.
+- recipe\: other files of the recipe, such as scripts.
+- payload\: the files that the install places.
+- manifest.txt: the SHA-256 of every file, one per line. Check a file
+  with  certutil -hashfile <file> SHA256  in a command prompt.
+- README.txt: this file.
+
+Installing by hand
+Follow the steps in recipe\recipe.json in their order. A ""files"" step
+copies everything from ""from"" to ""to"". Steps with ""when"" belong to an
+option and can be left out. ""notes"" lists what to do by hand after the
+install.
+
+Packed on {DateTime.Now:yyyy-MM-dd}.
+";
 
     /// <summary>Files that are compressed already. Compressing them again takes time and saves almost nothing.</summary>
     static readonly HashSet<string> StoredExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -88,6 +129,10 @@ static class Pack
                             manifest.AppendLine($"{CopyAndHash(input, entryStream)}  {name}");
                         if (++done % 500 == 0) log.Info($"  {done:N0} of {entries.Count:N0} files");
                     }
+                    var readmeEntry = archive.CreateEntry(ReadmeName, CompressionLevel.Optimal);
+                    var readme = Encoding.UTF8.GetBytes(Readme(recipe).Replace("\n", "\r\n"));
+                    using (var readmeStream = readmeEntry.Open())
+                        manifest.AppendLine($"{CopyAndHash(new MemoryStream(readme), readmeStream)}  {ReadmeName}");
                     var manifestEntry = archive.CreateEntry(ManifestName, CompressionLevel.Optimal);
                     using var writer = new StreamWriter(manifestEntry.Open(), new UTF8Encoding(false));
                     writer.Write(manifest.ToString());
