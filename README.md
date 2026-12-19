@@ -94,11 +94,13 @@ When the selected components need downloads that are not in the download cache y
 AppRecipes pack recipe.json [--payload <folder>] --out <setup.exe>
 ```
 
-This writes one file: AppRecipes.exe, then a zip archive with the recipe folder and the payload, then 32 bytes with the position of the archive and the marker `APPRECIPES-PACK1`. We leave out the recipe's `private` folder and log files. Files that are compressed already, such as `.bik` or `.png`, are stored without compressing them again. The archive also contains `manifest.txt` with the SHA-256 of every file.
+This writes one file: AppRecipes.exe, then a zip archive with the recipe folder and the payload. As in self-extracting archives, the positions inside the archive count from the start of the file, so the setup file is also a valid zip archive. The archive comment is 32 bytes with the position of the archive and the marker `APPRECIPES-PACK1`. We leave out the recipe's `private` folder and log files. Files that are compressed already, such as `.bik` or `.png`, are stored without compressing them again. The archive also contains `manifest.txt` with the SHA-256 of every file.
 
 Started without a recipe path, the setup file uses the recipe inside it. It works like AppRecipes.exe, with the window, `--set`, `uninstall` and `backup-saves`. It first unpacks the recipe into a new folder in `%LOCALAPPDATA%\AppRecipes\unpack`, and then the payload, when the window or the plan needs it. We check every unpacked file against the manifest. A file that does not match stops the setup with the message that the setup file is damaged. When the setup closes, we delete the unpacked folder, one file and one empty folder at a time.
 
 The setup hard-links from the unpacked folder, so the install location must be on the same drive as `%LOCALAPPDATA%`. The plan stops with a message when it is not. After the unpacked folder is deleted, the installed files keep their contents, and each has one name fewer.
+
+**Getting the files out without installing.** `setup.exe --extract <new folder>` unpacks the recipe, the payload and `manifest.txt`, checks every file against its SHA-256, and installs nothing. Without running the setup at all, zip tools open it like any zip archive, for example `tar -xf setup.exe -C <folder>` with the `tar.exe` in Windows, 7-Zip, or Python's `zipfile`. The tests check this with Windows `tar`. `recipe/recipe.json` then says, in plain text, where each folder of the payload belongs.
 
 A setup file is about as large as its payload after compression. On NTFS that is no problem. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB.
 

@@ -37,7 +37,9 @@ with that file name. We check its SHA-256, and then do not download it.
 
 pack writes one setup file with this program, the recipe folder and the
 payload, without the recipe's private folder. Started without a recipe
-path, the setup file uses the recipe inside it.
+path, the setup file uses the recipe inside it. setup.exe --extract
+<new folder> unpacks the recipe and all files and checks them, without
+installing anything. Zip tools such as 7-Zip also open a setup file.
 
 capture drafts a recipe and payload in a new folder from a clean folder,
 the same folder with mods, and registry keys. Values that look secret go
@@ -104,6 +106,13 @@ to the private folder, not into the recipe.";
     static int RunCommandLine(string[] args, PackedSetup? packed)
     {
         var arguments = Arguments.Parse(args);
+        if (arguments.ExtractFolder != null)
+        {
+            if (packed == null) throw new RecipeException("--extract only works with a packed setup file.");
+            using var extractLog = new Log(null, Log.ToConsole);
+            packed.ExtractAllTo(arguments.ExtractFolder, extractLog);
+            return 0;
+        }
         if (packed != null) arguments.UsePackedSetup(packed);
         if (arguments.ShowHelp)
         {
@@ -245,6 +254,7 @@ sealed class Arguments
     public Command Command { get; private set; } = Command.Install;
     public string? BackupFolder { get; private set; }
     public string? Output { get; private set; }
+    public string? ExtractFolder { get; private set; }
     public string? Clean { get; private set; }
     public string? Modded { get; private set; }
     public string? Name { get; private set; }
@@ -290,6 +300,7 @@ sealed class Arguments
                 case "--payload": result.PayloadDirectory = Next(); break;
                 case "--to": result.BackupFolder = Next(); break;
                 case "--out": result.Output = Next(); break;
+                case "--extract": result.ExtractFolder = Next(); break;
                 case "--clean": result.Clean = Next(); break;
                 case "--modded": result.Modded = Next(); break;
                 case "--name": result.Name = Next(); break;

@@ -9,9 +9,13 @@ using System.Text;
 namespace AppRecipes;
 
 /// <summary>
-/// A packed setup is one file: this program, then a zip archive, then a
-/// trailer of 32 bytes with the offset and length of the archive and a
-/// marker. Windows loads only the program part when it starts the file.
+/// A packed setup is one file: this program, then a zip archive. Windows
+/// loads only the program part when it starts the file. As in
+/// self-extracting archives, the positions inside the zip archive count
+/// from the start of the file, so zip tools such as 7-Zip, Windows tar and
+/// Python open the setup file as a zip archive without running it. The
+/// archive comment is 32 bytes: the offset and length of the archive and a
+/// marker, so the program finds its own archive.
 ///
 /// The archive contains the recipe folder under "recipe/", with the recipe
 /// itself as "recipe/recipe.json", the payload under "payload/", and
@@ -22,6 +26,8 @@ static class Pack
 {
     const string Marker = "APPRECIPES-PACK1";
     const int TrailerLength = 32;
+    const int EndRecordLength = 22;
+    const uint EndRecordSignature = 0x06054b50;
     public const string ManifestName = "manifest.txt";
 
     /// <summary>Files that are compressed already. Compressing them again takes time and saves almost nothing.</summary>
@@ -69,8 +75,7 @@ static class Pack
                 using (var programStream = File.OpenRead(program)) programStream.CopyTo(stream);
                 zipStart = stream.Position;
                 var manifest = new StringBuilder();
-                using (var window = new WindowStream(stream, zipStart, null))
-                using (var archive = new ZipArchive(window, ZipArchiveMode.Create, leaveOpen: true))
+                using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
                 {
                     var done = 0;
                     foreach (var (name, file) in entries)
@@ -88,8 +93,15 @@ static class Pack
                     writer.Write(manifest.ToString());
                 }
                 zipLength = stream.Length - zipStart;
-                stream.Seek(0, SeekOrigin.End);
+                // The end of central directory record is the last 22 bytes of
+                // an archive without a comment. Its last two bytes are the
+                // length of the comment, which becomes our 32 bytes.
+                stream.Seek(-EndRecordLength, SeekOrigin.End);
+                var reader = new BinaryReader(stream);
+                if (reader.ReadUInt32() != EndRecordSignature) throw new RecipeException("The zip archive does not end as expected.");
+                stream.Seek(-2, SeekOrigin.End);
                 var trailer = new BinaryWriter(stream);
+                trailer.Write((ushort)TrailerLength);
                 trailer.Write(zipStart);
                 trailer.Write(zipLength);
                 trailer.Write(Encoding.ASCII.GetBytes(Marker));
@@ -108,8 +120,7 @@ static class Pack
     public static PackedSetup? OpenSelf()
     {
         var program = ThisProgram.FilePath();
-        var trailer = ReadTrailer(program);
-        return trailer == null ? null : new PackedSetup(program, trailer.Value.Start, trailer.Value.Length);
+        return ReadTrailer(program) == null ? null : new PackedSetup(program);
     }
 
     static (long Start, long Length)? ReadTrailer(string path)
@@ -153,15 +164,11 @@ static class Pack
 sealed class PackedSetup : IDisposable
 {
     readonly string program;
-    readonly long zipStart;
-    readonly long zipLength;
     bool payloadReady;
 
-    public PackedSetup(string program, long zipStart, long zipLength)
+    public PackedSetup(string program)
     {
         this.program = program;
-        this.zipStart = zipStart;
-        this.zipLength = zipLength;
         Folder = Path.Combine(InstallRecord.StateDirectory, "unpack", $"{DateTime.Now:yyyyMMdd_HHmmss}_{System.Diagnostics.Process.GetCurrentProcess().Id}");
         if (Directory.Exists(Folder)) throw new RecipeException($"{Folder} already exists.");
         if (PathSafety.HasLinkInAncestors(Path.GetDirectoryName(Folder)!))
@@ -169,7 +176,7 @@ sealed class PackedSetup : IDisposable
         Directory.CreateDirectory(Folder);
         try
         {
-            Extract("recipe/", null, null);
+            Extract("recipe/", Folder, null, null);
         }
         catch
         {
@@ -187,18 +194,37 @@ sealed class PackedSetup : IDisposable
     {
         if (payloadReady) return;
         log.Info($"Unpacking to {Folder}");
-        var count = Extract("payload/", log, progress);
+        var count = Extract("payload/", Folder, log, progress);
         Directory.CreateDirectory(PayloadDirectory);
         log.Change($"Unpacked and checked {count:N0} files");
         payloadReady = true;
     }
 
-    /// <summary>Unpack the entries under one top folder of the archive. A damaged archive stops with a RecipeException.</summary>
-    int Extract(string prefix, Log? log, Action<int, int>? progress)
+    /// <summary>
+    /// Unpack the whole setup into a new folder without installing anything:
+    /// the recipe, the payload and the manifest, each file checked.
+    /// </summary>
+    public void ExtractAllTo(string folder, Log log)
+    {
+        folder = Path.GetFullPath(folder);
+        if (Directory.Exists(folder) || File.Exists(folder)) throw new RecipeException($"{folder} already exists. We only extract into a new folder.");
+        if (PathSafety.IsForbiddenRoot(folder)) throw new RecipeException($"{folder} is a protected folder.");
+        if (PathSafety.HasLinkInAncestors(Path.GetDirectoryName(folder)!)) throw new RecipeException($"{folder} is inside a junction or symbolic link.");
+        Directory.CreateDirectory(folder);
+        log.Info($"Extracting to {folder}");
+        var count = Extract("", folder, log, null);
+        using (var file = new FileStream(program, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var archive = new ZipArchive(file, ZipArchiveMode.Read))
+            archive.GetEntry(Pack.ManifestName)!.ExtractToFile(Path.Combine(folder, Pack.ManifestName));
+        log.Change($"Extracted and checked {count:N0} files. Nothing was installed.");
+    }
+
+    /// <summary>Unpack the entries whose names start with the prefix. A damaged archive stops with a RecipeException.</summary>
+    int Extract(string prefix, string root, Log? log, Action<int, int>? progress)
     {
         try
         {
-            return ExtractUnchecked(prefix, log, progress);
+            return ExtractUnchecked(prefix, root, log, progress);
         }
         catch (InvalidDataException error)
         {
@@ -206,13 +232,13 @@ sealed class PackedSetup : IDisposable
         }
     }
 
-    int ExtractUnchecked(string prefix, Log? log, Action<int, int>? progress)
+    int ExtractUnchecked(string prefix, string root, Log? log, Action<int, int>? progress)
     {
         using var file = new FileStream(program, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var window = new WindowStream(file, zipStart, zipLength);
-        using var archive = new ZipArchive(window, ZipArchiveMode.Read);
+        using var archive = new ZipArchive(file, ZipArchiveMode.Read);
         var expected = ReadManifest(archive);
-        var entries = archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal) && !e.FullName.EndsWith("/", StringComparison.Ordinal)).ToList();
+        var entries = archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal)
+            && !e.FullName.EndsWith("/", StringComparison.Ordinal) && e.FullName != Pack.ManifestName).ToList();
         var missing = expected.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).Except(entries.Select(e => e.FullName)).FirstOrDefault();
         if (missing != null) throw new RecipeException($"{missing} is in the manifest but not in the setup. The setup file is damaged.");
         var done = 0;
@@ -220,7 +246,7 @@ sealed class PackedSetup : IDisposable
         {
             if (!expected.TryGetValue(entry.FullName, out var hash))
                 throw new RecipeException($"{entry.FullName} is in the setup but not in its manifest. The setup file is damaged.");
-            var target = PathSafety.ArchiveEntryPath(Folder, entry.FullName);
+            var target = PathSafety.ArchiveEntryPath(root, entry.FullName);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             string actual;
             using (var input = entry.Open())
@@ -250,69 +276,6 @@ sealed class PackedSetup : IDisposable
     }
 
     public void Dispose() => NativeFiles.DeleteOwnFolder(Folder);
-}
-
-/// <summary>
-/// A part of another stream, from a start offset, so that a zip archive
-/// inside a larger file sees positions that start at zero. With a length,
-/// the part ends there. Without one, it grows with the underlying stream.
-/// </summary>
-sealed class WindowStream : Stream
-{
-    readonly Stream inner;
-    readonly long start;
-    readonly long? length;
-
-    public WindowStream(Stream inner, long start, long? length)
-    {
-        this.inner = inner;
-        this.start = start;
-        this.length = length;
-        inner.Position = start;
-    }
-
-    public override bool CanRead => inner.CanRead;
-    public override bool CanSeek => inner.CanSeek;
-    public override bool CanWrite => inner.CanWrite && length == null;
-    public override long Length => length ?? inner.Length - start;
-
-    public override long Position
-    {
-        get => inner.Position - start;
-        set => inner.Position = start + value;
-    }
-
-    public override int Read(byte[] buffer, int offset, int count)
-    {
-        var left = Length - Position;
-        if (left <= 0) return 0;
-        return inner.Read(buffer, offset, (int)Math.Min(count, left));
-    }
-
-    public override void Write(byte[] buffer, int offset, int count)
-    {
-        if (!CanWrite) throw new NotSupportedException();
-        inner.Write(buffer, offset, count);
-    }
-
-    public override long Seek(long offset, SeekOrigin origin)
-    {
-        Position = origin switch
-        {
-            SeekOrigin.Begin => offset,
-            SeekOrigin.Current => Position + offset,
-            _ => Length + offset,
-        };
-        return Position;
-    }
-
-    public override void SetLength(long value)
-    {
-        if (!CanWrite) throw new NotSupportedException();
-        inner.SetLength(start + value);
-    }
-
-    public override void Flush() => inner.Flush();
 }
 
 static class ThisProgram

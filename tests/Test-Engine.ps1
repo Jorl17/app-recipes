@@ -242,9 +242,8 @@ try {
     $zipStart = [BitConverter]::ToInt64($bytes, $bytes.Length - 32)
     $zipLength = [BitConverter]::ToInt64($bytes, $bytes.Length - 24)
     $marker = [Text.Encoding]::ASCII.GetString($bytes, $bytes.Length - 16, 16)
-    $zipBytes = New-Object byte[] $zipLength
-    [Array]::Copy($bytes, $zipStart, $zipBytes, 0, $zipLength)
-    $archive = New-Object IO.Compression.ZipArchive (New-Object IO.MemoryStream (, $zipBytes))
+    # The setup file itself opens as a zip archive.
+    $archive = New-Object IO.Compression.ZipArchive (New-Object IO.MemoryStream (, $bytes))
     $names = @($archive.Entries | ForEach-Object FullName)
     $archive.Dispose()
     Check "the setup ends with the pack marker" ($marker -eq 'APPRECIPES-PACK1')
@@ -254,6 +253,21 @@ try {
     Check "the setup leaves out the private folder" (-not ($names | Where-Object { $_ -like '*private*' }))
     $result = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
     Check "pack never overwrites a file" ($LASTEXITCODE -ne 0)
+
+    # Without running the setup: Windows tar extracts it like any zip archive.
+    $tarOut = "$root\tar-out"
+    New-Item -ItemType Directory $tarOut | Out-Null
+    & "$env:SystemRoot\System32\tar.exe" -xf $setup -C $tarOut 2>&1 | Out-Null
+    Check "Windows tar extracts a setup file" ($LASTEXITCODE -eq 0 -and (Get-Content "$tarOut\payload\mods\plugins\mod.asi") -eq 'mod' -and (Test-Path "$tarOut\recipe\recipe.json"))
+
+    # With the setup: --extract unpacks and checks everything, and installs nothing.
+    $extractOut = "$root\extract-out"
+    $output = & $setup --extract $extractOut 2>&1 | Out-String
+    Check "--extract unpacks the recipe, the payload and the manifest" (
+        $LASTEXITCODE -eq 0 -and (Test-Path "$extractOut\recipe\readme.txt") -and (Test-Path "$extractOut\payload\mods\plugins\mod.asi") -and
+        (Test-Path "$extractOut\manifest.txt") -and $output -match 'Nothing was installed')
+    $output = & $setup --extract $extractOut 2>&1 | Out-String
+    Check "--extract never writes into an existing folder" ($LASTEXITCODE -ne 0)
 
     # A damaged setup file stops with a clear message and leaves nothing unpacked.
     $damaged = "$root\damaged.exe"
