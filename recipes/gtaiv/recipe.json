@@ -1,6 +1,6 @@
 {
   "name": "GTA IV (Faithful and RTX)",
-  "writeRoots": ["{Builds}", "{SteamGame}", "{Desktop}"],
+  "writeRoots": ["{Builds}", "{SteamGame}", "{Desktop}", "{StartMenu}\\AppRecipes"],
   "registryRoots": [],
   "variables": {
     "Root": "C:\\Games",
@@ -31,7 +31,8 @@
     { "name": "Proper Cover and Drive-By", "description": "Changes how cover and shooting from cars work." },
     { "name": "Subtitle scale", "description": "Subtitles at 120% of their normal size (Nexus Mods 1823)." },
     { "name": "ScriptHook 0.5.1, Complete Edition Hook 0.4 and ScriptHook .NET 1.7.1.7", "description": "Required by the Native PS5 menu. The .NET build is the Complete Edition build by LMS from LCPDFR." },
-    { "name": "Start-GTAIV.ps1 and two desktop shortcuts", "description": "Each shortcut points the Steam game folder at its build and starts the game through Steam." }
+    { "name": "Start-GTAIV.ps1 and two desktop shortcuts", "description": "Each shortcut points the Steam game folder at its build and starts the game through Steam." },
+    { "name": "Maintenance tool", "description": "A small copy of AppRecipes in GTAIV-Builds\\_AppRecipes, with a Start menu shortcut. It backs up the saves and settings and uninstalls this install." }
   ],
   "notes": [
     "In Steam, turn Steam Input off for GTA IV. Native PS5 does not work with it on.",
@@ -68,6 +69,8 @@
     { "kind": "junction", "title": "Steam game folder: Faithful", "when": "faithful", "path": "{SteamGame}\\GTAIV", "target": "{Faithful}", "keepExisting": true },
     { "kind": "junction", "title": "Steam game folder: RTX", "when": "rtx", "path": "{SteamGame}\\GTAIV", "target": "{Rtx}", "keepExisting": true },
     { "kind": "shortcut", "title": "Desktop shortcut: Faithful", "when": "faithful", "path": "{Desktop}\\GTA IV Faithful.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build Faithful -Builds \"{Builds}\" -SteamGameFolder \"{SteamGame}\\GTAIV\"", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" },
-    { "kind": "shortcut", "title": "Desktop shortcut: RTX", "when": "rtx", "path": "{Desktop}\\GTA IV RTX.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build RTX -Builds \"{Builds}\" -SteamGameFolder \"{SteamGame}\\GTAIV\"", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" }
+    { "kind": "shortcut", "title": "Desktop shortcut: RTX", "when": "rtx", "path": "{Desktop}\\GTA IV RTX.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build RTX -Builds \"{Builds}\" -SteamGameFolder \"{SteamGame}\\GTAIV\"", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" },
+
+    { "kind": "maintenanceTool", "title": "Maintenance tool for saves and uninstall", "folder": "{Builds}\\_AppRecipes", "shortcut": "{StartMenu}\\AppRecipes\\GTA IV (saves and uninstall).lnk" }
   ]
 }

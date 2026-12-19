@@ -76,10 +76,15 @@ static class Runner
 
     /// <summary>Undo the recorded changes, or describe the undo in a dry run. Returns the number of changes left in place.</summary>
     public static int Uninstall(Recipe recipe, IReadOnlyDictionary<string, string> variables, bool dryRun, Log log,
-        Action<int, int>? progress = null)
+        Action<int, int>? progress = null, IReadOnlyDictionary<string, string>? found = null)
     {
         var context = new InstallContext(recipe, "", variables, Array.Empty<string>(), dryRun, log);
         var record = context.OpenRecord();
+        // Folders that steps found during the install, such as a Steam game
+        // folder, are write roots of the uninstall too. We set them after we
+        // open the record, because the record belongs to the install location
+        // as it was known before the steps ran.
+        foreach (var pair in found ?? new Dictionary<string, string>()) context.SetVariable(pair.Key, pair.Value);
         log.Info($"Install record: {record.FilePath} ({record.Changes.Count} changes)");
         if (record.Changes.Count == 0)
         {
@@ -127,6 +132,16 @@ static class Runner
         foreach (var note in recipe.Notes) log.Note("- " + note);
     }
 
-    public static string NewLogPath(Recipe recipe, string kind) =>
-        Path.Combine(recipe.RecipeDirectory, $"{kind}_{DateTime.Now:yyyy-MM-dd_HHmmss}.log");
+    /// <summary>
+    /// Return a new log path in %LOCALAPPDATA%\AppRecipes\logs, named after
+    /// the recipe, the kind of run and the time. Logs never go into the
+    /// recipe folder, which can be part of an install.
+    /// </summary>
+    public static string NewLogPath(Recipe recipe, string kind)
+    {
+        var folder = Path.Combine(InstallRecord.StateDirectory, "logs");
+        Directory.CreateDirectory(folder);
+        var name = System.Text.RegularExpressions.Regex.Replace(recipe.Name, "[^A-Za-z0-9]+", "-").Trim('-');
+        return Path.Combine(folder, $"{name}_{kind}_{DateTime.Now:yyyy-MM-dd_HHmmss_fff}.log");
+    }
 }

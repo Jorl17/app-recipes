@@ -86,6 +86,23 @@ The setup window has a "Back up saves" button for the same thing. We copy the fi
 
 There is no restore command yet. To restore, copy the files back by hand.
 
+## The maintenance tool
+
+A recipe can install a small copy of AppRecipes with the install, so the person can back up the saves and uninstall later without the setup file:
+
+```json
+{ "kind": "maintenanceTool", "folder": "{Builds}\\_AppRecipes", "shortcut": "{StartMenu}\\AppRecipes\\GTA IV (saves and uninstall).lnk" }
+```
+
+- The folder gets three files: `AppRecipes.exe`, the plain program of about 265 KB without any payload, `recipe.json`, and `installed.json` with the options and the variables of the install. When the install runs from a packed setup, we copy only the program part of the setup file.
+- `{StartMenu}` is the Start menu's Programs folder. A shortcut there needs a write root such as `{StartMenu}\\AppRecipes`.
+- Started from there, the window lists the save and settings folders of this install and has "Back up saves", "Uninstall" and "What's included". It cannot install, because it has no payload. On the command line, `backup-saves` and `uninstall` work the same way, without a recipe path.
+- The uninstall removes the tool too. Windows does not delete the file of a running program, so the uninstall moves the running `AppRecipes.exe` to the install's backup folder in `%LOCALAPPDATA%\AppRecipes\backups` instead.
+
+"Back up saves" asks for a folder, both in the setup window and in the maintenance tool, and starts in the recipe's `saveBackupFolder`.
+
+Logs of installs, uninstalls and backups go to `%LOCALAPPDATA%\AppRecipes\logs`.
+
 ## Downloads
 
 When the selected components need downloads that are not in the download cache yet, the Install button in the window becomes Next. It leads to a Downloads page with one card per file: the step title, the file name, how it stands, a link to the download page, and a "Choose file…" button. Install stays disabled until every file that the person must provide is chosen and matches its SHA-256. On the command line, give a chosen file with `--file <file name>=<path>`. A real install checks all chosen files before it changes anything.
@@ -154,7 +171,7 @@ The engine follows these rules for every recipe, and the tests check them:
 
 A recipe can also list what the install contains under `contents`, for the person who installs it. Each entry has a `name`, and optionally a `version`, `author`, `source` address, `description` and the option in `when` that it belongs to. The window shows the list under "What's included", and the plan on the command line prints it. `notes` are for what the person must do by hand after the install.
 
-A `{Name}` in any text is replaced with the variable of that name. An unknown name stops the install. These variables are always available: `RecipeDir`, `Payload`, `Documents`, `Desktop`, `LocalAppData` and `AppData`.
+A `{Name}` in any text is replaced with the variable of that name. An unknown name stops the install. These variables are always available: `RecipeDir`, `Payload`, `Documents`, `Desktop`, `LocalAppData`, `AppData` and `StartMenu`.
 
 Every step can have a `title` for the log, and a `when` with an option id. A step with `when` only runs when that option is ticked, so each step is written once, whatever the combination of options.
 
@@ -166,6 +183,7 @@ An option can list other options in `requires`. Ticking it ticks those options, 
 | `download` | `sha256`, `saveAs`, `url` or `"manual": true` with `page`, `fileName`, `title`, `extract` (optional) | Gets a file once into `%LOCALAPPDATA%\AppRecipes\downloads\<sha256>`, checks its SHA-256, unpacks it when it is a zip archive, and saves the folder with the result in the variable `saveAs`. A later `files` step places the files. With `url` we download it. With `"manual": true` the person downloads it from `page` and chooses it, for example a file behind a sign-in. The person can also choose a file for any automatic download, and then we do not download it. The name of the chosen file does not matter, because we check its SHA-256, and we never change the chosen file. |
 | `moveFolder` | `from`, `to` | Moves a real folder to a new path on the same drive, as a rename, for example the store folder of a game that becomes the clean Base of a build. Already in place when `to` exists and `from` is missing or a link. Stops when both are real folders. The uninstall moves it back when the old path is free. |
 | `readOnly` | `path` | Makes every file in the folder read-only, for example the clean Base of a build. Hard links share the flag. The uninstall clears it on exactly the files that the step changed. |
+| `maintenanceTool` | `folder`, `shortcut` (optional) | Installs the maintenance tool described above, and a shortcut to it. |
 | `files` | `from`, `to`, `mode` (`link` or `copy`), `readOnly`, `existing` (`error`, `keep` or `replace`) | Places every file from `from` at the same path under `to`. `link` makes hard links, which use no extra disk space. `existing` decides what happens to a different file already at the target. Use `keep` when a later step edits or replaces some of the files. |
 | `junction` | `path`, `target`, `keepExisting` (optional) | Makes `path` a junction to `target`, or points an existing junction at `target`. With `"keepExisting": true`, an existing junction keeps its target, for a junction that the person switches between builds. Stops when `path` is a real folder, unless an earlier `moveFolder` step moves it away. |
 | `editText` | `file`, `find`, `replace` | Replaces every match of the regular expression `find`. Write `find` so that it also matches the wanted result, such as `^Windowed = \d`. No match stops the install. |

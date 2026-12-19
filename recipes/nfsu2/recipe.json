@@ -1,6 +1,6 @@
 {
   "name": "Need for Speed Underground 2 (main and RTX)",
-  "writeRoots": ["{Main}", "{Rtx}", "{Desktop}"],
+  "writeRoots": ["{Main}", "{Rtx}", "{Desktop}", "{StartMenu}\\AppRecipes"],
   "registryRoots": [
     "HKLM\\SOFTWARE\\WOW6432Node\\EA GAMES\\Need for Speed Underground 2",
     "HKLM\\SOFTWARE\\WOW6432Node\\Electronic Arts\\EA Games\\Need for Speed Underground 2"
@@ -54,7 +54,9 @@
     { "kind": "registry", "key": "{EaKey}\\1.0", "name": "LanguageName", "value": "English US" },
     { "kind": "registry", "title": "CD key, from a private file", "key": "HKLM\\SOFTWARE\\WOW6432Node\\Electronic Arts\\EA Games\\Need for Speed Underground 2\\ergc", "valueFromFile": "{Secrets}\\nfsu2_cdkey.txt" },
 
-    { "kind": "shortcut", "path": "{Desktop}\\NFS Underground 2.lnk", "target": "{Main}\\SPEED2.EXE", "workingDirectory": "{Main}" },
-    { "kind": "shortcut", "when": "rtx", "path": "{Desktop}\\NFS Underground 2 RTX.lnk", "target": "{Rtx}\\SPEED2.EXE", "workingDirectory": "{Rtx}" }
+    { "kind": "shortcut", "path": "{Desktop}\\Need for Speed Underground 2.lnk", "target": "{Main}\\SPEED2.EXE", "workingDirectory": "{Main}" },
+    { "kind": "shortcut", "when": "rtx", "path": "{Desktop}\\Need for Speed Underground 2 RTX.lnk", "target": "{Rtx}\\SPEED2.EXE", "workingDirectory": "{Rtx}" },
+
+    { "kind": "maintenanceTool", "title": "Maintenance tool for saves and uninstall", "folder": "{Main}\\_AppRecipes", "shortcut": "{StartMenu}\\AppRecipes\\Need for Speed Underground 2 (saves and uninstall).lnk" }
   ]
 }

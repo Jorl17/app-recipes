@@ -109,6 +109,15 @@ sealed class Uninstaller
         var path = context.WritablePath(change.Path);
         if (!Exists(path)) return Done(change, "already gone");
         PlanRemoval(path);
+        if (unchanged && SamePath(path, ThisProgram.FilePath()))
+        {
+            // Windows does not delete the file of a running program, but it
+            // renames it. This happens when the maintenance tool uninstalls
+            // the install that it belongs to.
+            var moved = record.NewBackupPath(path);
+            Act(change, $"move this running program to {moved}, because Windows does not delete a running program", () => MoveToBackup(path, moved));
+            return true;
+        }
         if (unchanged)
         {
             Act(change, "delete the file we placed", () => NativeFiles.DeleteLink(path));

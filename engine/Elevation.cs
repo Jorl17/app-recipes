@@ -74,7 +74,7 @@ static class Elevation
     }
 
     /// <summary>Quote one argument for the Windows command line, following the rules of CommandLineToArgvW.</summary>
-    static string Quote(string argument)
+    public static string Quote(string argument)
     {
         if (argument.Length > 0 && argument.IndexOfAny(new[] { ' ', '\t', '"' }) < 0) return argument;
         var result = new System.Text.StringBuilder("\"");

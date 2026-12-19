@@ -15,6 +15,9 @@ sealed class Recipe
 {
     public string Name { get; }
     public string RecipeDirectory { get; }
+
+    /// <summary>The full path of the recipe file.</summary>
+    public string FilePath { get; private set; } = "";
     public IReadOnlyDictionary<string, string> Variables { get; }
     public IReadOnlyList<RecipeOption> Options { get; }
     public IReadOnlyList<Step> Steps { get; }
@@ -95,6 +98,7 @@ sealed class Recipe
         return new Recipe(root.RequiredString("name"), Path.GetDirectoryName(fullPath)!, variables, options, steps,
             writeRoots, registryRoots, notes)
         {
+            FilePath = fullPath,
             SaveLocations = saves,
             Contents = contents,
             SaveBackupFolder = root.OptionalString("saveBackupFolder"),

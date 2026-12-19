@@ -53,9 +53,15 @@ to the private folder, not into the recipe.";
         PackedSetup? packed = null;
         try
         {
+            var tool = InstalledTool.Find();
+            if (tool != null)
+            {
+                if (gui) return SetupWindow.Run(args, null, tool);
+                return RunCommandLine(args, null, tool);
+            }
             packed = Pack.OpenSelf();
-            if (gui) return SetupWindow.Run(args, packed);
-            return RunCommandLine(args, packed);
+            if (gui) return SetupWindow.Run(args, packed, null);
+            return RunCommandLine(args, packed, null);
         }
         catch (Exception error) when (error is RecipeException or IOException)
         {
@@ -103,9 +109,10 @@ to the private folder, not into the recipe.";
     public static string PayloadFor(Recipe recipe, Arguments arguments) =>
         Path.GetFullPath(arguments.PayloadDirectory ?? Path.Combine(recipe.RecipeDirectory, "payload"));
 
-    static int RunCommandLine(string[] args, PackedSetup? packed)
+    static int RunCommandLine(string[] args, PackedSetup? packed, InstalledTool? tool)
     {
         var arguments = Arguments.Parse(args);
+        if (tool != null) arguments.UseInstalledTool(tool);
         if (arguments.ExtractFolder != null)
         {
             if (packed == null) throw new RecipeException("--extract only works with a packed setup file.");
@@ -142,10 +149,12 @@ to the private folder, not into the recipe.";
                 return 0;
             case Command.BackupSaves:
                 using (var backupLog = new Log(null, Log.ToConsole))
-                    SaveBackup.Run(recipe, arguments.Variables, arguments.BackupFolder, backupLog);
+                    SaveBackup.Run(recipe, arguments.VariablesWithFound(), arguments.BackupFolder, backupLog);
                 return 0;
         }
 
+        if (tool != null)
+            throw new RecipeException("This is the maintenance tool of an install. It can back up the saves and uninstall, but not install.");
         var payload = PayloadFor(recipe, arguments);
         var options = ChooseOptions(recipe, arguments);
 
@@ -194,7 +203,7 @@ to the private folder, not into the recipe.";
         Console.WriteLine();
         Console.WriteLine("Uninstall plan (nothing has been changed yet):");
         using (var planLog = new Log(null, Log.ToConsole))
-            Runner.Uninstall(recipe, arguments.Variables, dryRun: true, planLog);
+            Runner.Uninstall(recipe, arguments.Variables, dryRun: true, planLog, found: arguments.FoundVariables);
 
         var record = Runner.OpenRecord(recipe, arguments.Variables);
         if (record.Changes.Count == 0 || arguments.DryRun) return 0;
@@ -211,7 +220,7 @@ to the private folder, not into the recipe.";
         Console.WriteLine("Uninstalling:");
         var logPath = Runner.NewLogPath(recipe, "uninstall");
         using var log = new Log(logPath, Log.ToConsole);
-        var left = Runner.Uninstall(recipe, arguments.Variables, dryRun: false, log);
+        var left = Runner.Uninstall(recipe, arguments.Variables, dryRun: false, log, found: arguments.FoundVariables);
         log.Info("");
         log.Info(left == 0
             ? $"Done. Log: {logPath}"
@@ -266,6 +275,26 @@ sealed class Arguments
     {
         RecipePath ??= packed.RecipePath;
         PayloadDirectory ??= packed.PayloadDirectory;
+    }
+
+    /// <summary>The variables that steps found during the install, from an installed maintenance tool.</summary>
+    public Dictionary<string, string> FoundVariables { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Use the recipe, options and variables of an installed maintenance tool. Variables given with --set win.</summary>
+    public void UseInstalledTool(InstalledTool tool)
+    {
+        RecipePath ??= tool.RecipePath;
+        foreach (var pair in tool.Given) if (!Variables.ContainsKey(pair.Key)) Variables[pair.Key] = pair.Value;
+        foreach (var pair in tool.Found) FoundVariables[pair.Key] = pair.Value;
+        if (Options.Count == 0) Options.AddRange(tool.Options);
+    }
+
+    /// <summary>The given variables together with the ones that steps found, for paths such as save folders.</summary>
+    public Dictionary<string, string> VariablesWithFound()
+    {
+        var all = new Dictionary<string, string>(FoundVariables, StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in Variables) all[pair.Key] = pair.Value;
+        return all;
     }
 
     public static Arguments Parse(string[] args)

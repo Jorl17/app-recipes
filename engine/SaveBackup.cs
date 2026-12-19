@@ -20,6 +20,21 @@ namespace AppRecipes;
 /// </summary>
 static class SaveBackup
 {
+    /// <summary>Return the recipe's default backup folder with its variables filled in, or null when it has none.</summary>
+    public static string? DefaultFolder(Recipe recipe, IReadOnlyDictionary<string, string> variables)
+    {
+        if (recipe.SaveBackupFolder == null) return null;
+        using var quiet = new Log(null, (_, _) => { });
+        try
+        {
+            return new InstallContext(recipe, "", variables, Array.Empty<string>(), dryRun: true, quiet).ExpandPath(recipe.SaveBackupFolder);
+        }
+        catch (RecipeException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Back up every save location. Returns the new backup folder. Throws when a copy does not match.</summary>
     public static string Run(Recipe recipe, IReadOnlyDictionary<string, string> variables, string? destinationRoot, Log log)
     {

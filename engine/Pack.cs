@@ -161,6 +161,9 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1048576.0:N0} MB)");
     }
 
+    /// <summary>Return the length of the program part of a file: all of a plain program, or the part before the archive of a packed setup.</summary>
+    public static long ProgramLength(string path) => ReadTrailer(path)?.Start ?? new FileInfo(path).Length;
+
     /// <summary>Return the packed setup in this program's own file, or null when this program is not one.</summary>
     public static PackedSetup? OpenSelf()
     {

@@ -50,6 +50,7 @@ sealed class InstallContext
         variables["Desktop"] = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         variables["LocalAppData"] = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         variables["AppData"] = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        variables["StartMenu"] = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         foreach (var pair in recipe.Variables) variables[pair.Key] = pair.Value;
         foreach (var pair in overrides)
         {
@@ -116,7 +117,24 @@ sealed class InstallContext
 
     public bool IsEnabled(string optionId) => enabledOptions.Contains(optionId);
 
-    public void SetVariable(string name, string value) => variables[name] = value;
+    public IReadOnlyCollection<string> EnabledOptions => enabledOptions;
+    public string RecipeName => recipe.Name;
+    public string RecipeFilePath => recipe.FilePath;
+
+    public void SetVariable(string name, string value)
+    {
+        variables[name] = value;
+        found[name] = value;
+    }
+
+    readonly Dictionary<string, string> found = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The variables that steps found during this run, such as the folder of a Steam game.</summary>
+    public IReadOnlyDictionary<string, string> FoundVariables => found;
+
+    /// <summary>The variables that the person gave, with their values.</summary>
+    public Dictionary<string, string> GivenVariables() =>
+        givenVariables.ToDictionary(name => name, name => variables[name], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Return the full path, after checking that the recipe may write there.

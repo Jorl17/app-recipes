@@ -66,6 +66,7 @@ public partial class SetupWindow : Window
     readonly Arguments arguments;
     readonly string[] originalArgs;
     readonly PackedSetup? packed;
+    readonly InstalledTool? tool;
     readonly bool canChange;
 
     readonly List<CheckBox> optionBoxes = new();
@@ -89,7 +90,7 @@ public partial class SetupWindow : Window
     readonly HashSet<int> stepsWithChanges = new();
 
     /// <summary>Open the window. Called from Main when there are no arguments, or with --gui.</summary>
-    internal static int Run(string[] args, PackedSetup? packed)
+    internal static int Run(string[] args, PackedSetup? packed, InstalledTool? tool)
     {
         // Started by a double-click, Windows gave this console program a
         // console window. The setup window replaces it.
@@ -99,6 +100,7 @@ public partial class SetupWindow : Window
 
         var arguments = Arguments.Parse(args);
         if (packed != null) arguments.UsePackedSetup(packed);
+        if (tool != null) arguments.UseInstalledTool(tool);
         var (recipe, _) = Program.LoadRecipe(arguments);
 
         // Ask for administrator rights once, when the window opens, so that an
@@ -110,13 +112,15 @@ public partial class SetupWindow : Window
             canChange = false;
         }
 
-        var window = new SetupWindow(recipe, Program.PayloadFor(recipe, arguments), arguments, guiArgs, canChange, packed);
+        var window = new SetupWindow(recipe, Program.PayloadFor(recipe, arguments), arguments, guiArgs, canChange, packed, tool);
         return application.Run(window);
     }
 
-    SetupWindow(Recipe recipe, string payload, Arguments arguments, string[] originalArgs, bool canChange, PackedSetup? packed)
+    SetupWindow(Recipe recipe, string payload, Arguments arguments, string[] originalArgs, bool canChange, PackedSetup? packed,
+        InstalledTool? tool)
     {
         this.packed = packed;
+        this.tool = tool;
         this.recipe = recipe;
         this.payload = payload;
         this.arguments = arguments;
@@ -152,13 +156,22 @@ public partial class SetupWindow : Window
         ContentsLink.Click += (_, _) => ShowContentsPage();
         UninstallButton.Click += (_, _) => Uninstall();
         BackupButton.Click += (_, _) => BackUpSaves();
-        if (recipe.SaveLocations.Count > 0 && recipe.SaveBackupFolder != null) BackupButton.Visibility = Visibility.Visible;
+        if (recipe.SaveLocations.Count > 0) BackupButton.Visibility = Visibility.Visible;
+        if (tool != null) ComponentsSection.Visibility = Visibility.Collapsed;
         CloseButton.Click += (_, _) => Close();
         flushTimer.Tick += (_, _) => FlushLog();
         flushTimer.Start();
         Loaded += (_, _) =>
         {
-            if (packed == null) ShowPreview();
+            // The maintenance tool has no payload, so there is no plan to show.
+            if (tool != null)
+            {
+                LogHeading.Text = "Log";
+                ShowSaveLocations();
+                StatusText.Text = Runner.OpenRecord(recipe, arguments.Variables).Changes.Count > 0 ? "Installed" : "Not installed";
+                UpdateControls();
+            }
+            else if (packed == null) ShowPreview();
             else RunInBackground(Phase.Unpacking, log => packed.ExtractPayload(log, ReportProgress), onSuccess: ShowPreview);
         };
         Closing += (_, e) =>
@@ -266,7 +279,7 @@ public partial class SetupWindow : Window
     {
         RunInBackground(Phase.UninstallPreview, log =>
         {
-            Runner.Uninstall(recipe, arguments.Variables, dryRun: true, log);
+            Runner.Uninstall(recipe, arguments.Variables, dryRun: true, log, found: arguments.FoundVariables);
         }, onSuccess: () =>
         {
             var undoCount = changeLines;
@@ -279,14 +292,14 @@ public partial class SetupWindow : Window
                 + (keepCount == 0 ? "" : $"\n{keepCount} changes that were modified after the install will be kept.");
             if (MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             {
-                ShowPreview();
+                if (tool == null) ShowPreview();
                 return;
             }
 
             var logPath = Runner.NewLogPath(recipe, "uninstall");
             RunInBackground(Phase.Uninstalling, log =>
             {
-                Runner.Uninstall(recipe, arguments.Variables, dryRun: false, log, ReportProgress);
+                Runner.Uninstall(recipe, arguments.Variables, dryRun: false, log, ReportProgress, arguments.FoundVariables);
                 log.Info("");
                 log.Info($"Log: {logPath}");
             }, logPath, onSuccess: () =>
@@ -303,10 +316,13 @@ public partial class SetupWindow : Window
     /// <summary>Copy the saves and settings to a new backup folder. Needs no administrator rights.</summary>
     void BackUpSaves()
     {
+        var variables = arguments.VariablesWithFound();
+        var destination = FolderPicker.Choose(this, "Choose where to put the save backup", SaveBackup.DefaultFolder(recipe, variables));
+        if (destination == null) return;
         var backup = "";
         RunInBackground(Phase.BackingUp, log =>
         {
-            backup = SaveBackup.Run(recipe, arguments.Variables, null, log);
+            backup = SaveBackup.Run(recipe, variables, destination, log);
         }, onSuccess: () =>
         {
             StatusText.Text = "Saves backed up";
@@ -330,6 +346,15 @@ public partial class SetupWindow : Window
 
     void ShowMainPage(bool preview = true)
     {
+        if (tool != null && lines.Count == 0)
+        {
+            onContentsPage = false;
+            ContentsPage.Visibility = Visibility.Collapsed;
+            if (recipe.Contents.Count > 0) ContentsLinkText.Visibility = Visibility.Visible;
+            SavesPage.Visibility = Visibility.Visible;
+            UpdateControls();
+            return;
+        }
         onDownloadsPage = false;
         onContentsPage = false;
         DownloadsPage.Visibility = Visibility.Collapsed;
@@ -341,10 +366,43 @@ public partial class SetupWindow : Window
         if (preview) ShowPreview();
     }
 
+    /// <summary>Show the folders that a save backup copies, with their paths in this install. The log replaces them when a run starts.</summary>
+    void ShowSaveLocations()
+    {
+        LogPanel.Visibility = Visibility.Collapsed;
+        SavesPage.Visibility = Visibility.Visible;
+        using var quiet = new Log(null, (_, _) => { });
+        var context = new InstallContext(recipe, "", arguments.VariablesWithFound(), Array.Empty<string>(), dryRun: true, quiet);
+        foreach (var location in recipe.SaveLocations)
+        {
+            string path;
+            try { path = context.ExpandPath(location.Path); }
+            catch (RecipeException) { path = location.Path; }
+            var details = new StackPanel();
+            details.Children.Add(new TextBlock { Text = location.Label, FontWeight = FontWeights.SemiBold });
+            details.Children.Add(new TextBlock
+            {
+                Text = path + (location.Include.Count == 0 ? "" : "  ·  " + string.Join(", ", location.Include)),
+                Foreground = (Brush)FindResource("Subtle"), FontSize = 13, Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            SaveRows.Children.Add(new Border
+            {
+                Child = details,
+                Background = Brushes.White,
+                BorderBrush = (Brush)FindResource("Border"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(16, 12, 16, 12),
+                Margin = new Thickness(0, 0, 0, 8),
+            });
+        }
+    }
+
     /// <summary>Show what the install contains with the selected components, one card per part.</summary>
     void ShowContentsPage()
     {
         if (busy) return;
+        SavesPage.Visibility = Visibility.Collapsed;
         onContentsPage = true;
         onDownloadsPage = false;
         ComponentsSection.Visibility = Visibility.Collapsed;
@@ -502,6 +560,8 @@ public partial class SetupWindow : Window
         busy = true;
         UpdateControls();
         if (canChange) HideInfo();
+        SavesPage.Visibility = Visibility.Collapsed;
+        LogPanel.Visibility = Visibility.Visible;
 
         while (pendingLines.TryDequeue(out _)) { }
         lines.Clear();
@@ -662,9 +722,9 @@ public partial class SetupWindow : Window
         InstallButton.IsEnabled = !busy && canChange && (onDownloadsPage ? downloads.All(d => d.IsReady) : previewHasChanges);
         UninstallButton.IsEnabled = !busy && canChange && hasRecord;
         var main = onDownloadsPage || onContentsPage ? Visibility.Collapsed : Visibility.Visible;
-        InstallButton.Visibility = onContentsPage ? Visibility.Collapsed : Visibility.Visible;
+        InstallButton.Visibility = onContentsPage || tool != null ? Visibility.Collapsed : Visibility.Visible;
         UninstallButton.Visibility = main;
-        BackupButton.Visibility = recipe.SaveLocations.Count > 0 && recipe.SaveBackupFolder != null ? main : Visibility.Collapsed;
+        BackupButton.Visibility = recipe.SaveLocations.Count > 0 ? main : Visibility.Collapsed;
         BackButton.Visibility = onDownloadsPage || onContentsPage ? Visibility.Visible : Visibility.Collapsed;
         BackButton.IsEnabled = !busy;
         foreach (var button in DownloadRows.Children.OfType<Border>().SelectMany(b => ((DockPanel)b.Child).Children.OfType<StackPanel>())

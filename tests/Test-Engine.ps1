@@ -34,6 +34,7 @@ $stateDirectory = Join-Path $env:LOCALAPPDATA 'AppRecipes'
 $stateBackups = Join-Path $stateDirectory 'backups'
 $trap = $null
 $downloadHashes = @()
+$testStart = Get-Date
 $recipe = "$PSScriptRoot\sample\recipe.json"
 try {
     # A fake clean game and a payload.
@@ -51,7 +52,8 @@ try {
     $first = Install $recipe $root
     Check "first install succeeds" ($first.Code -eq 0)
     Check "value from a private file is set" ((Get-ItemProperty "HKCU:\Software\AppRecipesTest\Sample\ergc").'(default)' -eq $secret)
-    $logText = (Get-ChildItem "$PSScriptRoot\sample" -Filter *.log | Get-Content -Raw) -join ''
+    $logPath = [regex]::Match($first.Output, 'Log: (.+\.log)').Groups[1].Value.Trim()
+    $logText = Get-Content $logPath -Raw
     Check "the private value is not in the output or the log" ($first.Output -notmatch $secret -and $logText -notmatch $secret)
     Check "empty saves folder is created" (Test-Path "$root\Saves" -PathType Container)
     Check "notes are printed" ($first.Output -match 'Turn off RTX HDR')
@@ -229,7 +231,8 @@ try {
     Set-Content "$packRecipeDir\private\key.txt" $secret
     $packRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
     $packRecipe.name = 'Sample packed'
-    $packRecipe.steps = @($packRecipe.steps | Where-Object { $_.kind -ne 'registry' })
+    $packRecipe.steps = @($packRecipe.steps | Where-Object { $_.kind -ne 'registry' }) + @(
+        @{ kind = 'maintenanceTool'; folder = '{Root}\Tool'; shortcut = '{Root}\Saves and uninstall.lnk' })
     $packRecipe | ConvertTo-Json -Depth 5 | Set-Content "$packRecipeDir\recipe.json"
     Set-Content "$packRecipeDir\readme.txt" "notes"
     $setup = "$root\setup.exe"
@@ -292,9 +295,20 @@ try {
     Check "the setup file deletes its unpacked folder" (@(Get-ChildItem $unpackRoot -Directory -ErrorAction SilentlyContinue).Count -eq $unpackedBefore)
     $output = & $setup --set "Root=$packRoot" --set "Secrets=$root\private" --no-options --yes 2>&1 | Out-String
     Check "the setup file runs again" ($LASTEXITCODE -eq 0)
-    $output = & $setup uninstall --set "Root=$packRoot" --yes 2>&1 | Out-String
-    Check "the uninstall from the setup file removes what it installed" (
-        $LASTEXITCODE -eq 0 -and -not (Test-Path "$packRoot\Build") -and -not (Test-Path "$packRoot\Base") -and (Test-Path "$packRoot\Original\game.exe"))
+    # The maintenance tool: the plain program, the recipe and installed.json, never the setup archive.
+    $tool = "$packRoot\Tool\AppRecipes.exe"
+    Check "the maintenance tool is the plain program" ((Test-Path $tool) -and (Get-Item $tool).Length -eq (Get-Item $Engine).Length)
+    Check "the maintenance tool knows the install location" ((Get-Content "$packRoot\Tool\installed.json" -Raw) -match [regex]::Escape(($packRoot -replace '\\', '\\')))
+    Check "the maintenance tool has a shortcut" (Test-Path "$packRoot\Saves and uninstall.lnk")
+    $output = & $tool --yes 2>&1 | Out-String
+    Check "the maintenance tool refuses to install" ($LASTEXITCODE -ne 0 -and $output -match 'maintenance tool')
+    $output = & $tool backup-saves --to "$root\tool-backup" 2>&1 | Out-String
+    Check "the maintenance tool backs up the saves" ($LASTEXITCODE -eq 0 -and @(Get-ChildItem "$root\tool-backup" -Recurse -Filter settings.ini).Count -eq 1)
+    $output = & $tool uninstall --yes 2>&1 | Out-String
+    Check "the uninstall from the maintenance tool removes everything, the tool too" (
+        $LASTEXITCODE -eq 0 -and -not (Test-Path "$packRoot\Build") -and -not (Test-Path "$packRoot\Base") -and
+        -not (Test-Path "$packRoot\Tool") -and -not (Test-Path "$packRoot\Saves and uninstall.lnk") -and (Test-Path "$packRoot\Original\game.exe"))
+    Check "the uninstall moves the running tool to the backups" ($output -match 'move this running program')
 
     # Capture: draft a recipe from a clean and a modded folder and a registry key.
     $clean = "$root\capture\clean"; $modded = "$root\capture\modded"; $captured = "$root\capture\draft"
@@ -527,8 +541,12 @@ finally {
     if ($outside) { Remove-TestTree $outside }
     if ($trap) { Remove-TestTree $trap }
     foreach ($hash in @($downloadHashes)) { if ($hash) { Remove-TestTree (Join-Path $stateDirectory "downloads\$hash") } }
+    # Backups of the sample recipes from this run, including those of records that a full uninstall deleted.
+    Get-ChildItem $stateBackups -Directory -Filter 'Sample-*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.CreationTime -ge $testStart } | ForEach-Object { Remove-TestTree $_.FullName }
     Remove-TestTree "$PSScriptRoot\sample\payload"
-    Get-ChildItem "$PSScriptRoot\sample" -Filter *.log | ForEach-Object { [IO.File]::Delete($_.FullName) }
+    Get-ChildItem (Join-Path $stateDirectory 'logs') -Filter 'Sample-*' -ErrorAction SilentlyContinue |
+        Where-Object { $_.CreationTime -ge $testStart } | ForEach-Object { [IO.File]::Delete($_.FullName) }
     # Remove the install records and backups of this test run.
     Get-ChildItem "$stateDirectory\installs" -Filter 'Sample-*.jsonl' -ErrorAction SilentlyContinue |
         Where-Object { (Get-Content $_.FullName -Raw) -like "*$($root.Replace('\', '\\'))*" } |

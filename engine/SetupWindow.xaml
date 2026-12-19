@@ -143,6 +143,14 @@
             </ScrollViewer>
         </DockPanel>
 
+        <!-- The maintenance tool: the folders that a save backup copies. -->
+        <DockPanel x:Name="SavesPage" Grid.Row="2" Grid.RowSpan="2" Margin="0,24,0,0" Visibility="Collapsed">
+            <TextBlock DockPanel.Dock="Top" Text="Saves and settings" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="SaveRows"/>
+            </ScrollViewer>
+        </DockPanel>
+
         <!-- What the install contains, as the recipe author describes it. -->
         <DockPanel x:Name="ContentsPage" Grid.Row="2" Grid.RowSpan="2" Margin="0,24,0,0" Visibility="Collapsed">
             <TextBlock DockPanel.Dock="Top" Text="What's included" FontWeight="SemiBold" Margin="0,0,0,10"/>
