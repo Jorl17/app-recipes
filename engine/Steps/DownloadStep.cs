@@ -1,4 +1,5 @@
 using System;
+using SharpCompress.Archives;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -96,7 +97,7 @@ sealed class DownloadStep : Step
         if (!Sha256.IsMatch(sha256)) throw new RecipeException($"\"sha256\" for {fileName} must be 64 hexadecimal digits.");
         if (fileName.Length == 0 || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new RecipeException($"Give a \"fileName\" for the download {url ?? page}.");
-        extract = node.OptionalBool("extract") ?? fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+        extract = node.OptionalBool("extract") ?? ArchiveExtensions.Any(extension => fileName.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
     }
 
     public string FileName => fileName;
@@ -207,6 +208,14 @@ sealed class DownloadStep : Step
         File.Move(partial, CachedFile);
     }
 
+    /// <summary>The archive formats that we unpack by default, by the end of the file name.</summary>
+    static readonly string[] ArchiveExtensions = { ".zip", ".7z", ".rar" };
+
+    /// <summary>
+    /// Unpack a zip, 7z or RAR archive with SharpCompress into a new folder.
+    /// An entry that points outside the folder stops the unpacking, and we
+    /// delete what we unpacked so far.
+    /// </summary>
     static void Extract(string archivePath, string result, Log log)
     {
         var partial = result + ".partial";
@@ -214,27 +223,29 @@ sealed class DownloadStep : Step
         Directory.CreateDirectory(partial);
         try
         {
-            using var archive = ZipFile.OpenRead(archivePath);
+            using var archive = ArchiveFactory.OpenArchive(archivePath);
             var count = 0;
             foreach (var entry in archive.Entries)
             {
-                var target = PathSafety.ArchiveEntryPath(partial, entry.FullName);
-                if (entry.FullName.EndsWith("/", StringComparison.Ordinal))
+                var target = PathSafety.ArchiveEntryPath(partial, entry.Key!.Replace('\\', '/'));
+                if (entry.IsDirectory)
                 {
                     Directory.CreateDirectory(target);
                     continue;
                 }
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                entry.ExtractToFile(target);
+                using (var input = entry.OpenEntryStream())
+                using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
+                    input.CopyTo(output);
                 count++;
             }
             Directory.Move(partial, result);
             log.Change($"Unpacked {count:N0} files into {result}");
         }
-        catch (InvalidDataException error)
+        catch (Exception error) when (error is InvalidOperationException or InvalidDataException or SharpCompress.Common.ArchiveException or IOException && error is not RecipeException)
         {
             NativeFiles.DeleteOwnFolder(partial);
-            throw new RecipeException($"{archivePath} is not a readable zip archive: {error.Message}");
+            throw new RecipeException($"{archivePath} is not an archive that we can unpack (zip, 7z or RAR): {error.Message}");
         }
         catch
         {
