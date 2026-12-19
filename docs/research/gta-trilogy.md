@@ -40,7 +40,7 @@ We researched this in December 2026 with several research agents and by hand. Ne
 - ModLoader, CLEO, Open Limit Adjuster (from the MixMods SA Essentials Pack, mixmods.com.br/2019/06/sa-essentials-pack).
 - MixSets by Junior_Djjr: many small fixes and tweaks, each switchable in its INI file.
 - Project2DFX by ThirteenAG: distant lights, draw distance, distant traffic.
-- Proper Fixes and Improved Streaming by Junior_Djjr. Proper Shaders requires Proper Fixes.
+- Proper Fixes and Proper Streaming by Junior_Djjr. Proper Shaders requires Proper Fixes. Proper Streaming replaces Improved Streaming, and its author recommends it with Proper Shaders when the game uses too much memory. The free mods and their sources and SHA-256 are listed in `C:\Path\To\GTASA-Builds\Downloads\free-mods.md`.
 - GInput by Silent, with `ControlsSet=2` for GTA IV-style controls and R2/L2 driving.
 - **Alek's DualSense SA** v2.2.1 (github.com/Alexgg1014/aleks-dualsense-sa, MIT): adaptive triggers per weapon and vehicle, rumble, light bar and battery level over Bluetooth. HD haptics need USB. Triggers plus rumble over Bluetooth works as in NFSU2UltimateFix. Requires 1.0 US, GInput and Steam Input off.
 - Void Weapon Wheel 1.5 (23 June 2026, about 62,500 downloads, rated 9.8) and Void Radio Wheel, by void.
