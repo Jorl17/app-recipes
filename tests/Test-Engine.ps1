@@ -205,9 +205,12 @@ try {
     New-Item -ItemType Directory "$root\Clean" | Out-Null
     $nested.name = 'Sample clean'
     $nested.writeRoots = @('{Root}\Clean')
+    $nested.registryRoots = @('HKCU\Software\AppRecipesCleanVendor\Product')
     $nested.steps = @(
         @{ kind = 'files'; from = '{Payload}\mods'; to = '{Root}\Clean\deep\er'; mode = 'link' },
-        @{ kind = 'files'; from = '{Payload}\saves'; to = '{Root}\Clean\saves'; mode = 'copy' })
+        @{ kind = 'files'; from = '{Payload}\saves'; to = '{Root}\Clean\saves'; mode = 'copy'; existing = 'keep' },
+        @{ kind = 'editText'; file = '{Root}\Clean\saves\slot1.sav'; find = 'save|edited'; replace = 'edited' },
+        @{ kind = 'registry'; key = 'HKCU\Software\AppRecipesCleanVendor\Product'; name = 'InstallDir'; value = '{Root}\Clean' })
     $nested | ConvertTo-Json -Depth 5 | Set-Content $nestedPath
     $result = Install $nestedPath $root
     # A second payload with separate but identical copies, as a packed setup
@@ -222,6 +225,9 @@ try {
     Check "the uninstall plan recognises relinked files as ours" ($plan -notmatch 'changed since the install')
     $output = & $Engine uninstall $nestedPath --set "Root=$root" --yes 2>&1 | Out-String
     Check "uninstalling a clean install removes everything it created" ($LASTEXITCODE -eq 0 -and @(Get-ChildItem "$root\Clean" -Force).Count -eq 0)
+    Check "the uninstall removes registry keys that the install created, parent keys included" (-not (Test-Path 'HKCU:\Software\AppRecipesCleanVendor'))
+    Check "the uninstall leaves no backup copies of files it restored" (
+        @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-clean-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
 
     # Pack: one setup file with the engine, the recipe folder and the payload.
     # We pack a copy of the sample recipe without its registry steps, with a
@@ -569,6 +575,7 @@ try {
 }
 finally {
     Remove-Item "HKCU:\Software\AppRecipesTest" -Recurse -ErrorAction SilentlyContinue
+    Remove-Item "HKCU:\Software\AppRecipesCleanVendor" -Recurse -ErrorAction SilentlyContinue
     Remove-TestTree $root
     if ($outside) { Remove-TestTree $outside }
     if ($trap) { Remove-TestTree $trap }
