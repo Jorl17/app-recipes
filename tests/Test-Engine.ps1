@@ -191,6 +191,28 @@ try {
     $output = & $Engine $optionPath --set "Root=$root" --no-options --dry-run 2>&1 | Out-String
     Check "requiring an unknown option is refused" ($LASTEXITCODE -ne 0 -and $output -match 'no option with that id')
 
+    # Option groups: at least one or exactly one of their options.
+    $groupRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $groupRecipe.name = 'Sample groups'
+    $groupRecipe.options = @(@{ id = 'first'; label = 'First build'; default = $true }, @{ id = 'second'; label = 'Second build'; default = $false })
+    $groupRecipe | Add-Member optionGroups @(@{ label = 'Builds'; options = @('first', 'second'); choose = 'atLeastOne' }) -Force
+    $groupRecipe.steps = @(
+        @{ kind = 'folder'; when = 'first'; path = '{Root}\GroupFirst' },
+        @{ kind = 'folder'; when = 'second'; path = '{Root}\GroupSecond' })
+    $groupPath = "$root\group-recipe.json"; $groupRecipe | ConvertTo-Json -Depth 5 | Set-Content $groupPath
+    $output = & $Engine $groupPath --set "Root=$root" --no-options --dry-run 2>&1 | Out-String
+    Check "a group that needs at least one option refuses none" ($LASTEXITCODE -ne 0 -and $output -match 'at least one of First build, Second build')
+    $output = & $Engine $groupPath --set "Root=$root" --option second --dry-run 2>&1 | Out-String
+    Check "a group that needs at least one option accepts one" ($LASTEXITCODE -eq 0 -and $output -match 'GroupSecond \(would create\)' -and $output -notmatch 'GroupFirst')
+    $groupRecipe.optionGroups[0].choose = 'exactlyOne'
+    $groupRecipe | ConvertTo-Json -Depth 5 | Set-Content $groupPath
+    $output = & $Engine $groupPath --set "Root=$root" --option first --option second --dry-run 2>&1 | Out-String
+    Check "a group that needs exactly one option refuses two" ($LASTEXITCODE -ne 0 -and $output -match 'exactly one of First build, Second build')
+    $groupRecipe.options[1].default = $true
+    $groupRecipe | ConvertTo-Json -Depth 5 | Set-Content $groupPath
+    $output = & $Engine $groupPath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "a recipe whose default options break a group is refused" ($LASTEXITCODE -ne 0 -and $output -match 'default')
+
     # An install never creates a folder above its write root.
     $nested = Get-Content $recipe -Raw | ConvertFrom-Json
     $nested.name = 'Sample nested'
