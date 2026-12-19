@@ -1,7 +1,7 @@
 {
   "name": "Sonic Origins (Hedge Mod Manager, Ultrafix and mods)",
   "packagedBy": "João Ricardo Lourenço",
-  "writeRoots": ["{Exec}", "{Desktop}", "{AppData}\\SEGA", "{StartMenu}\\AppRecipes"],
+  "writeRoots": ["{Exec}", "{Desktop}", "{AppData}\\SEGA", "{StartMenu}\\App Recipes"],
   "registryKeys": ["HKCU\\Software\\HEDGEMM"],
   "notes": [
     "Start Sonic Origins from Steam or from Hedge Mod Manager. The mod loader works with both.",
@@ -70,6 +70,6 @@
     { "kind": "registry", "title": "Hedge Mod Manager: codes sorted by the second column", "key": "HKCU\\Software\\HEDGEMM", "name": "CodesSortingColumnIndex", "value": "1", "type": "dWord" },
     { "kind": "urlProtocol", "title": "Links from GameBanana open Hedge Mod Manager", "scheme": "hedgemm", "description": "HedgeModManager", "command": "\"{HedgeModManager}\" \"%1\"" },
     { "kind": "urlProtocol", "title": "Links from GameBanana for Sonic Origins open Hedge Mod Manager", "scheme": "hedgemmhite", "description": "HedgeModManager for Sonic Origins", "command": "\"{HedgeModManager}\" -gb \"%1\"" },
-    { "kind": "maintenanceTool", "title": "Maintenance tool for saves and uninstall", "folder": "{Exec}\\_AppRecipes", "shortcut": "{StartMenu}\\AppRecipes\\Sonic Origins (saves and uninstall).lnk" }
+    { "kind": "maintenanceTool", "title": "Maintenance tool for saves and uninstall", "folder": "{Exec}\\_AppRecipes", "shortcut": "{StartMenu}\\App Recipes\\Sonic Origins (saves and uninstall).lnk" }
   ]
 }

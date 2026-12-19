@@ -1,6 +1,6 @@
-# AppRecipes
+# App Recipes
 
-AppRecipes installs an app or game setup, such as a modded game, from a **recipe**: a JSON file that lists every step, in order. One engine program runs any recipe, so each new setup only needs a new recipe and its **payload**, the folder with the files that the recipe places.
+App Recipes installs an app or game setup, such as a modded game, from a **recipe**: a JSON file that lists every step, in order. One engine program runs any recipe, so each new setup only needs a new recipe and its **payload**, the folder with the files that the recipe places.
 
 A recipe does not list single files. A step such as "place everything in `payload\main` in the main folder" covers a whole folder of the payload.
 
@@ -101,7 +101,7 @@ Each screen keeps its own log behind "Show log". In the log, the person can sele
 
 ## The maintenance tool
 
-A recipe can install a small copy of AppRecipes with the install, so the person can back up the saves and uninstall later without the setup file:
+A recipe can install a small copy of App Recipes with the install, so the person can back up the saves and uninstall later without the setup file:
 
 ```json
 { "kind": "maintenanceTool", "folder": "{Builds}\\_AppRecipes", "shortcut": "{StartMenu}\\AppRecipes\\GTA IV (saves and uninstall).lnk" }
@@ -138,9 +138,9 @@ A setup is about as large as its payload after compression. On a FAT32 drive, su
 
 ## Using an AI agent
 
-An AI agent such as Claude Code can install an app from a setup file or a recipe, or make a recipe and a setup file from an app on this PC. AppRecipes gives the agent a prompt in a window with a button that copies it.
+An AI agent such as Claude Code can install an app from a setup file or a recipe, or make a recipe and a setup file from an app on this PC. App Recipes gives the agent a prompt in a window with a button that copies it.
 
-- When AppRecipes starts without a recipe, for example after a double-click on `AppRecipes.exe`, or with `AppRecipes agent`, the window asks which of the two the person wants.
+- When App Recipes starts without a recipe, for example after a double-click on `AppRecipes.exe`, or with `AppRecipes agent`, the window asks which of the two the person wants.
 - The home screen of a setup window has the link "Install with an AI agent", which shows the prompt for installing that setup.
 - `AppRecipes agent install` and `AppRecipes agent make` open the prompt for one task, and `--print` prints it instead.
 
@@ -227,4 +227,4 @@ Options that belong together, such as the builds of a game, can form a group in 
 
 ## Licence
 
-AppRecipes is free software, under the GNU General Public License, version 3. The full text is in [LICENSE](LICENSE). Copyright João Ricardo Lourenço.
+App Recipes is free software, under the GNU General Public License, version 3. The full text is in [LICENSE](LICENSE). Copyright João Ricardo Lourenço.

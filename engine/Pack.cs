@@ -48,7 +48,7 @@ static class Pack
     /// </summary>
     static string Readme(Recipe recipe) => $@"{recipe.Name}
 
-This is the archive of an AppRecipes setup. A small setup is one
+This is the archive of an {ProductInfo.Name} setup. A small setup is one
 Windows program file that contains this archive. A large setup is a
 program file, setup.exe, next to a .zip file with the same name, which
 is this archive. Running the program installs the files with the steps

@@ -7,7 +7,7 @@ namespace AppRecipes;
 
 static class Program
 {
-    const string Usage = @"AppRecipes - install an app or game setup from a recipe
+    static string Usage => ProductInfo.Name + @" - install an app setup from a recipe
 
 Usage:
   AppRecipes [recipe.json] [--payload <folder>] [--set Name=Value]...

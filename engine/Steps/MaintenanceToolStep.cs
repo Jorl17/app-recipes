@@ -8,7 +8,7 @@ using System.Web.Script.Serialization;
 namespace AppRecipes;
 
 /// <summary>
-/// Install a small copy of AppRecipes for later maintenance: the program
+/// Install a small copy of App Recipes for later maintenance: the program
 /// itself without any payload, the recipe, and installed.json with the
 /// options and the variables of this install. Started from there, the
 /// program only offers to back up the saves and to uninstall. An optional

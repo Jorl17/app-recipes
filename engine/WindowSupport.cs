@@ -4,7 +4,7 @@ using System.Windows;
 
 namespace AppRecipes;
 
-/// <summary>Where AppRecipes windows open, and the console window they replace.</summary>
+/// <summary>Where App Recipes windows open, and the console window they replace.</summary>
 static class WindowSupport
 {
     /// <summary>Place the window when it is created, and keep it from taking the focus on the rightmost monitor.</summary>

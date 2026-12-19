@@ -1,4 +1,4 @@
-<!-- The colours, sizes and control styles of all AppRecipes windows. They follow the Windows 11 controls. -->
+<!-- The colours, sizes and control styles of all App Recipes windows. They follow the Windows 11 controls. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 

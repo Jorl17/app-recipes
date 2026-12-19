@@ -7,7 +7,7 @@ using System.Web.Script.Serialization;
 namespace AppRecipes;
 
 /// <summary>
-/// The maintenance copy of AppRecipes that a maintenanceTool step installs:
+/// The maintenance copy of App Recipes that a maintenanceTool step installs:
 /// the program, the recipe and installed.json, which holds the options and
 /// the variables of the install. Started from there, the program finds the
 /// same install record and can back up the saves and uninstall, but not

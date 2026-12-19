@@ -5,7 +5,7 @@ using System.Windows;
 
 namespace AppRecipes;
 
-/// <summary>What the person wants an AI agent to do with AppRecipes.</summary>
+/// <summary>What the person wants an AI agent to do with App Recipes.</summary>
 public enum AgentTask { Install, Make }
 
 /// <summary>
@@ -61,7 +61,7 @@ public partial class AgentWindow : Window
     void ShowChoice()
     {
         Title = TitleText.Text = ProductInfo.Name;
-        IntroText.Text = "An AI agent, for example Claude Code, can install an app for you or make a setup file from an app on this PC. AppRecipes gives the agent a prompt with the steps and the rules to follow.";
+        IntroText.Text = $"An AI agent, for example Claude Code, can install an app for you or make a setup file from an app on this PC. {ProductInfo.Name} gives the agent a prompt with the steps and the rules to follow.";
         HowText.Text = "What do you want the agent to do?";
         ChoicePage.Visibility = Visibility.Visible;
         PromptPage.Visibility = Visibility.Collapsed;
@@ -100,7 +100,7 @@ public partial class AgentWindow : Window
         var text = new StringBuilder();
         if (task == AgentTask.Install)
         {
-            text.AppendLine("I want to install an app with AppRecipes.");
+            text.AppendLine($"I want to install an app with {ProductInfo.Name}.");
             if (installSource != null)
             {
                 text.AppendLine($"I want to install {installSource}.");
@@ -108,14 +108,14 @@ public partial class AgentWindow : Window
             }
             else
             {
-                text.AppendLine($"The AppRecipes program is \"{program}\".");
+                text.AppendLine($"The {ProductInfo.Name} program is \"{program}\".");
                 text.AppendLine("Start by asking me which setup file or recipe I want to install. Then ask me the other questions in \"What to ask first\" below.");
             }
         }
         else
         {
-            text.AppendLine("I want to turn an app installed on this PC, with its add-ons and settings, into a setup file made with AppRecipes.");
-            text.AppendLine($"The AppRecipes program is \"{program}\". Run it with --help to see its commands.");
+            text.AppendLine($"I want to turn an app installed on this PC, with its add-ons and settings, into a setup file made with {ProductInfo.Name}.");
+            text.AppendLine($"The {ProductInfo.Name} program is \"{program}\". Run it with --help to see its commands.");
             text.AppendLine("Start by asking me which app it is. Then ask me the other questions in \"What to ask first\" below.");
         }
         text.AppendLine("Do not run anything that changes this PC until I have answered them, and follow the rules below.");
@@ -145,7 +145,7 @@ public partial class AgentWindow : Window
 
     /// <summary>The words for a recipe and its payload in the prompt.</summary>
     internal static string RecipeSource(string recipeFile, string payload, string program) =>
-        $"the recipe \"{recipeFile}\" with the payload folder \"{payload}\", using the AppRecipes program \"{program}\"";
+        $"the recipe \"{recipeFile}\" with the payload folder \"{payload}\", using the {ProductInfo.Name} program \"{program}\"";
 
     /// <summary>Read the task from the command line: "install", "make" or none.</summary>
     internal static AgentTask? ParseTask(string? word) => word?.ToLowerInvariant() switch

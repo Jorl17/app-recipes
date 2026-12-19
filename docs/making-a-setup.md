@@ -1,8 +1,8 @@
-# Making a setup with AppRecipes
+# Making a setup with App Recipes
 
-This guide is for an AI agent that helps a person turn an app installed on their PC, with its add-ons and settings, into an AppRecipes recipe and a setup file. An example is a game with its mods. The setup installs the app again, on this PC or another one, and can undo the install.
+This guide is for an AI agent that helps a person turn an app installed on their PC, with its add-ons and settings, into an App Recipes recipe and a setup file. An example is a game with its mods. The setup installs the app again, on this PC or another one, and can undo the install.
 
-In the commands below, `AppRecipes` stands for the full path of the AppRecipes program. `AppRecipes --help` lists every command. Follow the rules in [agent-rules.md](agent-rules.md).
+In the commands below, `AppRecipes` stands for the full path of the App Recipes program. `AppRecipes --help` lists every command. Follow the rules in [agent-rules.md](agent-rules.md).
 
 ## What to ask first
 

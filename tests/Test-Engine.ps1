@@ -354,7 +354,7 @@ try {
     Check "the setup leaves out the private folder" (-not ($names | Where-Object { $_ -like '*private*' }))
     $setupPrompt = (& $setup agent --print) -join "`n"
     Check "the agent prompt of a setup file is for installing that setup" (
-        $setupPrompt.StartsWith("I want to install an app with AppRecipes.`nI want to install the setup file `"$setup`".") -and $setupPrompt.Contains('# Installing an app with AppRecipes'))
+        $setupPrompt -match '^I want to install an app with [^\n]+\.\n' -and $setupPrompt.Contains("I want to install the setup file `"$setup`".") -and $setupPrompt.Contains('# Installing an app with '))
     $result = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
     Check "pack never overwrites a file" ($LASTEXITCODE -ne 0)
 
