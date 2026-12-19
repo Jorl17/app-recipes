@@ -260,6 +260,9 @@ try {
         ($names -contains 'recipe/recipe.json') -and ($names -contains 'recipe/readme.txt') -and
         ($names -contains 'payload/mods/plugins/mod.asi') -and ($names -contains 'manifest.txt') -and ($names -contains 'README.txt'))
     Check "the setup leaves out the private folder" (-not ($names | Where-Object { $_ -like '*private*' }))
+    $setupPrompt = (& $setup agent --print) -join "`n"
+    Check "the agent prompt of a setup file is for installing that setup" (
+        $setupPrompt.StartsWith("I want to install an app with AppRecipes.`nI want to install the setup file `"$setup`".") -and $setupPrompt.Contains('# Installing an app with AppRecipes'))
     $result = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
     Check "pack never overwrites a file" ($LASTEXITCODE -ne 0)
 
@@ -572,12 +575,16 @@ try {
     Check "the build folder we created is removed" (-not (Test-Path "$root\Build"))
     Check "the original game files are untouched" ((Test-Path "$root\Original\game.exe") -and (Get-Content "$root\Original\settings.ini" -Raw) -match 'Borderless = 0')
     Check "the moved real folder is untouched" (Test-Path "$root\Base\data-moved\level.dat")
-    # The prompt for making a setup: the questions first, then the guide from docs\making-a-setup.md.
-    $prompt = (& $Engine create --print) -join "`n"
-    $guide = (Get-Content "$PSScriptRoot\..\docs\making-a-setup.md" -Raw -Encoding UTF8).Replace("`r", '').TrimEnd()
-    Check "the prompt for making a setup asks which app it is before anything else" ($prompt -match '(?s)^.*?Start by asking me which app it is\..*----- The guide -----')
-    Check "the prompt for making a setup contains the whole guide" ($prompt.Replace("`r", '').TrimEnd().EndsWith($guide))
-    Check "the prompt for making a setup names this program" ($prompt.Contains((Resolve-Path $Engine).Path))
+    # The prompts for an AI agent: what to ask first, then the rules and the guide from the docs folder.
+    function Read-Doc([string]$name) { (Get-Content "$PSScriptRoot\..\docs\$name" -Raw -Encoding UTF8).Replace("`r", '').TrimEnd() }
+    $rules = Read-Doc 'agent-rules.md'
+    $make = ((& $Engine agent make --print) -join "`n").TrimEnd()
+    Check "the prompt for making a setup asks which app it is before anything else" ($make -match '(?s)^.*?Start by asking me which app it is\..*----- The rules')
+    Check "the prompt for making a setup contains the rules and the whole guide" ($make.Contains($rules) -and $make.EndsWith((Read-Doc 'making-a-setup.md')))
+    Check "the prompt for making a setup names this program" ($make.Contains((Resolve-Path $Engine).Path))
+    $install = ((& $Engine agent install --print) -join "`n").TrimEnd()
+    Check "the prompt for installing asks which setup it is before anything else" ($install -match '(?s)^.*?Start by asking me which setup file or recipe I want to install\..*----- The rules')
+    Check "the prompt for installing contains the rules and the whole guide" ($install.Contains($rules) -and $install.EndsWith((Read-Doc 'installing-a-setup.md')))
 }
 finally {
     Remove-Item "HKCU:\Software\AppRecipesTest" -Recurse -ErrorAction SilentlyContinue

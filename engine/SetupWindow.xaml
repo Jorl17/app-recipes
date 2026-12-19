@@ -63,6 +63,10 @@
                         </DockPanel>
                     </Border>
                     <TextBlock x:Name="HomeText" TextWrapping="Wrap" Foreground="{StaticResource Subtle}"/>
+                    <TextBlock x:Name="AgentLinkText" Margin="0,16,0,0" TextWrapping="Wrap">
+                        <Hyperlink x:Name="AgentLink" Foreground="{StaticResource Accent}">Install with an AI agent</Hyperlink>
+                        <Run Foreground="{StaticResource Subtle}" Text="  Copy a prompt for an agent such as Claude Code, which explains the install and asks you before it changes anything."/>
+                    </TextBlock>
                 </StackPanel>
             </ScrollViewer>
 

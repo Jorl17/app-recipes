@@ -4,7 +4,7 @@ This file is for an AI agent that works in this repository, most often to write 
 
 ## Making a recipe
 
-Follow [docs/making-a-setup.md](docs/making-a-setup.md), with the maintainer as the person. The AppRecipes window for making a setup gives the same guide to agents on other PCs, so keep that guide free of anything that only applies to this repository. In this repository, also follow these rules.
+Follow [docs/agent-rules.md](docs/agent-rules.md) and [docs/making-a-setup.md](docs/making-a-setup.md), with the maintainer as the person. For an install, follow [docs/installing-a-setup.md](docs/installing-a-setup.md). AppRecipes gives these documents to agents on other PCs, so keep them free of anything that only applies to this repository. In this repository, also follow these rules.
 
 - Put the recipe in `recipes\<name>` and its payload in `payloads\<name>`.
 - **Commit the recipe, not the payload.** `payloads\`, `private\` and logs are in `.gitignore`. Write a `Build-Payload.ps1` next to the recipe when the payload must be rebuilt from the installed files.

@@ -19,13 +19,16 @@ Usage:
   AppRecipes capture --clean <folder> --modded <folder> --out <new folder>
               [--name <name>] [--registry <key>]...
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
-  AppRecipes create [--print]
+  AppRecipes agent [install|make] [--print]
 
 Without arguments, or with --gui, we open the setup window. Without a
 recipe path, we use recipe.json next to this program. When there is
-none, we open the window for making a setup, as create does. That
-window shows a prompt for an AI agent. With --print, create prints
-the prompt instead.
+none, we open the window for AI agents, as agent does.
+
+agent opens a window with a prompt for an AI agent such as Claude Code,
+for installing an app or for making a setup. Without a task, the window
+asks which one. In a setup file, the task is installing that setup.
+With --print, agent prints the prompt instead.
 
 Without --option or --no-options, we use the options that the recipe
 ticks by default.
@@ -71,17 +74,22 @@ to the private folder, not into the recipe.";
                 if (gui) return SetupWindow.Run(args, null, tool);
                 return RunCommandLine(args, null, tool);
             }
-            if (args.Length > 0 && args[0].Equals("create", StringComparison.OrdinalIgnoreCase))
+            packed = Pack.OpenSelf();
+            if (args.Length > 0 && args[0].Equals("agent", StringComparison.OrdinalIgnoreCase))
             {
-                if (!args.Contains("--print")) return CreateWindow.Run();
-                Console.Write(CreateWindow.Prompt(ThisProgram.FilePath()));
+                // In a setup file, the agent installs this setup.
+                var task = AgentWindow.ParseTask(args.Skip(1).FirstOrDefault(a => !a.StartsWith("--")))
+                    ?? (packed != null ? AgentTask.Install : null);
+                var source = packed != null ? AgentWindow.SetupFileSource(ThisProgram.FilePath()) : null;
+                if (!args.Contains("--print")) return AgentWindow.Run(task, source);
+                if (task == null) throw new RecipeException("agent --print needs a task: install or make.");
+                Console.Write(AgentWindow.Prompt(task.Value, ThisProgram.FilePath(), source));
                 return 0;
             }
-            packed = Pack.OpenSelf();
             // Started without a recipe, for example by a double-click on the
             // program: we help the person make a setup.
             var recipeBeside = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "recipe.json"));
-            if (gui && packed == null && !recipeBeside && args.All(a => a == "--gui")) return CreateWindow.Run();
+            if (gui && packed == null && !recipeBeside && args.All(a => a == "--gui")) return AgentWindow.Run(null, null);
             if (gui) return SetupWindow.Run(args, packed, null);
             return RunCommandLine(args, packed, null);
         }

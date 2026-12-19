@@ -2,15 +2,7 @@
 
 This guide is for an AI agent that helps a person turn an app installed on their PC, with its add-ons and settings, into an AppRecipes recipe and a setup file. An example is a game with its mods. The setup installs the app again, on this PC or another one, and can undo the install.
 
-In the commands below, `AppRecipes` stands for the full path of the AppRecipes program. `AppRecipes --help` lists every command.
-
-## Rules you must never break
-
-- **Ask the person before every step that changes the PC.** This includes a real install or uninstall, a download, a registry change, and copying or moving their files. Reading files, a dry run and `capture` are fine without asking, because they only write into the new recipe folder.
-- **Never start the app.** The person starts it.
-- **Never delete, move or write through a junction or symbolic link.** Use AppRecipes for changes. When you must remove test files by hand, remove one file or one empty folder at a time, and remove a link as a link.
-- **Never weaken a safety check to make a recipe work.** When AppRecipes refuses a recipe, change the recipe. If you believe the check is wrong, explain it to the person first.
-- **Keep private values out of the recipe.** Licence keys, serial numbers and passwords go in the `private` folder next to the recipe, which `pack` leaves out. Never print them.
+In the commands below, `AppRecipes` stands for the full path of the AppRecipes program. `AppRecipes --help` lists every command. Follow the rules in [agent-rules.md](agent-rules.md).
 
 ## What to ask first
 

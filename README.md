@@ -136,9 +136,15 @@ The setup hard-links from the unpacked folder, so the install location must be o
 
 A setup is about as large as its payload after compression. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB, so a large `.zip` needs NTFS or exFAT.
 
-## Making a setup with an AI agent
+## Using an AI agent
 
-An AI agent such as Claude Code can make the recipe and the setup file. When AppRecipes starts without a recipe, for example after a double-click on `AppRecipes.exe`, or with `AppRecipes create`, it opens a window with a prompt for the agent and a button that copies it. The prompt tells the agent to ask the person first which app it is, then where it is installed, whether there is a clean copy and where to save the setup. After the prompt comes the guide [docs/making-a-setup.md](docs/making-a-setup.md), which we build into the program, with the rules the agent must follow. `AppRecipes create --print` prints the same prompt.
+An AI agent such as Claude Code can install an app from a setup file or a recipe, or make a recipe and a setup file from an app on this PC. AppRecipes gives the agent a prompt in a window with a button that copies it.
+
+- When AppRecipes starts without a recipe, for example after a double-click on `AppRecipes.exe`, or with `AppRecipes agent`, the window asks which of the two the person wants.
+- The home screen of a setup window has the link "Install with an AI agent", which shows the prompt for installing that setup.
+- `AppRecipes agent install` and `AppRecipes agent make` open the prompt for one task, and `--print` prints it instead.
+
+The prompt tells the agent what to ask the person first: which setup file or recipe to install, or which app to make a setup of. Then come the rules in [docs/agent-rules.md](docs/agent-rules.md) and the guide for the task, [docs/installing-a-setup.md](docs/installing-a-setup.md) or [docs/making-a-setup.md](docs/making-a-setup.md). We build these documents into the program.
 
 ## Capturing a draft recipe
 

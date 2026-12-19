@@ -208,6 +208,8 @@ public partial class SetupWindow : Window
         CloseButton.Click += (_, _) => Close();
         ContentsLink.Click += (_, _) => ShowContents();
         HomeBackupButton.Click += (_, _) => ShowBackup();
+        AgentLinkText.Visibility = tool == null ? Visibility.Visible : Visibility.Collapsed;
+        AgentLink.Click += (_, _) => AgentWindow.Open(this, AgentTask.Install, InstallSource());
         HomeUninstallButton.Click += (_, _) => ShowUninstall();
         BrowseLocationButton.Click += (_, _) => ChooseLocation();
         BrowseBackupButton.Click += (_, _) => ChooseBackupFolder();
@@ -504,6 +506,11 @@ public partial class SetupWindow : Window
         if (packed != null && !NativeFiles.OnSameVolume(location, InstallRecord.StateDirectory))
             SpaceText.Text += $". A setup file can only install on drive {Path.GetPathRoot(InstallRecord.StateDirectory)!.TrimEnd('\\')} for now.";
     }
+
+    /// <summary>What an AI agent should install: this setup file, or the recipe and its payload folder.</summary>
+    string InstallSource() => packed != null
+        ? AgentWindow.SetupFileSource(ThisProgram.FilePath())
+        : AgentWindow.RecipeSource(recipe.FilePath, payload, ThisProgram.FilePath());
 
     static string Gb(long bytes) => bytes >= 1073741824 ? $"{bytes / 1073741824.0:N1} GB" : $"{Math.Max(1, bytes / 1048576):N0} MB";
 

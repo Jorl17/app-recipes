@@ -19,7 +19,7 @@
 
   <ItemGroup>
     <Resource Include="logo.ico" />
-    <EmbeddedResource Include="..\docs\making-a-setup.md" LogicalName="making-a-setup.md" />
+    <EmbeddedResource Include="..\docs\agent-rules.md;..\docs\making-a-setup.md;..\docs\installing-a-setup.md" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
