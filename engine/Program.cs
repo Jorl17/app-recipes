@@ -25,6 +25,7 @@ Usage:
   AppRecipes icon <program.exe> --out <icon.png>
   AppRecipes update-tool <recipe.json>
   AppRecipes draft-recording <recording.json> --out <new folder> [--name <name>]
+  AppRecipes record --out <new folder> [--name <name>] -- <installer> [arguments]
 
 Without arguments, or with --gui, we open the setup window. Without a
 recipe path, we use recipe.json next to this program. When there is
@@ -87,6 +88,7 @@ to the private folder, not into the recipe.";
             if (args.Length > 0 && args[0].Equals("icon", StringComparison.OrdinalIgnoreCase)) return SaveIcon(args);
             if (args.Length > 0 && args[0].Equals("update-tool", StringComparison.OrdinalIgnoreCase)) return UpdateTool(args);
             if (args.Length > 0 && args[0].Equals("draft-recording", StringComparison.OrdinalIgnoreCase)) return DraftRecording(args);
+            if (args.Length > 0 && args[0].Equals("record", StringComparison.OrdinalIgnoreCase)) return Record(args);
             packed = Pack.OpenSelf();
             if (args.Length > 0 && args[0].Equals("agent", StringComparison.OrdinalIgnoreCase))
             {
@@ -206,6 +208,27 @@ to the private folder, not into the recipe.";
         if (args.Length < 2 || output == null) throw new RecipeException("Usage: AppRecipes draft-recording <recording.json> --out <new folder> [--name <name>]");
         using var log = new Log(null, Log.ToConsole);
         RecordingDraft.Run(args[1], output, Option("--name") ?? "Draft from a recording", log);
+        return 0;
+    }
+
+    /// <summary>
+    /// The record command: AppRecipes record --out folder [--name name] -- installer [arguments].
+    /// Everything after -- is the installer and its arguments.
+    /// </summary>
+    static int Record(string[] args)
+    {
+        var separator = Array.IndexOf(args, "--");
+        var options = separator < 0 ? args : args.Take(separator).ToArray();
+        string? Option(string name)
+        {
+            var index = Array.FindIndex(options, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+            return index > 0 && index + 1 < options.Length ? options[index + 1] : null;
+        }
+        var output = Option("--out");
+        if (output == null || separator < 0 || separator + 1 >= args.Length)
+            throw new RecipeException("Usage: AppRecipes record --out <new folder> [--name <name>] -- <installer> [arguments]");
+        using var log = new Log(null, Log.ToConsole);
+        Recorder.Run(output, Option("--name") ?? "Draft from a recording", args[separator + 1], args.Skip(separator + 2).ToList(), log);
         return 0;
     }
 

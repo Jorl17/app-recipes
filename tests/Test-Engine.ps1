@@ -614,6 +614,28 @@ try {
         -not (Get-ChildItem "$root\recorded-draft\payload" -Recurse -Filter setup.log -ErrorAction SilentlyContinue) -and $reportText -match 'old\.dll' -and $reportText -match 'setup\.log')
     $plan = & $Engine "$root\recorded-draft\recipe.json" --payload "$root\recorded-draft\payload" --dry-run 2>&1 | Out-String
     Check "a dry run of the draft from a recording finds everything in place" ($LASTEXITCODE -eq 0 -and $plan -notmatch 'files to add|files to replace|would set')
+
+    # Recording an installer. Windows allows the kernel trace only to
+    # administrators, so without administrator rights we check the message.
+    $fakeInstaller = "$root\installer\setup.cmd"
+    New-Item -ItemType Directory -Force "$root\installer", "$root\installed-by-recording" | Out-Null
+    Set-Content $fakeInstaller @"
+@echo off
+mkdir "$root\installed-by-recording\plugins" 2>nul
+echo recorded> "$root\installed-by-recording\plugins\recorded.asi"
+reg add HKCU\Software\AppRecipesTest\Installer /v Path /d "$root\installed-by-recording" /f >nul
+"@
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    $output = & $Engine record --out "$root\recording" -- $fakeInstaller 2>&1 | Out-String
+    if (-not $isAdmin) {
+        Check "recording without administrator rights stops with a message" ($LASTEXITCODE -ne 0 -and $output -match 'administrator rights' -and -not (Test-Path "$root\installed-by-recording\plugins"))
+    } else {
+        $recordedDraft = Get-Content "$root\recording\draft\recipe.json" -Raw -ErrorAction SilentlyContinue
+        Check "recording an installer puts the files of it and of the programs it starts in the draft" (
+            $LASTEXITCODE -eq 0 -and (Get-ChildItem "$root\recording\draft\payload" -Recurse -Filter recorded.asi -ErrorAction SilentlyContinue) -and $recordedDraft -match 'AppRecipesTest\\\\Installer')
+        Check "recording an installer leaves out writes of other programs" ($recordedDraft -notmatch 'AppData\\\\Local\\\\AppRecipes\\\\logs')
+    }
+    Remove-Item 'HKCU:\Software\AppRecipesTest\Installer' -Recurse -Force -ErrorAction SilentlyContinue
     cmd /c rmdir "$modded\SAVE" | Out-Null
 
     # Download: fetch a zip archive once, check its SHA-256, unpack it, and place its files.
