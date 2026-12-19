@@ -220,9 +220,7 @@ sealed class PackedSetup : IDisposable
         {
             if (!expected.TryGetValue(entry.FullName, out var hash))
                 throw new RecipeException($"{entry.FullName} is in the setup but not in its manifest. The setup file is damaged.");
-            var target = Path.GetFullPath(Path.Combine(Folder, entry.FullName.Replace('/', '\\')));
-            if (!PathSafety.IsInside(target, Folder) || target.TrimEnd('\\').Length <= Folder.TrimEnd('\\').Length)
-                throw new RecipeException($"The setup contains the path {entry.FullName}, which points outside its folder.");
+            var target = PathSafety.ArchiveEntryPath(Folder, entry.FullName);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             string actual;
             using (var input = entry.Open())
@@ -251,30 +249,7 @@ sealed class PackedSetup : IDisposable
         return result;
     }
 
-    public void Dispose()
-    {
-        if (!Directory.Exists(Folder)) return;
-        var folders = new List<string> { Folder };
-        var pending = new Stack<string>();
-        pending.Push(Folder);
-        while (pending.Count > 0)
-        {
-            var current = pending.Pop();
-            foreach (var entry in Directory.EnumerateFileSystemEntries(current))
-            {
-                var attributes = File.GetAttributes(entry);
-                if ((attributes & FileAttributes.ReparsePoint) != 0)
-                    throw new RecipeException($"{entry} is a link. We did not create it, so we leave {Folder} in place.");
-                if ((attributes & FileAttributes.Directory) != 0)
-                {
-                    folders.Add(entry);
-                    pending.Push(entry);
-                }
-                else NativeFiles.DeleteLink(entry);
-            }
-        }
-        foreach (var folder in folders.OrderByDescending(f => f.Length)) NativeFiles.RemoveEmptyFolder(folder);
-    }
+    public void Dispose() => NativeFiles.DeleteOwnFolder(Folder);
 }
 
 /// <summary>

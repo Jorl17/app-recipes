@@ -33,6 +33,7 @@ $root = Join-Path $env:TEMP ("AppRecipesTest-" + [guid]::NewGuid().ToString('N')
 $stateDirectory = Join-Path $env:LOCALAPPDATA 'AppRecipes'
 $stateBackups = Join-Path $stateDirectory 'backups'
 $trap = $null
+$downloadHashes = @()
 $recipe = "$PSScriptRoot\sample\recipe.json"
 try {
     # A fake clean game and a payload.
@@ -315,6 +316,60 @@ try {
     Check "capture never writes into an existing folder" ($LASTEXITCODE -ne 0)
     cmd /c rmdir "$modded\SAVE" | Out-Null
 
+    # Download: fetch a zip archive once, check its SHA-256, unpack it, and place its files.
+    function New-TestZip([string]$path, [hashtable]$entries) {
+        $stream = [IO.File]::Open($path, 'CreateNew')
+        $zip = New-Object IO.Compression.ZipArchive ($stream, [IO.Compression.ZipArchiveMode]::Create)
+        foreach ($name in $entries.Keys) {
+            $writer = New-Object IO.StreamWriter ($zip.CreateEntry($name).Open())
+            $writer.Write($entries[$name]); $writer.Dispose()
+        }
+        $zip.Dispose(); $stream.Dispose()
+        return (Get-FileHash $path -Algorithm SHA256).Hash
+    }
+    $downloadDir = "$root\download-source"
+    New-Item -ItemType Directory -Force $downloadDir | Out-Null
+    $modZip = "$downloadDir\mod.zip"
+    $modHash = New-TestZip $modZip @{ 'plugins/extra.asi' = "extra $([guid]::NewGuid())"; 'readme.txt' = 'read me' }
+    $downloadCache = Join-Path $stateDirectory 'downloads'
+    $downloadRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $downloadRecipe.name = 'Sample download'
+    $downloadRecipe.options = @()
+    $downloadRecipe.steps = @(
+        @{ kind = 'download'; url = ([Uri]$modZip).AbsoluteUri; sha256 = $modHash; saveAs = 'ModFiles' },
+        @{ kind = 'files'; from = '{ModFiles}'; to = '{Root}\Downloaded'; mode = 'copy' })
+    $downloadPath = "$root\download-recipe.json"
+    $downloadRecipe | ConvertTo-Json -Depth 5 | Set-Content $downloadPath
+    $plan = & $Engine $downloadPath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "the plan of a download step changes nothing" ($LASTEXITCODE -eq 0 -and $plan -match 'would download' -and -not (Test-Path "$downloadCache\$modHash"))
+    $output = & $Engine $downloadPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "a download is checked, unpacked and placed" ($LASTEXITCODE -eq 0 -and (Test-Path "$root\Downloaded\plugins\extra.asi") -and (Test-Path "$downloadCache\$modHash\files\readme.txt"))
+    [IO.File]::Delete($modZip)
+    $output = & $Engine $downloadPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "a second install uses the earlier download" ($LASTEXITCODE -eq 0 -and $output -match 'downloaded before')
+
+    $otherZip = "$downloadDir\other.zip"
+    $otherHash = New-TestZip $otherZip @{ 'other.txt' = "other $([guid]::NewGuid())" }
+    $wrongHash = ('0' * 63) + '1'
+    $downloadRecipe.steps = @(
+        @{ kind = 'download'; url = ([Uri]$otherZip).AbsoluteUri; sha256 = $wrongHash; saveAs = 'ModFiles' },
+        @{ kind = 'files'; from = '{ModFiles}'; to = '{Root}\Wrong'; mode = 'copy' })
+    $downloadRecipe | ConvertTo-Json -Depth 5 | Set-Content $downloadPath
+    $output = & $Engine $downloadPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "a download with the wrong SHA-256 stops the install and is deleted" (
+        $LASTEXITCODE -ne 0 -and $output -match 'does not match' -and -not (Test-Path "$root\Wrong") -and
+        @(Get-ChildItem "$downloadCache\$wrongHash" -Recurse -File -ErrorAction SilentlyContinue).Count -eq 0)
+
+    $evilZip = "$downloadDir\evil.zip"
+    $evilHash = New-TestZip $evilZip @{ '../../escaped.txt' = "escaped $([guid]::NewGuid())" }
+    $downloadRecipe.steps = @(@{ kind = 'download'; url = ([Uri]$evilZip).AbsoluteUri; sha256 = $evilHash; saveAs = 'ModFiles' })
+    $downloadRecipe | ConvertTo-Json -Depth 5 | Set-Content $downloadPath
+    $output = & $Engine $downloadPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "an archive entry that points outside its folder is refused" (
+        $LASTEXITCODE -ne 0 -and $output -match 'outside its folder' -and -not (Test-Path "$downloadCache\escaped.txt") -and
+        -not (Test-Path "$downloadCache\$evilHash\files") -and -not (Test-Path "$downloadCache\$evilHash\files.partial"))
+    $downloadHashes = @($modHash, $wrongHash, $evilHash)
+
     # Uninstall. First we set three traps that it must not fall into.
     Set-Content "$root\Saves\slot1.sav" "played more"
     Set-ItemProperty "HKCU:\Software\AppRecipesTest\Sample" -Name InstallDir -Value "changed by the user"
@@ -346,6 +401,7 @@ finally {
     Remove-TestTree $root
     if ($outside) { Remove-TestTree $outside }
     if ($trap) { Remove-TestTree $trap }
+    foreach ($hash in @($downloadHashes)) { if ($hash) { Remove-TestTree (Join-Path $stateDirectory "downloads\$hash") } }
     Remove-TestTree "$PSScriptRoot\sample\payload"
     Get-ChildItem "$PSScriptRoot\sample" -Filter *.log | ForEach-Object { [IO.File]::Delete($_.FullName) }
     # Remove the install records and backups of this test run.

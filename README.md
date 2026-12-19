@@ -153,6 +153,7 @@ An option can list other options in `requires`. Ticking it ticks those options, 
 | Kind | Fields | What it does |
 |---|---|---|
 | `requireSteamApp` | `appId`, `saveAs`, `buildId` (optional) | Finds the game in the Steam libraries and saves its install folder in the variable `saveAs`. When the game is missing, opens its install page in Steam and stops. |
+| `download` | `url`, `sha256`, `saveAs`, `fileName` (optional), `extract` (optional) | Downloads the file once into `%LOCALAPPDATA%\AppRecipes\downloads\<sha256>`, checks its SHA-256, unpacks it when it is a zip archive, and saves the folder with the result in the variable `saveAs`. A later `files` step places the files. A download that does not match is deleted and stops the install. The address can be https, http or file. |
 | `files` | `from`, `to`, `mode` (`link` or `copy`), `readOnly`, `existing` (`error`, `keep` or `replace`) | Places every file from `from` at the same path under `to`. `link` makes hard links, which use no extra disk space. `existing` decides what happens to a different file already at the target. Use `keep` when a later step edits or replaces some of the files. |
 | `junction` | `path`, `target` | Makes `path` a junction to `target`, or points an existing junction at `target`. Stops when `path` is a real folder. |
 | `editText` | `file`, `find`, `replace` | Replaces every match of the regular expression `find`. Write `find` so that it also matches the wanted result, such as `^Windowed = \d`. No match stops the install. |

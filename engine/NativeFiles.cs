@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
@@ -208,6 +210,37 @@ static class NativeFiles
     /// not empty, so this can never remove anything inside a folder.
     /// </summary>
     public static void RemoveEmptyFolder(string path) => DeleteVerified(path, DeleteTarget.EmptyFolder);
+
+    /// <summary>
+    /// Delete a folder that only our own code created and filled, such as an
+    /// unpacked setup or an unfinished download, one file and one empty
+    /// folder at a time. We never expect a link there, so a link stops the
+    /// delete and leaves the rest in place.
+    /// </summary>
+    public static void DeleteOwnFolder(string root)
+    {
+        if (!Directory.Exists(root)) return;
+        var folders = new List<string> { root };
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            foreach (var entry in Directory.EnumerateFileSystemEntries(current))
+            {
+                var attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new RecipeException($"{entry} is a link. We did not create it, so we leave {root} in place.");
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    folders.Add(entry);
+                    pending.Push(entry);
+                }
+                else DeleteLink(entry);
+            }
+        }
+        foreach (var folder in folders.OrderByDescending(f => f.Length)) RemoveEmptyFolder(folder);
+    }
 
     /// <summary>Remove a junction without touching the folder it points to.</summary>
     public static void RemoveJunction(string path) => DeleteVerified(path, DeleteTarget.Junction);

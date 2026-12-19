@@ -4,6 +4,7 @@ namespace AppRecipes;
 enum StepKind
 {
     RequireSteamApp,
+    Download,
     Files,
     Folder,
     Junction,
@@ -42,6 +43,7 @@ abstract class Step
         return kind switch
         {
             StepKind.RequireSteamApp => new RequireSteamAppStep(node),
+            StepKind.Download => new DownloadStep(node),
             StepKind.Files => new FilesStep(node),
             StepKind.Folder => new FolderStep(node),
             StepKind.Junction => new JunctionStep(node),

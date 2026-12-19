@@ -100,6 +100,18 @@ static class PathSafety
     public static string RelativeBackupName(string path) =>
         Path.GetFullPath(path).Replace(":", "");
 
+    /// <summary>
+    /// Return where an archive entry goes inside a folder. An entry name with
+    /// ".." or a drive that would put it outside the folder is an error.
+    /// </summary>
+    public static string ArchiveEntryPath(string folder, string entryName)
+    {
+        var target = Path.GetFullPath(Path.Combine(folder, entryName.Replace('/', '\\')));
+        if (!IsInside(target, folder) || target.TrimEnd('\\').Length <= folder.TrimEnd('\\').Length)
+            throw new RecipeException($"The archive contains the path {entryName}, which points outside its folder.");
+        return target;
+    }
+
     public static bool IsInside(string path, string folder)
     {
         var full = WithTrailingSeparator(path);
