@@ -40,13 +40,22 @@ We researched this in December 2026 with several research agents and by hand. Ne
 - ModLoader, CLEO, Open Limit Adjuster (from the MixMods SA Essentials Pack, mixmods.com.br/2019/06/sa-essentials-pack).
 - MixSets by Junior_Djjr: many small fixes and tweaks, each switchable in its INI file.
 - Project2DFX by ThirteenAG: distant lights, draw distance, distant traffic.
-- Proper Fixes and Proper Streaming by Junior_Djjr.
+- Proper Fixes and Improved Streaming by Junior_Djjr. Proper Shaders requires Proper Fixes.
 - GInput by Silent, with `ControlsSet=2` for GTA IV-style controls and R2/L2 driving.
 - **Alek's DualSense SA** v2.2.1 (github.com/Alexgg1014/aleks-dualsense-sa, MIT): adaptive triggers per weapon and vehicle, rumble, light bar and battery level over Bluetooth. HD haptics need USB. Triggers plus rumble over Bluetooth works as in NFSU2UltimateFix. Requires 1.0 US, GInput and Steam Input off.
 - Void Weapon Wheel 1.5 (23 June 2026, about 62,500 downloads, rated 9.8) and Void Radio Wheel, by void.
 - Manual Drive-By Remake, Weapon Recoil, and ragdoll (Proper Ragdoll by Junior_Djjr, or Ragdoll Bullet Physics by madleg).
-- Optional and switchable: GTA V HUD by DK22Pac, Simple Regeneration by Junior_Djjr.
-- To research before installing: Urbanize and Soundize, which appear in Junior_Djjr's Proper Shaders video.
+- Optional and switchable: GTA V HUD by DK22Pac.
+- **Urbanize** by Junior_Djjr (version 12-25 "Final 1", public since February 2026, free on MixMods): people doing things in fixed places all over the map, and about 20,000 decorative objects. It needs CLEO+. Single places can be switched off in its settings files. Older forum posts report crashes with Proper Fixes, which we test.
+- **Soundize** by Junior_Djjr (version 06-26 with the October 2026 hotfix, free on MixMods): a new sound system on FMOD, with 3D engine sounds, ambient sounds, rain and thunder. It runs its sounds in a separate process, SoundizeServer.exe, so it stays outside the game's 4 GB memory limit.
+- Decided against: Simple Regeneration by Junior_Djjr, because it has no switch in the game.
+
+Downloads in `C:\Path\To\GTASA-Builds\Downloads`:
+
+| File | From | SHA-256 |
+|---|---|---|
+| `Urbanize\SA_-_Urbanize_12-25_Final_1.zip` | mixmods.com.br/2026/02/urbanize, through sharemods.com | `21217a20e768565376048f331a4965fb6d9723df91458f8d2d759b156b3f3008` |
+| `Soundize\SA - Soundize 06-26 (hotfix 10-26).zip` | mixmods.com.br/2026/06/soundize, through mega.nz | `a82239c1777149759795bdec7bb68f7247a4649d0a6b98e870e759ac36a84bfa` |
 
 **Proper Shaders** (mixmods.com.br/2026/12/sa-proper-shaders, by Junior_Djjr and Jéssica Natália):
 - It replaces the renderer inside the game: deferred lighting with hundreds of dynamic lights, soft shadows, screen-space global illumination, volumetric clouds and fog, PBR water and materials. The December 2026 version adds ray tracing, DLSS, FSR and XeSS upscaling and frame generation.
