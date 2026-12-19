@@ -229,6 +229,25 @@ try {
     Check "the uninstall leaves no backup copies of files it restored" (
         @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-clean-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
 
+    # A shortcut that replaces an existing one: the plan says so, and the
+    # uninstall puts the old one back and keeps no copy of it.
+    New-Item -ItemType Directory "$root\Shortcuts" | Out-Null
+    $shell = New-Object -ComObject WScript.Shell
+    $old = $shell.CreateShortcut("$root\Shortcuts\Play.lnk"); $old.TargetPath = "$env:WINDIR\notepad.exe"; $old.Save()
+    $shortcutRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $shortcutRecipe.name = 'Sample shortcut'
+    $shortcutRecipe.writeRoots = @('{Root}\Shortcuts')
+    $shortcutRecipe.options = @()
+    $shortcutRecipe.steps = @(@{ kind = 'shortcut'; path = '{Root}\Shortcuts\Play.lnk'; target = "$env:WINDIR\regedit.exe" })
+    $shortcutPath = "$root\shortcut-recipe.json"; $shortcutRecipe | ConvertTo-Json -Depth 5 | Set-Content $shortcutPath
+    $plan = & $Engine $shortcutPath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "the plan says that a shortcut replaces an existing one" ($plan -match 'Play\.lnk -> .*\(would replace\)')
+    $result = Install $shortcutPath $root
+    $output = & $Engine uninstall $shortcutPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "the uninstall puts back a replaced shortcut" ($LASTEXITCODE -eq 0 -and $shell.CreateShortcut("$root\Shortcuts\Play.lnk").TargetPath -like '*notepad.exe')
+    Check "the uninstall keeps no copy of a shortcut it put back" (
+        @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-shortcut-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
+
     # Pack: one setup file with the engine, the recipe folder and the payload.
     # We pack a copy of the sample recipe without its registry steps, with a
     # private folder next to it that must stay out of the setup.
