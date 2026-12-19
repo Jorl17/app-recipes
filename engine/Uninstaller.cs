@@ -376,7 +376,11 @@ sealed class Uninstaller
         Act(change, change.Backup == null ? "delete the shortcut we created" : $"put back the shortcut from {change.Backup}", () =>
         {
             if (File.Exists(path)) NativeFiles.DeleteLink(path);
-            if (change.Backup != null && File.Exists(change.Backup)) File.Copy(change.Backup, path);
+            if (change.Backup != null && File.Exists(change.Backup))
+            {
+                File.Copy(change.Backup, path);
+                DeleteOwnBackup(change.Backup);
+            }
         });
         return true;
     }

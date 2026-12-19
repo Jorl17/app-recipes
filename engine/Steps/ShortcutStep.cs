@@ -44,7 +44,7 @@ sealed class ShortcutStep : Step
             return;
         }
 
-        context.Log.Change($"shortcut {link} -> {wantedTarget} {wantedArguments}{(context.DryRun ? " (would create)" : "")}");
+        context.Log.Change($"shortcut {link} -> {wantedTarget} {wantedArguments}{(context.DryRun ? (File.Exists(link) ? " (would replace)" : " (would create)") : "")}");
         if (context.DryRun) return;
 
         string? backup = null;
