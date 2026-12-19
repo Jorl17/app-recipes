@@ -253,6 +253,42 @@ try {
     Check "the uninstall leaves no backup copies of files it restored" (
         @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-clean-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
 
+    # Parts: what an install contains, such as two builds of a game, each with
+    # its own save locations. A backup of one part has its own saves and the
+    # shared ones. A backup of everything has a folder for each part.
+    $partsRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $partsRecipe.name = 'Sample parts'
+    $partsRecipe.writeRoots = @('{Root}\Parts')
+    $partsRecipe.registryRoots = @()
+    $partsRecipe.options = @(@{ id = 'second'; label = 'Second build'; default = $true })
+    $partsRecipe | Add-Member parts @(
+        @{ id = 'first'; label = 'First build'; folder = '{Root}\Parts\First' },
+        @{ id = 'second'; label = 'Second build'; folder = '{Root}\Parts\Second'; when = 'second' }) -Force
+    $partsRecipe.saves = @(
+        @{ id = 'shared'; label = 'Shared saves'; path = '{Root}\Parts\Shared' },
+        @{ id = 'first-settings'; label = 'First settings'; path = '{Root}\Parts\First\cfg'; part = 'first' },
+        @{ id = 'second-settings'; label = 'Second settings'; path = '{Root}\Parts\Second\cfg'; part = 'second' })
+    $partsRecipe.steps = @(@{ kind = 'folder'; path = '{Root}\Parts\First' })
+    $partsPath = "$root\parts-recipe.json"; $partsRecipe | ConvertTo-Json -Depth 5 | Set-Content $partsPath
+    foreach ($folder in 'Shared', 'First\cfg', 'Second\cfg') { New-Item -ItemType Directory -Force "$root\Parts\$folder" | Out-Null; Set-Content "$root\Parts\$folder\data.txt" $folder }
+    $output = & $Engine backup-saves $partsPath --set "Root=$root" --part second --to "$root\part-backups" 2>&1 | Out-String
+    $partBackup = Get-ChildItem "$root\part-backups" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    Check "a backup of one part is named after the part and has its saves and the shared ones" (
+        $LASTEXITCODE -eq 0 -and $partBackup.Name -match 'Second build' -and
+        (Test-Path "$($partBackup.FullName)\second-settings\data.txt") -and (Test-Path "$($partBackup.FullName)\shared\data.txt") -and
+        -not (Test-Path "$($partBackup.FullName)\first-settings"))
+    $output = & $Engine backup-saves $partsPath --set "Root=$root" --to "$root\all-backups" 2>&1 | Out-String
+    $allBackup = Get-ChildItem "$root\all-backups" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+    Check "a backup of everything has a folder for each part and one for the shared saves" (
+        $LASTEXITCODE -eq 0 -and (Test-Path "$($allBackup.FullName)\First build\first-settings\data.txt") -and
+        (Test-Path "$($allBackup.FullName)\Second build\second-settings\data.txt") -and (Test-Path "$($allBackup.FullName)\Shared\shared\data.txt"))
+    $output = & $Engine backup-saves $partsPath --set "Root=$root" --part third --to "$root\part-backups" 2>&1 | Out-String
+    Check "a backup of an unknown part is refused" ($LASTEXITCODE -ne 0 -and $output -match 'third')
+    $partsRecipe.saves[1].part = 'missing'
+    $partsRecipe | ConvertTo-Json -Depth 5 | Set-Content $partsPath
+    $output = & $Engine backup-saves $partsPath --set "Root=$root" --to "$root\all-backups" 2>&1 | Out-String
+    Check "a save location of an unknown part is refused" ($LASTEXITCODE -ne 0 -and $output -match 'missing')
+
     # The install record belongs to the recipe and its install location. Other
     # write folders, such as a Start menu folder, can change without losing it.
     $identityRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
@@ -366,6 +402,7 @@ try {
     Set-Content "$packRecipeDir\private\key.txt" $secret
     $packRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
     $packRecipe.name = 'Sample packed'
+    $packRecipe | Add-Member parts @(@{ id = 'build'; label = 'The build'; folder = '{Build}' }) -Force
     $packRecipe.steps = @($packRecipe.steps | Where-Object { $_.kind -ne 'registry' }) + @(
         @{ kind = 'maintenanceTool'; folder = '{Root}\Tool'; shortcut = '{Root}\Saves and uninstall.lnk' })
     # The icon of the recipe, taken from a program file.
@@ -510,6 +547,7 @@ try {
     Check "the maintenance tool backs up the saves" ($LASTEXITCODE -eq 0 -and @(Get-ChildItem "$root\tool-backup" -Recurse -Filter settings.ini).Count -eq 1)
     $apps = & $Engine apps 2>&1 | Out-String
     Check "the list of installed apps shows an install with a maintenance tool" ($LASTEXITCODE -eq 0 -and $apps.Contains($packRoot))
+    Check "the list of installed apps shows the parts of an app with their folders" ($apps -match "part: The build: $([regex]::Escape("$packRoot\Build"))")
     $output = & $tool uninstall --yes 2>&1 | Out-String
     Check "the uninstall from the maintenance tool removes everything, the tool too" (
         $LASTEXITCODE -eq 0 -and -not (Test-Path "$packRoot\Build") -and -not (Test-Path "$packRoot\Base") -and
