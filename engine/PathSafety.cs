@@ -16,11 +16,13 @@ static class PathSafety
     /// </summary>
     public static bool IsForbiddenRoot(string path)
     {
-        var full = Normalize(path);
-        if (full == Normalize(Path.GetPathRoot(full)!)) return true;
+        // We compare full paths with a backslash at the end. Without it, "C:"
+        // would mean the current folder on drive C, not the drive root.
+        var full = WithTrailingSeparator(path);
+        if (string.Equals(full, WithTrailingSeparator(Path.GetPathRoot(full)!), StringComparison.OrdinalIgnoreCase)) return true;
 
         var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        if (IsInside(full, windows)) return true;
+        if (IsInside(path, windows)) return true;
 
         var exactlyForbidden = new[]
         {
@@ -31,7 +33,8 @@ static class PathSafety
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         };
-        return exactlyForbidden.Where(f => f.Length > 0).Any(f => Normalize(f) == full);
+        return exactlyForbidden.Where(f => f.Length > 0)
+            .Any(f => string.Equals(WithTrailingSeparator(f), full, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -93,17 +96,18 @@ static class PathSafety
         }
     }
 
-    public static bool IsInside(string path, string folder)
-    {
-        var full = Normalize(path);
-        var root = Normalize(folder);
-        return full == root || full.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase);
-    }
-
     /// <summary>Turn C:\Games\X\file.txt into C\Games\X\file.txt, for a path inside the backup folder.</summary>
     public static string RelativeBackupName(string path) =>
         Path.GetFullPath(path).Replace(":", "");
 
-    static string Normalize(string path) =>
-        Path.GetFullPath(path).TrimEnd('\\').ToLowerInvariant();
+    public static bool IsInside(string path, string folder)
+    {
+        var full = WithTrailingSeparator(path);
+        var root = WithTrailingSeparator(folder);
+        return full.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Return the full path with exactly one backslash at the end, so "C:\\" stays the drive root.</summary>
+    static string WithTrailingSeparator(string path) =>
+        Path.GetFullPath(path).TrimEnd('\\') + "\\";
 }
