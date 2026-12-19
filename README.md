@@ -6,7 +6,7 @@ A recipe does not list single files. A step such as "place everything in `payloa
 
 This project is for personal use. Recipes and payloads are not meant for distribution.
 
-**A setup file never locks its files in.** Every setup file is also a zip archive, so you can get all files out without installing anything, with `setup.exe --extract <folder>` or with any zip tool, even when the program no longer runs. See [Getting the files out of a setup file](docs/getting-files-out-of-a-setup.md).
+**A setup file never locks its files in.** Every setup is also a zip archive, so you can get all files out without installing anything, with `setup.exe --extract <folder>` or with any zip tool, even when the program no longer runs. See [Getting the files out of a setup file](docs/getting-files-out-of-a-setup.md).
 
 ## Folders
 
@@ -113,7 +113,7 @@ When the selected components need downloads that are not in the download cache y
 AppRecipes pack recipe.json [--payload <folder>] --out <setup.exe>
 ```
 
-This writes one file: AppRecipes.exe, then a zip archive with the recipe folder and the payload. As in self-extracting archives, the positions inside the archive count from the start of the file, so the setup file is also a valid zip archive. The archive comment is 32 bytes with the position of the archive and the marker `APPRECIPES-PACK1`. We leave out the recipe's `private` folder and log files. Files that are compressed already, such as `.bik` or `.png`, are stored without compressing them again. The archive also contains `manifest.txt` with the SHA-256 of every file.
+This writes AppRecipes.exe and a zip archive with the recipe folder and the payload. When everything fits well below 4 GB, both go into one file, and as in self-extracting archives, the positions inside the archive count from the start of the file, so the setup file is also a valid zip archive. Windows does not start a program file larger than 4 GB, so a larger setup becomes two files side by side: `setup.exe`, the plain program, and `setup.zip` with the same name, an ordinary zip file. `--separate-archive` always writes two files. The archive comment is 32 bytes with the position of the archive and the marker `APPRECIPES-PACK1`. We leave out the recipe's `private` folder and log files. Files that are compressed already, such as `.bik` or `.png`, are stored without compressing them again. The archive also contains `manifest.txt` with the SHA-256 of every file.
 
 Started without a recipe path, the setup file uses the recipe inside it. It works like AppRecipes.exe, with the window, `--set`, `uninstall` and `backup-saves`. It first unpacks the recipe into a new folder in `%LOCALAPPDATA%\AppRecipes\unpack`, and then the payload, when the window or the plan needs it. We check every unpacked file against the manifest. A file that does not match stops the setup with the message that the setup file is damaged. When the setup closes, we delete the unpacked folder, one file and one empty folder at a time.
 
@@ -121,7 +121,7 @@ The setup hard-links from the unpacked folder, so the install location must be o
 
 **Getting the files out without installing.** `setup.exe --extract <new folder>` unpacks and checks everything without installing, and any zip tool opens a setup file. Every setup file also contains a `README.txt` that explains this. The full description is in [Getting the files out of a setup file](docs/getting-files-out-of-a-setup.md).
 
-A setup file is about as large as its payload after compression. On NTFS that is no problem. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB.
+A setup is about as large as its payload after compression. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB, so a large `.zip` needs NTFS or exFAT.
 
 ## Capturing a draft recipe
 

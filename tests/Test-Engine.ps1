@@ -283,6 +283,22 @@ try {
     Check "a damaged setup file stops with a clear message" ($LASTEXITCODE -eq 1 -and $output -match 'damaged')
     Check "a damaged setup file leaves nothing unpacked" (@(Get-ChildItem (Join-Path $stateDirectory 'unpack') -Directory -ErrorAction SilentlyContinue).Count -eq $unpackedBeforeDamaged)
 
+    # The two-file form for large setups: the plain program and a .zip file with the same name.
+    New-Item -ItemType Directory "$root\split" | Out-Null
+    $splitSetup = "$root\split\setup.exe"
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $splitSetup --separate-archive 2>&1 | Out-String
+    Check "pack writes a program and a zip file side by side" (
+        $LASTEXITCODE -eq 0 -and (Get-Item $splitSetup).Length -eq (Get-Item $Engine).Length -and (Test-Path "$root\split\setup.zip"))
+    $splitNames = & "$env:SystemRoot\System32\tar.exe" -tf "$root\split\setup.zip"
+    Check "the zip file of a two-file setup opens in Windows tar" ($LASTEXITCODE -eq 0 -and ($splitNames -contains 'payload/mods/plugins/mod.asi'))
+    $output = & $splitSetup --extract "$root\split-out" 2>&1 | Out-String
+    Check "a two-file setup extracts its zip file" ($LASTEXITCODE -eq 0 -and (Test-Path "$root\split-out\payload\mods\plugins\mod.asi"))
+    $plan = & $splitSetup --set "Root=$root\split-root" --no-options --dry-run 2>&1 | Out-String
+    Check "a two-file setup plans from its zip file" ($LASTEXITCODE -eq 0 -and $plan -match 'Unpacked and checked')
+    Rename-Item "$root\split\setup.zip" 'moved.zip'
+    $output = & $splitSetup --dry-run 2>&1 | Out-String
+    Check "without its zip file, the program does not act as a setup" ($LASTEXITCODE -ne 0 -and $output -match 'No recipe')
+
     # Install with the setup file into a new location, then uninstall.
     $unpackRoot = Join-Path $stateDirectory 'unpack'
     $unpackedBefore = @(Get-ChildItem $unpackRoot -Directory -ErrorAction SilentlyContinue).Count

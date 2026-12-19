@@ -15,7 +15,7 @@ Usage:
               [--dry-run] [--yes]
   AppRecipes uninstall [recipe.json] [--set Name=Value]... [--dry-run] [--yes]
   AppRecipes backup-saves [recipe.json] [--set Name=Value]... [--to <folder>]
-  AppRecipes pack [recipe.json] [--payload <folder>] --out <setup.exe>
+  AppRecipes pack [recipe.json] [--payload <folder>] --out <setup.exe> [--separate-archive]
   AppRecipes capture --clean <folder> --modded <folder> --out <new folder>
               [--name <name>] [--registry <key>]...
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
@@ -36,7 +36,10 @@ Without --to, we use the recipe's saveBackupFolder.
 with that file name. We check its SHA-256, and then do not download it.
 
 pack writes one setup file with this program, the recipe folder and the
-payload, without the recipe's private folder. Started without a recipe
+payload, without the recipe's private folder. Windows does not start a
+program file larger than 4 GB, so a larger setup becomes setup.exe and
+setup.zip with the same name, side by side. --separate-archive always
+writes the two files. Started without a recipe
 path, the setup file uses the recipe inside it. setup.exe --extract
 <new folder> unpacks the recipe and all files and checks them, without
 installing anything. Zip tools such as 7-Zip also open a setup file.
@@ -145,7 +148,7 @@ to the private folder, not into the recipe.";
                 if (packed != null) throw new RecipeException("Run pack with the plain AppRecipes.exe, not with a packed setup.");
                 if (arguments.Output == null) throw new RecipeException("Give the setup file to write with --out.");
                 using (var packLog = new Log(null, Log.ToConsole))
-                    Pack.Create(recipe, recipePath, PayloadFor(recipe, arguments), arguments.Output, packLog);
+                    Pack.Create(recipe, recipePath, PayloadFor(recipe, arguments), arguments.Output, arguments.SeparateArchive, packLog);
                 return 0;
             case Command.BackupSaves:
                 using (var backupLog = new Log(null, Log.ToConsole))
@@ -264,6 +267,7 @@ sealed class Arguments
     public string? BackupFolder { get; private set; }
     public string? Output { get; private set; }
     public string? ExtractFolder { get; private set; }
+    public bool SeparateArchive { get; private set; }
     public string? Clean { get; private set; }
     public string? Modded { get; private set; }
     public string? Name { get; private set; }
@@ -330,6 +334,7 @@ sealed class Arguments
                 case "--to": result.BackupFolder = Next(); break;
                 case "--out": result.Output = Next(); break;
                 case "--extract": result.ExtractFolder = Next(); break;
+                case "--separate-archive": result.SeparateArchive = true; break;
                 case "--clean": result.Clean = Next(); break;
                 case "--modded": result.Modded = Next(); break;
                 case "--name": result.Name = Next(); break;

@@ -9,13 +9,19 @@ using System.Text;
 namespace AppRecipes;
 
 /// <summary>
-/// A packed setup is one file: this program, then a zip archive. Windows
-/// loads only the program part when it starts the file. As in
-/// self-extracting archives, the positions inside the zip archive count
-/// from the start of the file, so zip tools such as 7-Zip, Windows tar and
-/// Python open the setup file as a zip archive without running it. The
-/// archive comment is 32 bytes: the offset and length of the archive and a
-/// marker, so the program finds its own archive.
+/// A packed setup is this program and a zip archive, in one of two forms.
+///
+/// - One file: the program, then the archive. Windows loads only the
+///   program part when it starts the file. As in self-extracting archives,
+///   the positions inside the archive count from the start of the file, so
+///   zip tools such as 7-Zip, Windows tar and Python open the setup file as
+///   a zip archive without running it.
+/// - Two files: setup.exe, the plain program, and setup.zip next to it with
+///   the same name. Windows does not start a program file larger than 4 GB,
+///   so we use this form when one file could reach that size.
+///
+/// In both forms, the archive comment is 32 bytes: the offset and length of
+/// the archive in its file and a marker, so the program finds the archive.
 ///
 /// The archive contains the recipe folder under "recipe/", with the recipe
 /// itself as "recipe/recipe.json", the payload under "payload/", and
@@ -25,6 +31,9 @@ namespace AppRecipes;
 static class Pack
 {
     const string Marker = "APPRECIPES-PACK1";
+
+    /// <summary>Windows does not start a program file of 4 GiB or more. We stay well below it, counting the files before compression.</summary>
+    const long SingleFileLimit = 4_000_000_000;
     const int TrailerLength = 32;
     const int EndRecordLength = 22;
     const uint EndRecordSignature = 0x06054b50;
@@ -38,8 +47,10 @@ static class Pack
     /// </summary>
     static string Readme(Recipe recipe) => $@"{recipe.Name}
 
-This file is an AppRecipes setup. It is a Windows program and a zip
-archive at the same time. Running it installs the files with the steps
+This is the archive of an AppRecipes setup. A small setup is one
+Windows program file that contains this archive. A large setup is a
+program file, setup.exe, next to a .zip file with the same name, which
+is this archive. Running the program installs the files with the steps
 in recipe\recipe.json. You can also get the files out without
 installing anything.
 
@@ -47,9 +58,10 @@ Getting the files out
 - With the setup: run  setup.exe --extract <new folder>  in a command
   prompt. It unpacks everything into the new folder and checks every
   file against manifest.txt. It installs nothing.
-- Without running the setup: open it with any zip tool. For example,
-  rename it to .zip and open it in 7-Zip, or run
-  tar -xf setup.exe -C <folder>  with the tar.exe that comes with
+- Without running the setup: open the .zip file, or the single setup
+  file, with any zip tool. For example, open it in 7-Zip (rename a
+  single setup file to .zip first), or run
+  tar -xf <file> -C <folder>  with the tar.exe that comes with
   Windows 10 and later.
 
 What is inside
@@ -77,11 +89,19 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         ".zip", ".7z", ".rar", ".gz", ".cab", ".png", ".jpg", ".jpeg", ".mp3", ".ogg", ".mp4", ".webm", ".bik", ".usm", ".xwb",
     };
 
-    /// <summary>Write a packed setup for the recipe and its payload to the output path.</summary>
-    public static void Create(Recipe recipe, string recipePath, string payload, string output, Log log)
+    /// <summary>
+    /// Write a packed setup for the recipe and its payload to the output
+    /// path, which must end in .exe. When one file could reach 4 GB, or when
+    /// separateArchive is true, we write the archive next to it as a .zip
+    /// file with the same name.
+    /// </summary>
+    public static void Create(Recipe recipe, string recipePath, string payload, string output, bool separateArchive, Log log)
     {
         output = Path.GetFullPath(output);
+        if (!output.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw new RecipeException($"The setup file must end in .exe: {output}");
+        var archivePath = SiblingArchive(output);
         if (File.Exists(output) || Directory.Exists(output)) throw new RecipeException($"{output} already exists.");
+        if (File.Exists(archivePath) || Directory.Exists(archivePath)) throw new RecipeException($"{archivePath} already exists.");
         if (!Directory.Exists(payload)) throw new RecipeException($"The payload folder {payload} does not exist.");
         if (PathSafety.IsInside(output, recipe.RecipeDirectory) || PathSafety.IsInside(output, payload))
             throw new RecipeException("The packed setup must not be inside the recipe or the payload folder.");
@@ -105,70 +125,105 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         if (ReadTrailer(program) != null) throw new RecipeException("Run pack with the plain AppRecipes.exe, not with a packed setup.");
 
         var totalBytes = entries.Sum(e => new FileInfo(e.File).Length);
-        log.Info($"Packing {entries.Count:N0} files ({totalBytes / 1048576.0:N0} MB) into {output}");
-        var temporary = output + ".partial";
+        var separate = separateArchive || new FileInfo(program).Length + totalBytes >= SingleFileLimit;
+        log.Info($"Packing {entries.Count:N0} files ({totalBytes / 1048576.0:N0} MB) into {(separate ? archivePath : output)}");
+        if (separate)
+        {
+            WriteFile(archivePath, stream => WriteArchive(stream, entries, recipe, log));
+            WriteFile(output, stream =>
+            {
+                using var programStream = File.OpenRead(program);
+                programStream.CopyTo(stream);
+            });
+            log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1024:N0} KB) and {archivePath} ({new FileInfo(archivePath).Length / 1048576.0:N0} MB)");
+        }
+        else
+        {
+            WriteFile(output, stream =>
+            {
+                using (var programStream = File.OpenRead(program)) programStream.CopyTo(stream);
+                WriteArchive(stream, entries, recipe, log);
+            });
+            log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1048576.0:N0} MB)");
+        }
+    }
+
+    /// <summary>Return the path of the archive that belongs next to a setup program: the same name with .zip.</summary>
+    public static string SiblingArchive(string program) => Path.ChangeExtension(program, ".zip");
+
+    /// <summary>Write a file through a temporary .partial file, which we delete when writing fails.</summary>
+    static void WriteFile(string path, Action<FileStream> write)
+    {
+        var temporary = path + ".partial";
         if (File.Exists(temporary)) throw new RecipeException($"{temporary} already exists, probably from a pack that stopped. Delete it first.");
         try
         {
-            long zipStart, zipLength;
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite))
-            {
-                using (var programStream = File.OpenRead(program)) programStream.CopyTo(stream);
-                zipStart = stream.Position;
-                var manifest = new StringBuilder();
-                using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
-                {
-                    var done = 0;
-                    foreach (var (name, file) in entries)
-                    {
-                        var level = StoredExtensions.Contains(Path.GetExtension(file)) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
-                        var entry = archive.CreateEntry(name, level);
-                        entry.LastWriteTime = File.GetLastWriteTime(file);
-                        using (var input = File.OpenRead(file))
-                        using (var entryStream = entry.Open())
-                            manifest.AppendLine($"{CopyAndHash(input, entryStream)}  {name}");
-                        if (++done % 500 == 0) log.Info($"  {done:N0} of {entries.Count:N0} files");
-                    }
-                    var readmeEntry = archive.CreateEntry(ReadmeName, CompressionLevel.Optimal);
-                    var readme = Encoding.UTF8.GetBytes(Readme(recipe).Replace("\n", "\r\n"));
-                    using (var readmeStream = readmeEntry.Open())
-                        manifest.AppendLine($"{CopyAndHash(new MemoryStream(readme), readmeStream)}  {ReadmeName}");
-                    var manifestEntry = archive.CreateEntry(ManifestName, CompressionLevel.Optimal);
-                    using var writer = new StreamWriter(manifestEntry.Open(), new UTF8Encoding(false));
-                    writer.Write(manifest.ToString());
-                }
-                zipLength = stream.Length - zipStart;
-                // The end of central directory record is the last 22 bytes of
-                // an archive without a comment. Its last two bytes are the
-                // length of the comment, which becomes our 32 bytes.
-                stream.Seek(-EndRecordLength, SeekOrigin.End);
-                var reader = new BinaryReader(stream);
-                if (reader.ReadUInt32() != EndRecordSignature) throw new RecipeException("The zip archive does not end as expected.");
-                stream.Seek(-2, SeekOrigin.End);
-                var trailer = new BinaryWriter(stream);
-                trailer.Write((ushort)TrailerLength);
-                trailer.Write(zipStart);
-                trailer.Write(zipLength);
-                trailer.Write(Encoding.ASCII.GetBytes(Marker));
-            }
-            File.Move(temporary, output);
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite)) write(stream);
+            File.Move(temporary, path);
         }
         catch
         {
             if (File.Exists(temporary)) NativeFiles.DeleteLink(temporary);
             throw;
         }
-        log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1048576.0:N0} MB)");
+    }
+
+    /// <summary>Write the zip archive from the current position of the stream, and our 32 bytes as its comment.</summary>
+    static void WriteArchive(Stream stream, List<(string Name, string File)> entries, Recipe recipe, Log log)
+    {
+        var zipStart = stream.Position;
+        var manifest = new StringBuilder();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var done = 0;
+            foreach (var (name, file) in entries)
+            {
+                var level = StoredExtensions.Contains(Path.GetExtension(file)) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
+                var entry = archive.CreateEntry(name, level);
+                entry.LastWriteTime = File.GetLastWriteTime(file);
+                using (var input = File.OpenRead(file))
+                using (var entryStream = entry.Open())
+                    manifest.AppendLine($"{CopyAndHash(input, entryStream)}  {name}");
+                if (++done % 500 == 0) log.Info($"  {done:N0} of {entries.Count:N0} files");
+            }
+            var readmeEntry = archive.CreateEntry(ReadmeName, CompressionLevel.Optimal);
+            var readme = Encoding.UTF8.GetBytes(Readme(recipe).Replace("\n", "\r\n"));
+            using (var readmeStream = readmeEntry.Open())
+                manifest.AppendLine($"{CopyAndHash(new MemoryStream(readme), readmeStream)}  {ReadmeName}");
+            var manifestEntry = archive.CreateEntry(ManifestName, CompressionLevel.Optimal);
+            using var writer = new StreamWriter(manifestEntry.Open(), new UTF8Encoding(false));
+            writer.Write(manifest.ToString());
+        }
+        var zipLength = stream.Length - zipStart;
+        // The end of central directory record is the last 22 bytes of an
+        // archive without a comment. Its last two bytes are the length of the
+        // comment, which becomes our 32 bytes.
+        stream.Seek(-EndRecordLength, SeekOrigin.End);
+        var reader = new BinaryReader(stream);
+        if (reader.ReadUInt32() != EndRecordSignature) throw new RecipeException("The zip archive does not end as expected.");
+        stream.Seek(-2, SeekOrigin.End);
+        var trailer = new BinaryWriter(stream);
+        trailer.Write((ushort)TrailerLength);
+        trailer.Write(zipStart);
+        trailer.Write(zipLength);
+        trailer.Write(Encoding.ASCII.GetBytes(Marker));
+        trailer.Flush();
     }
 
     /// <summary>Return the length of the program part of a file: all of a plain program, or the part before the archive of a packed setup.</summary>
     public static long ProgramLength(string path) => ReadTrailer(path)?.Start ?? new FileInfo(path).Length;
 
-    /// <summary>Return the packed setup in this program's own file, or null when this program is not one.</summary>
+    /// <summary>
+    /// Return the packed setup of this program: the archive in its own file,
+    /// or the .zip file with the same name next to it. Returns null when
+    /// there is neither.
+    /// </summary>
     public static PackedSetup? OpenSelf()
     {
         var program = ThisProgram.FilePath();
-        return ReadTrailer(program) == null ? null : new PackedSetup(program);
+        if (ReadTrailer(program) != null) return new PackedSetup(program);
+        var sibling = SiblingArchive(program);
+        return File.Exists(sibling) && ReadTrailer(sibling) != null ? new PackedSetup(sibling) : null;
     }
 
     static (long Start, long Length)? ReadTrailer(string path)
@@ -181,7 +236,7 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         var length = reader.ReadInt64();
         var marker = Encoding.ASCII.GetString(reader.ReadBytes(16));
         if (marker != Marker) return null;
-        if (start <= 0 || length <= 0 || start + length + TrailerLength != stream.Length)
+        if (start < 0 || length <= 0 || start + length + TrailerLength != stream.Length)
             throw new RecipeException($"{path} has a damaged setup trailer.");
         return (start, length);
     }
@@ -211,12 +266,13 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
 /// </summary>
 sealed class PackedSetup : IDisposable
 {
-    readonly string program;
+    /// <summary>The file with the archive: the setup program itself, or the .zip file next to it.</summary>
+    readonly string archiveFile;
     bool payloadReady;
 
-    public PackedSetup(string program)
+    public PackedSetup(string archiveFile)
     {
-        this.program = program;
+        this.archiveFile = archiveFile;
         Folder = Path.Combine(InstallRecord.StateDirectory, "unpack", $"{DateTime.Now:yyyyMMdd_HHmmss}_{System.Diagnostics.Process.GetCurrentProcess().Id}");
         if (Directory.Exists(Folder)) throw new RecipeException($"{Folder} already exists.");
         if (PathSafety.HasLinkInAncestors(Path.GetDirectoryName(Folder)!))
@@ -261,7 +317,7 @@ sealed class PackedSetup : IDisposable
         Directory.CreateDirectory(folder);
         log.Info($"Extracting to {folder}");
         var count = Extract("", folder, log, null);
-        using (var file = new FileStream(program, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read))
         using (var archive = new ZipArchive(file, ZipArchiveMode.Read))
             archive.GetEntry(Pack.ManifestName)!.ExtractToFile(Path.Combine(folder, Pack.ManifestName));
         log.Change($"Extracted and checked {count:N0} files. Nothing was installed.");
@@ -282,7 +338,7 @@ sealed class PackedSetup : IDisposable
 
     int ExtractUnchecked(string prefix, string root, Log? log, Action<int, int>? progress)
     {
-        using var file = new FileStream(program, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var archive = new ZipArchive(file, ZipArchiveMode.Read);
         var expected = ReadManifest(archive);
         var entries = archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal)

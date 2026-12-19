@@ -2,7 +2,12 @@
 
 A setup file that `AppRecipes pack` made contains everything for one install: the recipe and every file of the payload. You can get those files out without installing anything. You need this when an install goes wrong, when you want one file from the setup, or years later, when the program in the setup no longer runs.
 
-A setup file is a Windows program and a zip archive at the same time. The program part is at the start of the file. The zip archive follows it, and its internal positions count from the start of the file, as in self-extracting archives. So zip tools open the setup file as an archive, and Windows starts it as a program.
+A setup comes in one of two forms:
+
+- **One file, `setup.exe`,** when everything fits well below 4 GB. It is a Windows program and a zip archive at the same time. The program part is at the start of the file. The zip archive follows it, and its internal positions count from the start of the file, as in self-extracting archives. So zip tools open the setup file as an archive, and Windows starts it as a program.
+- **Two files, `setup.exe` and `setup.zip`,** with the same name side by side. Windows does not start a program file larger than 4 GB, so a large setup keeps its archive in a separate, ordinary zip file. `setup.exe` is the plain program of about 265 KB, and it finds the archive by its name. Keep both files together, and rename both when you rename one.
+
+In both forms the archive is the same, and everything below applies to it.
 
 ## Three ways to get the files out
 
@@ -21,28 +26,29 @@ setup.exe --extract C:\Some\New\Folder
 
 ### 2. With a zip tool, without running the setup
 
-Any zip tool that reads self-extracting archives opens the setup file. The tests check the first of these on every run.
+Open the `.zip` file of a two-file setup, or the single `setup.exe`, with a zip tool. A two-file setup's `.zip` is an ordinary zip file. A single `setup.exe` opens in any zip tool that reads self-extracting archives. The tests check Windows `tar` with both forms on every run.
 
 - **Windows `tar`**, included in Windows 10 and later:
 
   ```
   mkdir C:\Some\New\Folder
-  tar -xf setup.exe -C C:\Some\New\Folder
+  tar -xf setup.zip -C C:\Some\New\Folder
   ```
 
   Run it in a command prompt (cmd.exe). In Git Bash, `tar` is a different program. Use `C:\Windows\System32\tar.exe` there.
-- **7-Zip**: right-click the setup file and choose 7-Zip > Open archive, or rename it to `.zip` first.
-- **Python**: `python -c "import zipfile; zipfile.ZipFile('setup.exe').extractall('out')"`
+  For a single `setup.exe`, use `setup.exe` in place of `setup.zip`.
+- **7-Zip**: open the `.zip` file. For a single `setup.exe`, right-click it and choose 7-Zip > Open archive, or rename a copy to `.zip` first.
+- **Python**: `python -c "import zipfile; zipfile.ZipFile('setup.zip').extractall('out')"`
 
 A zip tool does not check the SHA-256 values. To check a file yourself, compare `certutil -hashfile <file> SHA256` with its line in `manifest.txt`.
 
 ### 3. By hand, when nothing else works
 
-The setup file ends with a standard zip archive with a comment of 32 bytes. The last 32 bytes of the file are that comment:
+The archive is a standard zip archive with a comment of 32 bytes. The last 32 bytes of the `.zip` file, or of a single `setup.exe`, are that comment:
 
 | Bytes | Contents |
 |---|---|
-| 1 to 8 | Where the zip archive starts in the file, as a 64-bit little-endian number |
+| 1 to 8 | Where the zip archive starts in the file, as a 64-bit little-endian number. It is 0 in a `.zip` file. |
 | 9 to 16 | The length of the archive without the comment, as a 64-bit little-endian number |
 | 17 to 32 | The text `APPRECIPES-PACK1` |
 
