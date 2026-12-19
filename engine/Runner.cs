@@ -107,6 +107,41 @@ static class Runner
         || record.Changes.Any(c => c.ParsedKind == ChangeKind.RegistrySet && RegistryPaths.IsMachineKey(c.Path));
 
     /// <summary>
+    /// Return the folders below the install location that an install with
+    /// these options writes into, for example one folder for each copy of a
+    /// game. These are the write roots of the recipe below the location that
+    /// a step with these options uses.
+    /// </summary>
+    public static IReadOnlyList<string> InstallFolders(Recipe recipe, IReadOnlyDictionary<string, string> variables,
+        IReadOnlyCollection<string> options)
+    {
+        var location = InstallLocation(recipe, variables);
+        if (location.Length == 0) return Array.Empty<string>();
+        using var log = new Log(null, (_, _) => { });
+        var context = new InstallContext(recipe, "", variables, options, dryRun: true, log);
+        string? PathOf(string text)
+        {
+            try
+            {
+                var expanded = context.Expand(text);
+                return Path.IsPathRooted(expanded) ? Path.GetFullPath(expanded) : null;
+            }
+            catch (Exception error) when (error is RecipeException or ArgumentException or NotSupportedException)
+            {
+                return null;
+            }
+        }
+        var roots = recipe.WriteRoots.Select(PathOf).OfType<string>()
+            .Where(root => PathSafety.IsInside(root, location) && !PathSafety.IsInside(location, root))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var used = recipe.Steps
+            .Where(step => step.When == null || options.Contains(step.When, StringComparer.OrdinalIgnoreCase))
+            .SelectMany(step => step.UsedVariables).Distinct()
+            .Select(name => PathOf("{" + name + "}")).OfType<string>().ToList();
+        return roots.Where(root => used.Any(path => PathSafety.IsInside(path, root))).ToList();
+    }
+
+    /// <summary>
     /// Return the folder to show as the install location: the recipe's
     /// variable Root when it has one, otherwise its first write root.
     /// </summary>

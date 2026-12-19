@@ -259,6 +259,17 @@ sealed class JsonObject
 
     public IEnumerable<string> Keys => values.Keys;
 
+    /// <summary>Every text value in this object, at any depth.</summary>
+    public IEnumerable<string> AllStrings() => StringsIn(values);
+
+    static IEnumerable<string> StringsIn(object? value) => value switch
+    {
+        string text => new[] { text },
+        Dictionary<string, object> map => map.Values.SelectMany(StringsIn),
+        object[] items => items.SelectMany(StringsIn),
+        _ => Enumerable.Empty<string>(),
+    };
+
     public bool Has(string key) => values.ContainsKey(key);
 
     public string RequiredString(string key) =>

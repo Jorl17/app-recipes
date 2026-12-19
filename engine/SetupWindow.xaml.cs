@@ -13,6 +13,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace AppRecipes;
@@ -78,7 +79,7 @@ public partial class SetupWindow : Window
         public List<(int Count, string Label, LogLevel Level)> Counts { get; } = new();
         public string Heading = "Log";
         public string? FilePath;
-        public bool Shown;
+        public bool Shown = true;
     }
 
     /// <summary>One step of the recipe as a check or an install reported it.</summary>
@@ -95,8 +96,19 @@ public partial class SetupWindow : Window
     {
         public CheckPart(string label) => Label = label;
         public string Label { get; }
-        public PartState State = PartState.Waiting;
     }
+
+    /// <summary>The controls of one part of the check, which we update in place so that the turning icon keeps turning.</summary>
+    sealed class PartRow
+    {
+        public TextBlock Icon = null!;
+        public RotateTransform Turn = null!;
+        public TextBlock Label = null!;
+        public TextBlock Detail = null!;
+        public PartState? Shown;
+    }
+
+    readonly List<PartRow> partRows = new();
 
     static readonly Regex StepHeading = new(@"^\[(\d+)/(\d+)\] (.*)$");
 
@@ -214,6 +226,8 @@ public partial class SetupWindow : Window
         BrowseLocationButton.Click += (_, _) => ChooseLocation();
         BrowseBackupButton.Click += (_, _) => ChooseBackupFolder();
         ShowLogLink.Click += (_, _) => ToggleLog();
+        HideLogLink.Click += (_, _) => ToggleLog();
+        SizeChanged += (_, _) => UpdateLogVisibility();
         SetUpLogList();
 
         flushTimer.Tick += (_, _) => FlushLog();
@@ -374,7 +388,7 @@ public partial class SetupWindow : Window
     void UpdateHome()
     {
         var location = Runner.InstallLocation(recipe, arguments.Variables);
-        LocationText.Text = location;
+        UpdateFolders();
         var installed = Runner.OpenRecord(recipe, arguments.Variables).Changes.Count > 0;
         InstalledCard.Visibility = installed || tool != null ? Visibility.Visible : Visibility.Collapsed;
         InstalledText.Text = location;
@@ -438,6 +452,7 @@ public partial class SetupWindow : Window
                 other.IsChecked = false;
         }
         updatingOptions = false;
+        UpdateFolders();
         InvalidateCheck();
     }
 
@@ -456,8 +471,25 @@ public partial class SetupWindow : Window
         LocationSection.Visibility = HasLocation ? Visibility.Visible : Visibility.Collapsed;
         var location = Runner.InstallLocation(recipe, arguments.Variables);
         LocationPath.Text = location;
-        LocationText.Text = location;
+        UpdateFolders();
         UpdateSpace();
+    }
+
+    /// <summary>
+    /// Show the folders that the install writes into, below the header and
+    /// under the location, because the location is often only their parent
+    /// folder, for example C:\Games.
+    /// </summary>
+    void UpdateFolders()
+    {
+        var location = Runner.InstallLocation(recipe, arguments.Variables);
+        var folders = Runner.InstallFolders(recipe, arguments.Variables, SelectedOptions());
+        FoldersPanel.Children.Clear();
+        foreach (var folder in folders)
+            FoldersPanel.Children.Add(new TextBlock { Text = folder, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+        FoldersHeading.Visibility = folders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        LocationText.Text = folders.Count == 0 ? location
+            : $"In {location}: " + string.Join(", ", folders.Select(folder => folder.Substring(location.TrimEnd('\\').Length + 1)));
     }
 
     void ChooseLocation()
@@ -499,7 +531,7 @@ public partial class SetupWindow : Window
         {
             free = "free space unknown";
         }
-        var needs = payloadBytes == null ? "Measuring the size…" : $"Needs about {Gb(payloadBytes.Value)}";
+        var needs = payloadBytes == null ? "Measuring the size" : $"Needs about {Gb(payloadBytes.Value)}";
         SpaceText.Text = $"{needs} · {free}";
         SpaceText.Foreground = payloadBytes != null && freeBytes >= 0 && payloadBytes > freeBytes
             ? CountBrushes[LogLevel.Error] : (Brush)FindResource("Subtle");
@@ -522,7 +554,7 @@ public partial class SetupWindow : Window
     string Readable(string line)
     {
         var location = Runner.InstallLocation(recipe, arguments.Variables).TrimEnd('\\');
-        if (packed != null) line = ReplaceIgnoringCase(line, packed.PayloadDirectory + "\\", "the setup: ");
+        if (packed != null) line = ReplaceIgnoringCase(line, packed.PayloadDirectory + "\\", "the setup, folder ");
         if (location.Length > 3) line = ReplaceIgnoringCase(line, location + "\\", "");
         return line;
     }
@@ -537,6 +569,8 @@ public partial class SetupWindow : Window
     {
         checkValid = false;
         checkParts.Clear();
+        partRows.Clear();
+        PartRows.Children.Clear();
         var unpack = packed != null && !packed.PayloadReady;
         if (unpack) checkParts.Add(new CheckPart("Unpack the files and check them against their checksums"));
         checkParts.Add(new CheckPart("Compare with what is on this PC"));
@@ -589,36 +623,74 @@ public partial class SetupWindow : Window
     /// <summary>Show each part of the check with its state. Called by the timer while the check runs.</summary>
     void RenderParts(string? failure = null)
     {
-        PartRows.Children.Clear();
+        if (partRows.Count != checkParts.Count) BuildPartRows();
         for (var i = 0; i < checkParts.Count; i++)
         {
-            var part = checkParts[i];
             var state = failure != null && i == runningPart ? PartState.Failed
                 : i < runningPart ? PartState.Done
                 : i == runningPart && busy ? PartState.Running
                 : runningPart >= checkParts.Count ? PartState.Done
                 : PartState.Waiting;
-            var (glyph, color) = state switch
+            var row = partRows[i];
+            if (row.Shown != state)
             {
-                PartState.Done => ("", CountBrushes[LogLevel.Change]),
-                PartState.Failed => ("", CountBrushes[LogLevel.Error]),
-                PartState.Running => ("", (Brush)FindResource("Accent")),
-                _ => ("", Brush("#A0A0A0")),
+                var (glyph, color) = state switch
+                {
+                    PartState.Done => ("\uE73E", CountBrushes[LogLevel.Change]),
+                    PartState.Failed => ("\uE711", CountBrushes[LogLevel.Error]),
+                    PartState.Running => ("\uE895", (Brush)FindResource("Accent")),
+                    _ => ("\uE91F", Brush("#A0A0A0")),
+                };
+                row.Icon.Text = glyph;
+                row.Icon.Foreground = color;
+                row.Label.Foreground = state == PartState.Waiting ? Brush("#8A8A8A") : Brush("#1A1A1A");
+                row.Turn.BeginAnimation(RotateTransform.AngleProperty, state == PartState.Running
+                    ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.5)) { RepeatBehavior = RepeatBehavior.Forever }
+                    : null);
+                row.Shown = state;
+            }
+            row.Detail.Text = state == PartState.Running ? RunningDetail() : "";
+            row.Detail.Visibility = row.Detail.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>What the running part is doing: the step of the recipe, when there are steps, and how far it is.</summary>
+    string RunningDetail()
+    {
+        var percent = progressTotal > 0 ? $"{progressDone * 100 / progressTotal}%" : "";
+        var step = currentStepLabel;
+        return step.Length > 0 && percent.Length > 0 ? $"{step} · {percent}" : step + percent;
+    }
+
+    void BuildPartRows()
+    {
+        PartRows.Children.Clear();
+        partRows.Clear();
+        foreach (var part in checkParts)
+        {
+            var row = new PartRow { Turn = new RotateTransform() };
+            row.Icon = new TextBlock
+            {
+                FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16,
+                Width = 16, Height = 16, TextAlignment = TextAlignment.Center, LineHeight = 16,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = row.Turn,
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 12, 0),
             };
-            var detail = state == PartState.Running && progressTotal > 0 ? $"  {progressDone * 100 / progressTotal}%" : "";
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-            row.Children.Add(new TextBlock
+            row.Label = new TextBlock { Text = part.Label, TextWrapping = TextWrapping.Wrap };
+            row.Detail = new TextBlock
             {
-                Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), Foreground = color,
-                Width = 28, VerticalAlignment = VerticalAlignment.Center,
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = part.Label + detail,
-                Foreground = state == PartState.Waiting ? Brush("#8A8A8A") : Brush("#1A1A1A"),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-            PartRows.Children.Add(row);
+                FontSize = 13, Foreground = (Brush)FindResource("Subtle"), Margin = new Thickness(0, 2, 0, 0),
+                TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed,
+            };
+            var text = new StackPanel();
+            text.Children.Add(row.Label);
+            text.Children.Add(row.Detail);
+            var line = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            line.Children.Add(row.Icon);
+            line.Children.Add(text);
+            PartRows.Children.Add(line);
+            partRows.Add(row);
         }
     }
 
@@ -918,7 +990,7 @@ public partial class SetupWindow : Window
                     chosenFiles.Remove(download.FileName);
                     RecheckDownloads();
                 }));
-            buttons.Children.Add(RowButton("Choose file…", () => ChooseFile(download)));
+            buttons.Children.Add(RowButton("Choose file", () => ChooseFile(download)));
 
             var row = new DockPanel();
             DockPanel.SetDock(buttons, Dock.Right);
@@ -954,7 +1026,7 @@ public partial class SetupWindow : Window
     {
         busy = true;
         UpdateButtons();
-        StatusText.Text = "Checking the file…";
+        StatusText.Text = "Checking the file";
         var options = SelectedOptions();
         var chosen = new Dictionary<string, string>(chosenFiles, StringComparer.OrdinalIgnoreCase);
         Task.Run(() => Runner.Downloads(recipe, payload, arguments.Variables, options, chosen)).ContinueWith(task =>
@@ -1007,11 +1079,11 @@ public partial class SetupWindow : Window
 
         StatusText.Text = screen switch
         {
-            Screen.Check => "Checking…",
-            Screen.Install => "Installing…",
-            Screen.Backup => "Backing up…",
-            Screen.Uninstall => uninstallPlanned ? "Uninstalling…" : "Checking…",
-            _ => "Working…",
+            Screen.Check => "Checking",
+            Screen.Install => "Installing",
+            Screen.Backup => "Backing up",
+            Screen.Uninstall => uninstallPlanned ? "Uninstalling" : "Checking",
+            _ => "Working",
         };
         Progress.Visibility = Visibility.Visible;
         Progress.IsIndeterminate = !determinate;
@@ -1128,11 +1200,14 @@ public partial class SetupWindow : Window
     {
         var log = logs[current];
         var hasLog = log.Lines.Count > 0 || (busy && runLog == log);
-        ShowLogText.Visibility = hasLog ? Visibility.Visible : Visibility.Collapsed;
-        ((Run)ShowLogLink.Inlines.FirstInline).Text = log.Shown ? "Hide log" : "Show log";
+        ShowLogText.Visibility = hasLog && !log.Shown ? Visibility.Visible : Visibility.Collapsed;
         var shown = hasLog && log.Shown;
         LogPanel.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-        LogRow.Height = shown ? new GridLength(1.4, GridUnitType.Star) : new GridLength(0);
+        // With the log shown, the screen takes the height it needs, up to
+        // about half of the window, and the log fills the rest.
+        PagesRow.Height = shown ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        LogRow.Height = shown ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        PagesArea.MaxHeight = shown ? Math.Max(160, ActualHeight * 0.45) : double.PositiveInfinity;
     }
 
     void AddCount(ScreenLog log, int count, string label, LogLevel level)

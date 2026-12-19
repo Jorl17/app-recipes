@@ -47,7 +47,7 @@
         </StackPanel>
 
         <!-- One screen at a time. The code shows the right one. -->
-        <Grid Grid.Row="2" Margin="0,20,0,0">
+        <Grid x:Name="PagesArea" Grid.Row="2" Margin="0,20,0,0">
             <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <Border x:Name="InstalledCard" Style="{StaticResource CardBorder}" Visibility="Collapsed">
@@ -81,6 +81,8 @@
                             </Border>
                         </DockPanel>
                         <TextBlock x:Name="SpaceText" Margin="0,6,0,0" Foreground="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="FoldersHeading" Margin="0,14,0,4" FontSize="13" Text="The install creates or changes these folders in that location:"/>
+                        <StackPanel x:Name="FoldersPanel" Margin="12,0,0,0"/>
                     </StackPanel>
                     <StackPanel x:Name="ComponentsSection">
                         <TextBlock Text="Components" Style="{StaticResource Heading}"/>
@@ -133,10 +135,13 @@
             </ScrollViewer>
         </Grid>
 
-        <!-- The log of the screen on screen, shown with Show log. -->
+        <!-- The log of the screen on screen. It is shown unless the person hides it. -->
         <DockPanel x:Name="LogPanel" Grid.Row="3" Margin="0,16,0,0" Visibility="Collapsed">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
                 <TextBlock x:Name="LogHeading" FontWeight="SemiBold" VerticalAlignment="Bottom"/>
+                <TextBlock DockPanel.Dock="Right" VerticalAlignment="Bottom" FontSize="13" Margin="16,0,0,0">
+                    <Hyperlink x:Name="HideLogLink" Foreground="{StaticResource Accent}">Hide log</Hyperlink>
+                </TextBlock>
                 <TextBlock DockPanel.Dock="Right" VerticalAlignment="Bottom" FontSize="13" Margin="16,0,0,0">
                     <Hyperlink x:Name="SaveLogLink" Foreground="{StaticResource Accent}">Save log</Hyperlink>
                 </TextBlock>
@@ -156,7 +161,7 @@
                             <MenuItem x:Name="CopySelectedMenu" Header="Copy selected lines" InputGestureText="Ctrl+C"/>
                             <MenuItem x:Name="SelectAllMenu" Header="Select all" InputGestureText="Ctrl+A"/>
                             <MenuItem x:Name="CopyAllMenu" Header="Copy whole log"/>
-                            <MenuItem x:Name="SaveLogMenu" Header="Save log as…"/>
+                            <MenuItem x:Name="SaveLogMenu" Header="Save log"/>
                         </ContextMenu>
                     </ListBox.ContextMenu>
                     <ListBox.ItemContainerStyle>
@@ -187,23 +192,25 @@
             </Border>
         </DockPanel>
 
-        <!-- Footer: status and progress on the left, buttons on the right. -->
+        <!-- Footer: the progress bar across the window while we work, then the status and the buttons. -->
         <Grid Grid.Row="4" Margin="0,16,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="StatusText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="ShowLogText" Margin="16,0,0,0" Visibility="Collapsed">
-                        <Hyperlink x:Name="ShowLogLink" Foreground="{StaticResource Accent}">Show log</Hyperlink>
-                    </TextBlock>
-                </StackPanel>
-                <ProgressBar x:Name="Progress" Height="4" Margin="0,8,0,0" Visibility="Collapsed" MaxWidth="420"
-                             HorizontalAlignment="Stretch" Background="#E0E0E0" Foreground="{StaticResource Accent}" BorderThickness="0"/>
+            <ProgressBar x:Name="Progress" Grid.ColumnSpan="2" Height="4" Margin="0,0,0,14" Visibility="Collapsed"
+                         Background="#E0E0E0" Foreground="{StaticResource Accent}" BorderThickness="0"/>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,24,0">
+                <TextBlock x:Name="StatusText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ShowLogText" Margin="20,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                    <Hyperlink x:Name="ShowLogLink" Foreground="{StaticResource Accent}">Show log</Hyperlink>
+                </TextBlock>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="BackButton" Content="Back" Style="{StaticResource BaseButton}" Visibility="Collapsed"/>
                 <Button x:Name="CancelButton" Content="Cancel" Style="{StaticResource BaseButton}" Visibility="Collapsed"/>
                 <Button x:Name="PrimaryButton" Style="{StaticResource PrimaryButton}" Visibility="Collapsed"/>

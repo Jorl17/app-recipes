@@ -119,13 +119,14 @@ sealed class FilesStep : Step
         var dry = context.DryRun;
         var parts = new[]
         {
-            (placed, dry ? "to place" : "placed"),
-            (replaced, dry ? "to replace" : "replaced"),
-            (relinked, dry ? "identical copies to link" : "identical copies linked"),
-            (skipped, "already in place"),
-            (kept, "kept as changed by later steps"),
+            (placed, dry ? "files to add" : "files added"),
+            (replaced, dry ? "files to replace" : "files replaced"),
+            (relinked, dry ? "identical files to replace with links" : "identical files replaced with links"),
+            (skipped, "files already in place"),
+            (kept, "files left as later steps changed them"),
         }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1:N0} {p.Item2}").ToList();
-        var summary = $"{target}: {(parts.Count == 0 ? "no files" : string.Join(", ", parts))} ({(mode == PlaceMode.Link ? "links" : "copies")} from {source})";
+        var summary = $"{target}: {(parts.Count == 0 ? "no files" : string.Join(", ", parts))}"
+            + $" (files from {source}, {(mode == PlaceMode.Link ? "placed as hard links" : "copied")})";
         if (placed + replaced + relinked > 0) context.Log.Change(summary);
         else context.Log.Skip(summary);
     }

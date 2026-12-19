@@ -1,3 +1,7 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
 namespace AppRecipes;
 
 /// <summary>The kinds of step a recipe can contain. The JSON name is the camelCase form.</summary>
@@ -31,11 +35,19 @@ abstract class Step
     /// <summary>A short description for the log, written by the recipe author.</summary>
     public string? Title { get; }
 
+    /// <summary>The names of the variables that this step uses, for example Main for {Main}.</summary>
+    public IReadOnlyCollection<string> UsedVariables { get; }
+
+    static readonly Regex VariableToken = new(@"\{(\w+)\}");
+
     protected Step(StepKind kind, JsonObject node)
     {
         Kind = kind;
         When = node.OptionalString("when");
         Title = node.OptionalString("title");
+        UsedVariables = node.AllStrings()
+            .SelectMany(text => VariableToken.Matches(text).Cast<Match>().Select(match => match.Groups[1].Value))
+            .Distinct().ToList();
     }
 
     public abstract void Run(InstallContext context);

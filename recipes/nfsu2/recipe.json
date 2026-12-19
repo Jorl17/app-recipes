@@ -28,13 +28,13 @@
   ],
   "steps": [
     { "kind": "files", "title": "Main copy: files shared with RTX", "from": "{Payload}\\common", "to": "{Main}", "mode": "link" },
-    { "kind": "files", "title": "Main copy: its own files", "from": "{Payload}\\main", "to": "{Main}", "mode": "link" },
+    { "kind": "files", "title": "Main copy: files only in the main copy", "from": "{Payload}\\main", "to": "{Main}", "mode": "link" },
     { "kind": "files", "title": "RTX copy: files shared with main", "when": "rtx", "from": "{Payload}\\common", "to": "{Rtx}", "mode": "link" },
-    { "kind": "files", "title": "RTX copy: its own files", "when": "rtx", "from": "{Payload}\\rtx", "to": "{Rtx}", "mode": "link" },
+    { "kind": "files", "title": "RTX copy: files only in the RTX copy", "when": "rtx", "from": "{Payload}\\rtx", "to": "{Rtx}", "mode": "link" },
 
     { "kind": "folder", "title": "Save folder in the main copy", "path": "{Main}\\SAVE" },
     { "kind": "files", "title": "Restore saves", "when": "userData", "from": "{Payload}\\saves", "to": "{Main}\\SAVE", "mode": "copy" },
-    { "kind": "junction", "title": "RTX copy shares the main copy's saves", "when": "rtx", "path": "{Rtx}\\SAVE", "target": "{Main}\\SAVE" },
+    { "kind": "junction", "title": "RTX copy: save folder linked to the one in the main copy", "when": "rtx", "path": "{Rtx}\\SAVE", "target": "{Main}\\SAVE" },
 
     { "kind": "registry", "key": "{EaKey}", "name": "Install Dir", "value": "{Main}\\" },
     { "kind": "registry", "key": "{EaKey}", "name": "DisplayName", "value": "Need for Speed Underground 2" },

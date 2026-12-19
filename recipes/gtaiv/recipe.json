@@ -54,12 +54,12 @@
 
     { "kind": "files", "title": "Faithful: mod files", "when": "faithful", "from": "{Payload}\\faithful", "to": "{Faithful}", "mode": "link" },
     { "kind": "files", "title": "Faithful: game files from Base", "when": "faithful", "from": "{Base}", "to": "{Faithful}", "mode": "link", "existing": "keep" },
-    { "kind": "files", "title": "Faithful: my settings", "when": "faithfulSettings", "from": "{Payload}\\faithful-settings", "to": "{Faithful}\\Savefiles", "mode": "copy", "existing": "replace" },
+    { "kind": "files", "title": "Faithful: settings", "when": "faithfulSettings", "from": "{Payload}\\faithful-settings", "to": "{Faithful}\\Savefiles", "mode": "copy", "existing": "replace" },
 
     { "kind": "files", "title": "RTX: mod files", "when": "rtx", "from": "{Payload}\\rtx", "to": "{Rtx}", "mode": "link" },
     { "kind": "files", "title": "RTX: game files from Base", "when": "rtx", "from": "{Base}", "to": "{Rtx}", "mode": "link", "existing": "keep" },
     { "kind": "folder", "title": "RTX: settings folder", "when": "rtx", "path": "{RtxProfile}" },
-    { "kind": "files", "title": "RTX: my settings", "when": "rtxSettings", "from": "{Payload}\\rtx-settings", "to": "{RtxProfile}", "mode": "copy", "existing": "replace" },
+    { "kind": "files", "title": "RTX: settings", "when": "rtxSettings", "from": "{Payload}\\rtx-settings", "to": "{RtxProfile}", "mode": "copy", "existing": "replace" },
     { "kind": "junction", "title": "RTX: settings folder in the game folder", "when": "rtx", "path": "{Rtx}\\Savefiles", "target": "{RtxProfile}" },
 
     { "kind": "files", "title": "RTX: 4K textures and AutoPBR", "when": "textures", "from": "{Payload}\\addons", "to": "{Addons}", "mode": "link" },

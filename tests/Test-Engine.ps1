@@ -71,7 +71,7 @@ try {
     # Second install: nothing to change.
     $second = Install $recipe $root
     Check "second install succeeds" ($second.Code -eq 0)
-    Check "second install changes nothing" ($second.Output -notmatch '[1-9][0-9,]* (to place|placed|to replace|replaced|identical copies)|\(would|backed up')
+    Check "second install changes nothing" ($second.Output -notmatch '[1-9][0-9,]* (files to add|files added|files to replace|files replaced|identical files)|\(would|backed up')
 
     # The option restores saves.
     $withSaves = Install $recipe $root @('--option', 'userData')
@@ -219,7 +219,7 @@ try {
     $payloadCopy = "$root\payload-copy"
     Copy-Item "$PSScriptRoot\sample\payload" $payloadCopy -Recurse
     $relink = & $Engine $nestedPath --set "Root=$root" --payload $payloadCopy --yes 2>&1 | Out-String
-    Check "identical copies in a new payload are linked" ($LASTEXITCODE -eq 0 -and $relink -match 'identical copies linked')
+    Check "identical copies in a new payload are linked" ($LASTEXITCODE -eq 0 -and $relink -match 'identical files replaced with links')
     $plan = & $Engine uninstall $nestedPath --set "Root=$root" --dry-run 2>&1 | Out-String
     Check "the uninstall plan of a clean install leaves nothing in place" ($result.Code -eq 0 -and $plan -match 'left 0 in place')
     Check "the uninstall plan recognises relinked files as ours" ($plan -notmatch 'changed since the install')
@@ -381,7 +381,7 @@ try {
         $draftText -notmatch $secret -and $output -notmatch $secret -and (Get-Content "$captured\private\ergc.txt") -eq $secret)
     Check "capture lists files missing in the modded folder" ((Get-Content "$captured\capture-report.txt" -Raw) -match 'removed\.txt')
     $plan = & $Engine "$captured\recipe.json" --payload "$captured\payload" --dry-run 2>&1 | Out-String
-    Check "a dry run of the draft finds the mod files in place" ($LASTEXITCODE -eq 0 -and $plan -match '2 already in place' -and $plan -notmatch 'would set')
+    Check "a dry run of the draft finds the mod files in place" ($LASTEXITCODE -eq 0 -and $plan -match '2 files already in place' -and $plan -notmatch 'would set')
     $output = & $Engine capture --clean $clean --modded $modded --out $captured 2>&1 | Out-String
     Check "capture never writes into an existing folder" ($LASTEXITCODE -ne 0)
     cmd /c rmdir "$modded\SAVE" | Out-Null
