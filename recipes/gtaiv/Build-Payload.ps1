@@ -29,4 +29,5 @@ Copy-Tree "$Builds\Faithful\Savefiles" "$payload\faithful-settings"
 Copy-Tree "$Builds\Profile-RTX" "$payload\rtx-settings"
 Copy-Tree "$Builds\Addons" "$payload\addons" -Link
 
+& $engine icon "$Builds\Base\GTAIV.exe" --out "$PSScriptRoot\icon.png"
 Show-Payload $payload

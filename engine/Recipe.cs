@@ -55,6 +55,12 @@ sealed class Recipe
     /// </summary>
     public string Id { get; private set; } = "";
 
+    /// <summary>The file name of the recipe's icon in the recipe folder, such as icon.png, or null.</summary>
+    public string? Icon { get; private set; }
+
+    /// <summary>The full path of the icon, or null when the recipe has none.</summary>
+    public string? IconPath => Icon == null ? null : Path.Combine(RecipeDirectory, Icon);
+
     /// <summary>Exact registry keys in which the recipe may set values, but create no subkeys, for a program that keeps its settings in Software\Name.</summary>
     public IReadOnlyList<string> RegistryKeys { get; private set; } = Array.Empty<string>();
 
@@ -75,6 +81,17 @@ sealed class Recipe
         Steps = steps;
         WriteRoots = writeRoots;
         RegistryRoots = registryRoots;
+    }
+
+    /// <summary>Check that the icon is a .png or .ico file directly in the recipe folder, and that it is there.</summary>
+    static string? RecipeIcon(string? icon, string recipeDirectory)
+    {
+        if (icon == null) return null;
+        if (icon != Path.GetFileName(icon) || !(icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || icon.EndsWith(".ico", StringComparison.OrdinalIgnoreCase)))
+            throw new RecipeException($"The icon \"{icon}\" must be a .png or .ico file directly in the recipe folder.");
+        if (!File.Exists(Path.Combine(recipeDirectory, icon)))
+            throw new RecipeException($"The icon {icon} is not in the recipe folder {recipeDirectory}.");
+        return icon;
     }
 
     static string RecipeId(string? id, string name)
@@ -143,6 +160,7 @@ sealed class Recipe
             OptionGroups = groups,
             RegistryKeys = registryKeys,
             Id = RecipeId(root.OptionalString("id"), root.RequiredString("name")),
+            Icon = RecipeIcon(root.OptionalString("icon"), Path.GetDirectoryName(fullPath)!),
         };
     }
 }

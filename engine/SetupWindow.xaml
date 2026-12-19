@@ -26,6 +26,7 @@
             <TextBlock x:Name="ContentsLinkText" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="24,10,0,0" Visibility="Collapsed">
                 <Hyperlink x:Name="ContentsLink" Foreground="{StaticResource Accent}">What's included</Hyperlink>
             </TextBlock>
+            <Image x:Name="AppIcon" DockPanel.Dock="Left" Width="48" Height="48" Margin="0,2,16,0" VerticalAlignment="Top" Visibility="Collapsed"/>
             <StackPanel>
                 <TextBlock x:Name="TitleText" FontSize="28" FontWeight="SemiBold"
                            FontFamily="Segoe UI Variable Display, Segoe UI" TextTrimming="CharacterEllipsis"/>

@@ -128,6 +128,8 @@ sealed class InstallContext
     public string RecipeName => recipe.Name;
     public string RecipeFilePath => recipe.FilePath;
 
+    public string? RecipeIconPath => recipe.IconPath;
+
     public void SetVariable(string name, string value)
     {
         variables[name] = value;

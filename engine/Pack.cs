@@ -122,30 +122,45 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         foreach (var file in PathSafety.FilesWithoutFollowingLinks(payload))
             entries.Add(("payload/" + file.Substring(payload.TrimEnd('\\').Length + 1).Replace('\\', '/'), file));
 
-        var program = ThisProgram.FilePath();
-        if (ReadTrailer(program) != null) throw new RecipeException("Run pack with the plain AppRecipes.exe, not with a packed setup.");
-
-        var totalBytes = entries.Sum(e => new FileInfo(e.File).Length);
-        var separate = separateArchive || new FileInfo(program).Length + totalBytes >= SingleFileLimit;
-        log.Info($"Packing {entries.Count:N0} files ({totalBytes / 1048576.0:N0} MB) into {(separate ? archivePath : output)}");
-        if (separate)
+        var plainProgram = ThisProgram.FilePath();
+        if (ReadTrailer(plainProgram) != null) throw new RecipeException("Run pack with the plain AppRecipes.exe, not with a packed setup.");
+        // A setup shows the icon of its recipe in Explorer, so we change the
+        // icon in a copy of the program.
+        var program = plainProgram;
+        if (recipe.IconPath != null)
         {
-            WriteFile(archivePath, stream => WriteArchive(stream, entries, recipe, log));
-            WriteFile(output, stream =>
-            {
-                using var programStream = File.OpenRead(program);
-                programStream.CopyTo(stream);
-            });
-            log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1024:N0} KB) and {archivePath} ({new FileInfo(archivePath).Length / 1048576.0:N0} MB)");
+            program = output + ".program.partial";
+            File.Copy(plainProgram, program, overwrite: true);
+            ProgramIcon.Replace(program, recipe.IconPath);
         }
-        else
+        try
         {
-            WriteFile(output, stream =>
+            var totalBytes = entries.Sum(e => new FileInfo(e.File).Length);
+            var separate = separateArchive || new FileInfo(program).Length + totalBytes >= SingleFileLimit;
+            log.Info($"Packing {entries.Count:N0} files ({totalBytes / 1048576.0:N0} MB) into {(separate ? archivePath : output)}");
+            if (separate)
             {
-                using (var programStream = File.OpenRead(program)) programStream.CopyTo(stream);
-                WriteArchive(stream, entries, recipe, log);
-            });
-            log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1048576.0:N0} MB)");
+                WriteFile(archivePath, stream => WriteArchive(stream, entries, recipe, log));
+                WriteFile(output, stream =>
+                {
+                    using var programStream = File.OpenRead(program);
+                    programStream.CopyTo(stream);
+                });
+                log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1024:N0} KB) and {archivePath} ({new FileInfo(archivePath).Length / 1048576.0:N0} MB)");
+            }
+            else
+            {
+                WriteFile(output, stream =>
+                {
+                    using (var programStream = File.OpenRead(program)) programStream.CopyTo(stream);
+                    WriteArchive(stream, entries, recipe, log);
+                });
+                log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1048576.0:N0} MB)");
+            }
+        }
+        finally
+        {
+            if (program != plainProgram && File.Exists(program)) NativeFiles.DeleteLink(program);
         }
     }
 

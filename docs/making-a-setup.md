@@ -30,6 +30,8 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
 3. **Read `capture-report.txt`.** It lists files of the clean copy that the add-ons removed, symbolic links that we did not capture, and registry values of types that the registry step does not support. The draft does not remove files. Decide with the person what to do about each item.
 
 4. **Edit the draft into a recipe.**
+   - Give the recipe an `id` that never changes, such as `"id": "sonicorigins"`.
+   - Give the recipe an icon: save the icon of the app's main program with `AppRecipes icon <program.exe> --out <recipe folder>\icon.png` and set `"icon": "icon.png"`. Ask the person which program it should come from when the app has several.
    - Give every step a `title` that a person understands.
    - Replace the absolute paths in `variables` with a `Root` variable and paths below it. For a Steam game, use a `requireSteamApp` step for the clean files instead of a clean copy.
    - Use `mode: "copy"` for files that the app or the person edits, such as settings and saves. Use `mode: "link"` for everything else.

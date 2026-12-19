@@ -123,12 +123,19 @@ public partial class HubWindow : Window
         text.Children.Add(Subtle(string.Join("  ·  ", app.Folders)));
         text.Children.Add(Subtle(last == null ? "Not backed up with App Recipes yet" : $"Saves last backed up on {last.Time}, to {last.Folder}"));
 
+        var icon = RecipeIcons.Load(app.Recipe);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         buttons.Children.Add(backup);
         buttons.Children.Add(more);
         var row = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Right);
         row.Children.Add(buttons);
+        if (icon != null)
+        {
+            var image = new Image { Source = icon, Width = 40, Height = 40, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
+            DockPanel.SetDock(image, Dock.Left);
+            row.Children.Add(image);
+        }
         row.Children.Add(text);
         return new Border { Style = (Style)FindResource("CardBorder"), Padding = new Thickness(20, 14, 20, 14), Child = row };
     }

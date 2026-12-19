@@ -46,12 +46,14 @@ sealed class MaintenanceToolStep : Step
             ["given"] = context.GivenVariables(),
             ["found"] = context.FoundVariables.ToDictionary(p => p.Key, p => p.Value),
         };
-        var files = new (string Name, byte[] Contents)[]
+        var files = new List<(string Name, byte[] Contents)>
         {
             (ProgramName, programBytes),
             (RecipeName, File.ReadAllBytes(context.RecipeFilePath)),
             (InstalledName, new UTF8Encoding(false).GetBytes(new JavaScriptSerializer().Serialize(installed))),
         };
+        // The recipe in the tool names its icon, so the icon goes along.
+        if (context.RecipeIconPath != null) files.Add((Path.GetFileName(context.RecipeIconPath), File.ReadAllBytes(context.RecipeIconPath)));
 
         var changed = 0;
         foreach (var (name, contents) in files)

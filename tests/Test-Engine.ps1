@@ -349,11 +349,15 @@ try {
     $packRecipe.steps = @($packRecipe.steps | Where-Object { $_.kind -ne 'registry' }) + @(
         @{ kind = 'maintenanceTool'; folder = '{Root}\Tool'; shortcut = '{Root}\Saves and uninstall.lnk' })
     # The icon of the recipe, taken from a program file.
-    $output = & $Engine icon $Engine --out "$packRecipeDir\icon.png" 2>&1 | Out-String
+    $output = & $Engine icon $Engine --out "$root\engine-icon.png" 2>&1 | Out-String
     Add-Type -AssemblyName System.Drawing
-    $iconImage = if (Test-Path "$packRecipeDir\icon.png") { [Drawing.Image]::FromFile("$packRecipeDir\icon.png") }
+    $iconImage = if (Test-Path "$root\engine-icon.png") { [Drawing.Image]::FromFile("$root\engine-icon.png") }
     Check "the icon command saves the icon of a program as a PNG file" ($LASTEXITCODE -eq 0 -and $iconImage -and $iconImage.Width -ge 48)
     if ($iconImage) { $iconImage.Dispose() }
+    # A red square as the icon of the recipe, so we can recognise it in the setup file.
+    $red = New-Object Drawing.Bitmap 64, 64
+    $graphics = [Drawing.Graphics]::FromImage($red); $graphics.Clear([Drawing.Color]::Red); $graphics.Dispose()
+    $red.Save("$packRecipeDir\icon.png", [Drawing.Imaging.ImageFormat]::Png); $red.Dispose()
     $packRecipe | Add-Member icon 'icon.png' -Force
     $packRecipe | Add-Member icon 'missing.png' -Force
     $packRecipe | ConvertTo-Json -Depth 5 | Set-Content "$packRecipeDir\recipe.json"
@@ -365,6 +369,11 @@ try {
     $setup = "$root\setup.exe"
     $output = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
     Check "pack writes a setup file" ($LASTEXITCODE -eq 0 -and (Test-Path $setup))
+    $output = & $Engine icon $setup --out "$root\setup-icon.png" 2>&1 | Out-String
+    $setupIcon = if (Test-Path "$root\setup-icon.png") { New-Object Drawing.Bitmap "$root\setup-icon.png" }
+    $centre = if ($setupIcon) { $setupIcon.GetPixel([int]($setupIcon.Width / 2), [int]($setupIcon.Height / 2)) }
+    Check "the setup file has the icon of the recipe" ($centre -and $centre.R -gt 200 -and $centre.G -lt 50 -and $centre.B -lt 50)
+    if ($setupIcon) { $setupIcon.Dispose() }
 
     # Read the archive out of the setup file and list its entries.
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
@@ -418,7 +427,8 @@ try {
     $splitSetup = "$root\split\setup.exe"
     $output = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $splitSetup --separate-archive 2>&1 | Out-String
     Check "pack writes a program and a zip file side by side" (
-        $LASTEXITCODE -eq 0 -and (Get-Item $splitSetup).Length -eq (Get-Item $Engine).Length -and (Test-Path "$root\split\setup.zip"))
+        $LASTEXITCODE -eq 0 -and (Test-Path "$root\split\setup.zip") -and
+        [Text.Encoding]::ASCII.GetString(([IO.File]::ReadAllBytes($splitSetup))[-16..-1]) -ne 'APPRECIPES-PACK1')
     $splitNames = & "$env:SystemRoot\System32\tar.exe" -tf "$root\split\setup.zip"
     Check "the zip file of a two-file setup opens in Windows tar" ($LASTEXITCODE -eq 0 -and ($splitNames -contains 'payload/mods/plugins/mod.asi'))
     $output = & $splitSetup --extract "$root\split-out" 2>&1 | Out-String
@@ -459,7 +469,7 @@ try {
     Check "the setup file runs again" ($LASTEXITCODE -eq 0)
     # The maintenance tool: the plain program, the recipe and installed.json, never the setup archive.
     $tool = "$packRoot\Tool\AppRecipes.exe"
-    Check "the maintenance tool is the plain program" ((Test-Path $tool) -and (Get-Item $tool).Length -eq (Get-Item $Engine).Length)
+    Check "the maintenance tool is the program of the setup without its archive" ((Test-Path $tool) -and (Get-Item $tool).Length -eq (Get-Item $splitSetup).Length)
     Check "the maintenance tool knows the install location" ((Get-Content "$packRoot\Tool\installed.json" -Raw) -match [regex]::Escape(($packRoot -replace '\\', '\\')))
     Check "the maintenance tool has a shortcut" (Test-Path "$packRoot\Saves and uninstall.lnk")
     Check "the maintenance tool has the icon of the recipe" (Test-Path "$packRoot\Tool\icon.png")

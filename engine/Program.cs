@@ -22,6 +22,7 @@ Usage:
   AppRecipes agent [install|make] [--print]
   AppRecipes apps
   AppRecipes install-hub
+  AppRecipes icon <program.exe> --out <icon.png>
 
 Without arguments, or with --gui, we open the setup window. Without a
 recipe path, we use recipe.json next to this program. When there is
@@ -81,6 +82,7 @@ to the private folder, not into the recipe.";
             }
             if (args.Length > 0 && args[0].Equals("apps", StringComparison.OrdinalIgnoreCase)) return ListApps();
             if (args.Length > 0 && args[0].Equals("install-hub", StringComparison.OrdinalIgnoreCase)) return InstallHub();
+            if (args.Length > 0 && args[0].Equals("icon", StringComparison.OrdinalIgnoreCase)) return SaveIcon(args);
             packed = Pack.OpenSelf();
             if (args.Length > 0 && args[0].Equals("agent", StringComparison.OrdinalIgnoreCase))
             {
@@ -160,6 +162,17 @@ to the private folder, not into the recipe.";
     }
 
     /// <summary>Load the recipe named in the arguments, or recipe.json next to this program.</summary>
+    /// <summary>The icon command: AppRecipes icon program.exe --out icon.png.</summary>
+    static int SaveIcon(string[] args)
+    {
+        var outIndex = Array.FindIndex(args, a => a.Equals("--out", StringComparison.OrdinalIgnoreCase));
+        if (args.Length < 2 || outIndex < 0 || outIndex + 1 >= args.Length || outIndex == 1)
+            throw new RecipeException("Usage: AppRecipes icon <program.exe> --out <icon.png>");
+        ProgramIcon.Save(args[1], args[outIndex + 1]);
+        Console.WriteLine($"Saved the icon of {args[1]} to {args[outIndex + 1]}.");
+        return 0;
+    }
+
     /// <summary>Print the apps installed with App Recipes, for the apps command.</summary>
     static int ListApps()
     {

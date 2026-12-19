@@ -217,6 +217,13 @@ public partial class SetupWindow : Window
         Title = recipe.Name;
         TitleText.Text = recipe.Name;
         MadeWithText.Text = ProductInfo.MadeWith(recipe.PackagedBy);
+        var icon = RecipeIcons.Load(recipe);
+        if (icon != null)
+        {
+            AppIcon.Source = icon;
+            AppIcon.Visibility = Visibility.Visible;
+            Icon = icon;
+        }
         BuildOptions();
         foreach (var pair in arguments.ChosenFiles) chosenFiles[pair.Key] = pair.Value;
         if (recipe.Contents.Count > 0) ContentsLinkText.Visibility = Visibility.Visible;

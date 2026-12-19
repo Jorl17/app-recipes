@@ -49,4 +49,5 @@ Copy-Tree "$Exec\reshade-presets" "$payload\reshade-config\reshade-presets"
 Copy-Tree "$Exec\savedata" "$payload\saves\savedata"
 Add-PayloadFile $DisplaySettings "$payload\saves\x64\screen_setting.xml"
 
+& $engine icon "$Exec\SonicOrigins.exe" --out "$PSScriptRoot\icon.png"
 Show-Payload $payload

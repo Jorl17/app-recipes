@@ -6,3 +6,7 @@ obj/
 *.log
 .vs/
 
+
+# The icons of the games belong to their publishers. Build-Payload.ps1 extracts
+# each one from the installed game.
+recipes/*/icon.png

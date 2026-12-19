@@ -207,6 +207,8 @@ A recipe can also list what the install contains under `contents`, for the perso
 
 A recipe should have an `id` that never changes, such as `"id": "gtaiv"`, with lower case letters, digits and dashes. Together with the install location, it identifies the install record, so the name, the step titles and the other write folders can change later. Without `id`, we use the name in lower case. A record from before ids existed moves to its new name at the next install or uninstall.
 
+A recipe can have an `icon`: a `.png` or `.ico` file directly in the recipe folder, such as `"icon": "icon.png"`. The setup window, the hub and the maintenance tool show it. `AppRecipes icon <program.exe> --out icon.png` saves the icon of a program in the largest size that the program has. Without `icon`, the windows show no icon.
+
 A recipe can name its packager in `packagedBy`. The setup window shows it on its bottom line, before the program's own name, version and author. The project file `engine\AppRecipes.csproj` sets those three (Product, Version and Company), and the program reads them from its own file.
 
 A `{Name}` in any text is replaced with the variable of that name. An unknown name stops the install. These variables are always available: `RecipeDir`, `Payload`, `Documents`, `Desktop`, `LocalAppData`, `AppData` and `StartMenu`.

@@ -73,3 +73,4 @@ foreach ($relative in $rtxFiles.Keys) {
     Add-Link 'rtx' $relative $rtxFiles[$relative]; $counts.rtx++
 }
 $counts.GetEnumerator() | Sort-Object Name | ForEach-Object { "{0,-7} {1} files" -f $_.Name, $_.Value }
+& "$PSScriptRoot\..\..\engine\bin\Release\net48\AppRecipes.exe" icon "$Main\SPEED2.EXE" --out "$PSScriptRoot\icon.png"

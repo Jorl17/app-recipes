@@ -1,4 +1,6 @@
 {
+  "id": "nfsu2",
+  "icon": "icon.png",
   "name": "Need for Speed Underground 2 (main and RTX)",
   "packagedBy": "João Ricardo Lourenço",
   "writeRoots": ["{Main}", "{Rtx}", "{Desktop}", "{StartMenu}\\App Recipes"],

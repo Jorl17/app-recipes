@@ -1,4 +1,6 @@
 {
+  "id": "sonicorigins",
+  "icon": "icon.png",
   "name": "Sonic Origins (Hedge Mod Manager, Ultrafix and mods)",
   "packagedBy": "João Ricardo Lourenço",
   "writeRoots": ["{Exec}", "{Desktop}", "{AppData}\\SEGA", "{StartMenu}\\App Recipes"],
