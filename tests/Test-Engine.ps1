@@ -207,8 +207,16 @@ try {
         @{ kind = 'files'; from = '{Payload}\saves'; to = '{Root}\Clean\saves'; mode = 'copy' })
     $nested | ConvertTo-Json -Depth 5 | Set-Content $nestedPath
     $result = Install $nestedPath $root
+    # A second payload with separate but identical copies, as a packed setup
+    # unpacks every time. We replace our links with links to the new copies,
+    # and the uninstall must still recognise every file as ours.
+    $payloadCopy = "$root\payload-copy"
+    Copy-Item "$PSScriptRoot\sample\payload" $payloadCopy -Recurse
+    $relink = & $Engine $nestedPath --set "Root=$root" --payload $payloadCopy --yes 2>&1 | Out-String
+    Check "identical copies in a new payload are linked" ($LASTEXITCODE -eq 0 -and $relink -match 'identical copies linked')
     $plan = & $Engine uninstall $nestedPath --set "Root=$root" --dry-run 2>&1 | Out-String
     Check "the uninstall plan of a clean install leaves nothing in place" ($result.Code -eq 0 -and $plan -match 'left 0 in place')
+    Check "the uninstall plan recognises relinked files as ours" ($plan -notmatch 'changed since the install')
     $output = & $Engine uninstall $nestedPath --set "Root=$root" --yes 2>&1 | Out-String
     Check "uninstalling a clean install removes everything it created" ($LASTEXITCODE -eq 0 -and @(Get-ChildItem "$root\Clean" -Force).Count -eq 0)
 
