@@ -98,6 +98,21 @@ The setup hard-links from the unpacked folder, so the install location must be o
 
 A setup file is about as large as its payload after compression. On NTFS that is no problem. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB.
 
+## Capturing a draft recipe
+
+```
+AppRecipes capture --clean <folder> --modded <folder> --out <new folder> [--name <name>] [--registry <key>]...
+```
+
+This compares a clean folder with the same folder after modding, reads the listed registry keys with their subkeys, and writes a draft into a new folder:
+
+- `payload\mods` contains every file that is new or different in the modded folder, as a hard link when the output is on the same drive, otherwise as a copy.
+- `recipe.json` places the mod files, then the clean files with `"existing": "keep"`, then recreates each junction and registry value.
+- `private\` contains registry values whose key or name looks secret, for example `ergc`, a key or a serial. The recipe reads them with `valueFromFile`.
+- `capture-report.txt` lists what the draft does not cover: files that the mod removed, symbolic links, and registry values of unsupported types.
+
+We never follow a link while reading, and write only into the new output folder. `AGENTS.md` describes how to turn a draft into a recipe.
+
 ## Safety rules
 
 The engine follows these rules for every recipe, and the tests check them:

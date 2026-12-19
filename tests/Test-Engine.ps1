@@ -280,6 +280,41 @@ try {
     Check "the uninstall from the setup file removes what it installed" (
         $LASTEXITCODE -eq 0 -and -not (Test-Path "$packRoot\Build") -and -not (Test-Path "$packRoot\Base") -and (Test-Path "$packRoot\Original\game.exe"))
 
+    # Capture: draft a recipe from a clean and a modded folder and a registry key.
+    $clean = "$root\capture\clean"; $modded = "$root\capture\modded"; $captured = "$root\capture\draft"
+    New-Item -ItemType Directory -Force "$clean\sub", "$modded\sub", "$modded\saves" | Out-Null
+    Set-Content "$clean\settings.ini" "original"
+    Set-Content "$clean\sub\data.dat" "data"
+    Set-Content "$clean\removed.txt" "gone in the mod"
+    Set-Content "$modded\settings.ini" "modded"
+    cmd /c mklink /H "$modded\sub\data.dat" "$clean\sub\data.dat" | Out-Null
+    Set-Content "$modded\mod.asi" "mod"
+    cmd /c mklink /J "$modded\SAVE" "$modded\saves" | Out-Null
+    $captureKey = 'HKCU\Software\AppRecipesTest\Capture'
+    New-Item "HKCU:\Software\AppRecipesTest\Capture\ergc" -Force | Out-Null
+    Set-ItemProperty "HKCU:\Software\AppRecipesTest\Capture" -Name InstallDir -Value $modded
+    New-ItemProperty "HKCU:\Software\AppRecipesTest\Capture" -Name Size -Value 120 -PropertyType DWord -Force | Out-Null
+    Set-ItemProperty "HKCU:\Software\AppRecipesTest\Capture\ergc" -Name '(default)' -Value $secret
+    $output = & $Engine capture --clean $clean --modded $modded --out $captured --name 'Sample capture' --registry $captureKey 2>&1 | Out-String
+    $draftText = Get-Content "$captured\recipe.json" -Raw -ErrorAction SilentlyContinue
+    Check "capture writes a draft recipe" ($LASTEXITCODE -eq 0 -and $draftText)
+    Check "capture puts only added and changed files in the payload" (
+        (Test-Path "$captured\payload\mods\settings.ini") -and (Test-Path "$captured\payload\mods\mod.asi") -and
+        -not (Test-Path "$captured\payload\mods\sub\data.dat"))
+    Check "captured payload files are hard links to the modded files" ((FileId "$captured\payload\mods\mod.asi") -eq (FileId "$modded\mod.asi"))
+    Check "capture does not follow a junction" (-not (Test-Path "$captured\payload\mods\SAVE"))
+    $draft = $draftText | ConvertFrom-Json
+    Check "capture records a junction as a junction step" (@($draft.steps | Where-Object { $_.kind -eq 'junction' -and $_.target -eq '{Target}\saves' }).Count -eq 1)
+    Check "capture records registry values with their types" (@($draft.steps | Where-Object { $_.name -eq 'Size' -and $_.value -eq '120' -and $_.type -eq 'dWord' }).Count -eq 1)
+    Check "capture keeps a secret value out of the recipe and the output" (
+        $draftText -notmatch $secret -and $output -notmatch $secret -and (Get-Content "$captured\private\ergc.txt") -eq $secret)
+    Check "capture lists files missing in the modded folder" ((Get-Content "$captured\capture-report.txt" -Raw) -match 'removed\.txt')
+    $plan = & $Engine "$captured\recipe.json" --payload "$captured\payload" --dry-run 2>&1 | Out-String
+    Check "a dry run of the draft finds the mod files in place" ($LASTEXITCODE -eq 0 -and $plan -match '2 already in place' -and $plan -notmatch 'would set')
+    $output = & $Engine capture --clean $clean --modded $modded --out $captured 2>&1 | Out-String
+    Check "capture never writes into an existing folder" ($LASTEXITCODE -ne 0)
+    cmd /c rmdir "$modded\SAVE" | Out-Null
+
     # Uninstall. First we set three traps that it must not fall into.
     Set-Content "$root\Saves\slot1.sav" "played more"
     Set-ItemProperty "HKCU:\Software\AppRecipesTest\Sample" -Name InstallDir -Value "changed by the user"

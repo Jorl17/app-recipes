@@ -15,6 +15,8 @@ Usage:
   AppRecipes uninstall [recipe.json] [--set Name=Value]... [--dry-run] [--yes]
   AppRecipes backup-saves [recipe.json] [--set Name=Value]... [--to <folder>]
   AppRecipes pack [recipe.json] [--payload <folder>] --out <setup.exe>
+  AppRecipes capture --clean <folder> --modded <folder> --out <new folder>
+              [--name <name>] [--registry <key>]...
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
 
 Without arguments, or with --gui, we open the setup window. Without a
@@ -31,7 +33,11 @@ Without --to, we use the recipe's saveBackupFolder.
 
 pack writes one setup file with this program, the recipe folder and the
 payload, without the recipe's private folder. Started without a recipe
-path, the setup file uses the recipe inside it.";
+path, the setup file uses the recipe inside it.
+
+capture drafts a recipe and payload in a new folder from a clean folder,
+the same folder with mods, and registry keys. Values that look secret go
+to the private folder, not into the recipe.";
 
     [STAThread]
     static int Main(string[] args)
@@ -97,6 +103,16 @@ path, the setup file uses the recipe inside it.";
         if (arguments.ShowHelp)
         {
             Console.WriteLine(Usage);
+            return 0;
+        }
+
+        if (arguments.Command == Command.Capture)
+        {
+            if (arguments.Clean == null || arguments.Modded == null || arguments.Output == null)
+                throw new RecipeException("capture needs --clean, --modded and --out.");
+            using var captureLog = new Log(null, Log.ToConsole);
+            Capture.Run(arguments.Clean, arguments.Modded, arguments.Output,
+                arguments.Name ?? Path.GetFileName(arguments.Modded.TrimEnd('\\')), arguments.RegistryKeys, captureLog);
             return 0;
         }
 
@@ -218,6 +234,10 @@ sealed class Arguments
     public Command Command { get; private set; } = Command.Install;
     public string? BackupFolder { get; private set; }
     public string? Output { get; private set; }
+    public string? Clean { get; private set; }
+    public string? Modded { get; private set; }
+    public string? Name { get; private set; }
+    public List<string> RegistryKeys { get; } = new();
 
     /// <summary>Use the recipe and payload of a packed setup, unless the arguments name others.</summary>
     public void UsePackedSetup(PackedSetup packed)
@@ -245,6 +265,11 @@ sealed class Arguments
             result.Command = Command.Pack;
             first = 1;
         }
+        else if (args.Length > 0 && args[0].Equals("capture", StringComparison.OrdinalIgnoreCase))
+        {
+            result.Command = Command.Capture;
+            first = 1;
+        }
         for (var i = first; i < args.Length; i++)
         {
             string Next() => i + 1 < args.Length ? args[++i] : throw new RecipeException($"{args[i]} needs a value.");
@@ -253,6 +278,10 @@ sealed class Arguments
                 case "--payload": result.PayloadDirectory = Next(); break;
                 case "--to": result.BackupFolder = Next(); break;
                 case "--out": result.Output = Next(); break;
+                case "--clean": result.Clean = Next(); break;
+                case "--modded": result.Modded = Next(); break;
+                case "--name": result.Name = Next(); break;
+                case "--registry": result.RegistryKeys.Add(Next()); break;
                 case "--option": result.Options.Add(Next()); break;
                 case "--no-options": result.NoOptions = true; break;
                 case "--dry-run": result.DryRun = true; break;
@@ -282,4 +311,5 @@ enum Command
     Uninstall,
     BackupSaves,
     Pack,
+    Capture,
 }
