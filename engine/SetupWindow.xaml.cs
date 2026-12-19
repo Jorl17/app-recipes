@@ -92,10 +92,20 @@ public partial class SetupWindow : Window
     }
 
     /// <summary>One part of the check, shown as a row with its state.</summary>
+    /// <summary>One part of the check, with what it says before, while and after it runs.</summary>
     sealed class CheckPart
     {
-        public CheckPart(string label) => Label = label;
-        public string Label { get; }
+        public CheckPart(string waiting, string running, string done) => (Waiting, Running, Done) = (waiting, running, done);
+        public string Waiting { get; }
+        public string Running { get; }
+        public string Done { get; }
+
+        public string LabelFor(PartState state) => state switch
+        {
+            PartState.Done => Done,
+            PartState.Running or PartState.Failed => Running,
+            _ => Waiting,
+        };
     }
 
     /// <summary>The controls of one part of the check, which we update in place so that the turning icon keeps turning.</summary>
@@ -398,7 +408,7 @@ public partial class SetupWindow : Window
             ? "This is the maintenance tool of this install. It backs up the saves and settings, and uninstalls."
             : installed
                 ? "Install again to choose other components or repair the install. Nothing changes on this PC until you press Install at the end of the review."
-                : "First you choose the install location and the components, then we check the files and show what the install would change. Nothing changes on this PC until you press Install at the end of the review.";
+                : "An install has four steps: choose the location and the components, check the files, review what the install would change, and install. Nothing changes on this PC until you press Install at the end of the review.";
         StatusText.Text = installed ? "Installed" : tool != null ? "Not installed" : "";
     }
 
@@ -572,11 +582,12 @@ public partial class SetupWindow : Window
         partRows.Clear();
         PartRows.Children.Clear();
         var unpack = packed != null && !packed.PayloadReady;
-        if (unpack) checkParts.Add(new CheckPart("Unpack the files and check them against their checksums"));
-        checkParts.Add(new CheckPart("Compare with what is on this PC"));
-        CheckText.Text = unpack
-            ? "We unpack the files and check them, then compare them with this PC. Nothing is installed yet."
-            : "We compare the recipe with this PC. Nothing is installed yet.";
+        if (unpack)
+            checkParts.Add(new CheckPart("Unpack the files and check them against their checksums",
+                "Unpacking the files and checking them against their checksums", "Unpacked the files and checked them against their checksums"));
+        checkParts.Add(new CheckPart("Compare the recipe with what is on this PC",
+            "Comparing the recipe with what is on this PC", "Compared the recipe with what is on this PC"));
+        CheckText.Text = "Nothing on this PC changes in this step.";
         Show(Screen.Check);
 
         var options = SelectedOptions();
@@ -643,6 +654,7 @@ public partial class SetupWindow : Window
                 };
                 row.Icon.Text = glyph;
                 row.Icon.Foreground = color;
+                row.Label.Text = checkParts[i].LabelFor(state);
                 row.Label.Foreground = state == PartState.Waiting ? Brush("#8A8A8A") : Brush("#1A1A1A");
                 row.Turn.BeginAnimation(RotateTransform.AngleProperty, state == PartState.Running
                     ? new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.5)) { RepeatBehavior = RepeatBehavior.Forever }
@@ -677,7 +689,7 @@ public partial class SetupWindow : Window
                 RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = row.Turn,
                 VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 12, 0),
             };
-            row.Label = new TextBlock { Text = part.Label, TextWrapping = TextWrapping.Wrap };
+            row.Label = new TextBlock { Text = part.Waiting, TextWrapping = TextWrapping.Wrap };
             row.Detail = new TextBlock
             {
                 FontSize = 13, Foreground = (Brush)FindResource("Subtle"), Margin = new Thickness(0, 2, 0, 0),
