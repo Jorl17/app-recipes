@@ -253,6 +253,37 @@ try {
     Check "the uninstall leaves no backup copies of files it restored" (
         @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-clean-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
 
+    # A program that keeps its settings directly in HKCU\Software\<Name>:
+    # the recipe lists that exact key in "registryKeys" and may set values in
+    # it, but no subkeys. A link handler for a custom scheme goes through the
+    # urlProtocol step, never through registryRoots.
+    $keysRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $keysRecipe.name = 'Sample keys'
+    $keysRecipe.writeRoots = @('{Root}\Keys')
+    $keysRecipe.registryRoots = @()
+    $keysRecipe.options = @()
+    $keysRecipe | Add-Member registryKeys @('HKCU\Software\AppRecipesTestKey') -Force
+    $keysRecipe.steps = @(
+        @{ kind = 'registry'; key = 'HKCU\Software\AppRecipesTestKey'; name = 'Path'; value = '{Root}\Keys' },
+        @{ kind = 'urlProtocol'; scheme = 'apprecipestest'; description = 'App Recipes test'; command = '"{Root}\Keys\tool.exe" "%1"' })
+    $keysPath = "$root\keys-recipe.json"; $keysRecipe | ConvertTo-Json -Depth 5 | Set-Content $keysPath
+    $result = Install $keysPath $root
+    $handler = 'HKCU:\Software\Classes\apprecipestest'
+    Check "a recipe may set a value in a key listed in registryKeys" ($result.Code -eq 0 -and (Get-ItemProperty 'HKCU:\Software\AppRecipesTestKey').Path -eq "$root\Keys")
+    Check "the urlProtocol step registers a link handler" (
+        (Test-Path $handler) -and (Get-Item $handler).GetValue('') -eq 'URL:App Recipes test' -and (Get-Item $handler).GetValue('URL Protocol') -eq '' -and
+        (Get-Item "$handler\shell\open\command").GetValue('') -eq "`"$root\Keys\tool.exe`" `"%1`"")
+    $output = & $Engine uninstall $keysPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "the uninstall removes the key from registryKeys and the link handler" ($LASTEXITCODE -eq 0 -and -not (Test-Path 'HKCU:\Software\AppRecipesTestKey') -and -not (Test-Path $handler))
+    $keysRecipe.steps = @(@{ kind = 'registry'; key = 'HKCU\Software\AppRecipesTestKey\Sub'; name = 'Path'; value = 'x' })
+    $keysRecipe | ConvertTo-Json -Depth 5 | Set-Content $keysPath
+    $output = & $Engine $keysPath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "a key in registryKeys allows no subkeys" ($LASTEXITCODE -ne 0 -and $output -match 'outside')
+    $keysRecipe.steps = @(@{ kind = 'urlProtocol'; scheme = 'http'; description = 'Web'; command = 'x.exe "%1"' })
+    $keysRecipe | ConvertTo-Json -Depth 5 | Set-Content $keysPath
+    $output = & $Engine $keysPath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "the urlProtocol step refuses a scheme of Windows or the web" ($LASTEXITCODE -ne 0 -and $output -match 'http')
+
     # An identical file that is already there: the install takes it over
     # without touching it, and the uninstall removes it.
     New-Item -ItemType Directory "$root\Adopt\plugins" | Out-Null
@@ -650,6 +681,8 @@ try {
 finally {
     Remove-Item "HKCU:\Software\AppRecipesTest" -Recurse -ErrorAction SilentlyContinue
     Remove-Item "HKCU:\Software\AppRecipesCleanVendor" -Recurse -ErrorAction SilentlyContinue
+    Remove-Item "HKCU:\Software\AppRecipesTestKey" -Recurse -ErrorAction SilentlyContinue
+    Remove-Item "HKCU:\Software\Classes\apprecipestest" -Recurse -ErrorAction SilentlyContinue
     Remove-TestTree $root
     if ($outside) { Remove-TestTree $outside }
     if ($trap) { Remove-TestTree $trap }
