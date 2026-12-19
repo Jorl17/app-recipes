@@ -9,12 +9,21 @@ using System.Web.Script.Serialization;
 namespace AppRecipes;
 
 /// <summary>The kinds of change that an install records, so that uninstall can undo them.</summary>
+static class ChangeKinds
+{
+    /// <summary>Whether the change is a file that the install placed or took over, which the uninstall removes while it is unchanged.</summary>
+    public static bool IsOwnFile(this ChangeKind kind) =>
+        kind is ChangeKind.FileLinked or ChangeKind.FileCopied or ChangeKind.FileAdopted;
+}
+
 enum ChangeKind
 {
     /// <summary>A new file placed as a hard link. Identity: Volume and Index.</summary>
     FileLinked,
     /// <summary>A new file placed as a copy. Identity: Hash.</summary>
     FileCopied,
+    /// <summary>A file that was already at Path with the same contents as ours. We left it alone. Identity: Hash.</summary>
+    FileAdopted,
     /// <summary>A file that we moved to Backup before placing ours at Path.</summary>
     FileReplaced,
     /// <summary>A text file that we edited. Backup holds the original, Hash the edited contents.</summary>

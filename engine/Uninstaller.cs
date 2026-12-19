@@ -96,6 +96,7 @@ sealed class Uninstaller
     {
         ChangeKind.FileLinked => UndoPlacedFile(change, IsSameLink(change)),
         ChangeKind.FileCopied => UndoPlacedFile(change, HasRecordedHash(change)),
+        ChangeKind.FileAdopted => UndoPlacedFile(change, HasRecordedHash(change), "delete the file, which was already here and which this install took over"),
         ChangeKind.FileReplaced => RestoreBackup(change),
         ChangeKind.FileEdited => UndoEdit(change, index),
         ChangeKind.FolderCreated => UndoFolder(change),
@@ -108,7 +109,7 @@ sealed class Uninstaller
         _ => Report(change, "this kind of change has no undo"),
     };
 
-    bool UndoPlacedFile(Change change, bool unchanged)
+    bool UndoPlacedFile(Change change, bool unchanged, string deleteText = "delete the file we placed")
     {
         var path = context.WritablePath(change.Path);
         if (!Exists(path)) return Done(change, "already gone");
@@ -124,7 +125,7 @@ sealed class Uninstaller
         }
         if (unchanged)
         {
-            Act(change, "delete the file we placed", () => NativeFiles.DeleteLink(path));
+            Act(change, deleteText, () => NativeFiles.DeleteLink(path));
             return true;
         }
         var backup = record.NewBackupPath(path);
@@ -172,8 +173,7 @@ sealed class Uninstaller
         // file, which is exactly as we wrote it, and the earlier change then
         // finds the file already gone. The original stays in the backup folder.
         var placedByThisInstall = record.Changes.Take(index).Any(c =>
-            (c.ParsedKind == ChangeKind.FileLinked || c.ParsedKind == ChangeKind.FileCopied)
-            && string.Equals(c.Path, change.Path, StringComparison.OrdinalIgnoreCase));
+            c.ParsedKind.IsOwnFile() && string.Equals(c.Path, change.Path, StringComparison.OrdinalIgnoreCase));
         if (placedByThisInstall)
         {
             PlanRemoval(path);

@@ -22,6 +22,9 @@ static class Runner
     {
         var context = new InstallContext(recipe, payload, variables, options, dryRun, log);
         foreach (var pair in chosenFiles ?? new Dictionary<string, string>()) context.ChosenFiles[pair.Key] = pair.Value;
+        // A plan reads the record too, so that it knows which files an
+        // earlier install placed.
+        var record = context.OpenRecord();
         if (!dryRun)
         {
             // Every file that the person must provide has to be there before
@@ -30,7 +33,7 @@ static class Runner
             if (notReady.Count > 0)
                 throw new RecipeException("Choose these files before installing: "
                     + string.Join("; ", notReady.Select(d => $"{d.FileName} from {d.Address}")));
-            log.Info($"Install record: {context.OpenRecord().FilePath}");
+            log.Info($"Install record: {record.FilePath}");
         }
         for (var i = 0; i < recipe.Steps.Count; i++)
         {

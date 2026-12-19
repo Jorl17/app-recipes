@@ -40,7 +40,7 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
    - Put what the person must do by hand in `notes`.
    - Keep `writeRoots` and `registryRoots` as narrow as possible.
 
-5. **Check the recipe with a dry run against the installed app.** It must report every step as already in place, apart from what you expect. Explain anything else to the person.
+5. **Check the recipe with a dry run against the installed app.** Every file must be already in place or an identical file to take over, and every other step already in place, apart from what you expect. Explain anything else to the person. An install takes over identical files without changing them, and a later uninstall removes them while they are unchanged.
 
    ```
    AppRecipes <recipe folder>\recipe.json --payload <payload folder> --dry-run

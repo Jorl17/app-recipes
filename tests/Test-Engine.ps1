@@ -420,7 +420,7 @@ try {
         $draftText -notmatch $secret -and $output -notmatch $secret -and (Get-Content "$captured\private\ergc.txt") -eq $secret)
     Check "capture lists files missing in the modded folder" ((Get-Content "$captured\capture-report.txt" -Raw) -match 'removed\.txt')
     $plan = & $Engine "$captured\recipe.json" --payload "$captured\payload" --dry-run 2>&1 | Out-String
-    Check "a dry run of the draft finds the mod files in place" ($LASTEXITCODE -eq 0 -and $plan -match '2 files already in place' -and $plan -notmatch 'would set')
+    Check "a dry run of the draft takes over the identical mod files" ($LASTEXITCODE -eq 0 -and $plan -match '2 identical files to take over' -and $plan -notmatch 'would set')
     $output = & $Engine capture --clean $clean --modded $modded --out $captured 2>&1 | Out-String
     Check "capture never writes into an existing folder" ($LASTEXITCODE -ne 0)
     cmd /c rmdir "$modded\SAVE" | Out-Null

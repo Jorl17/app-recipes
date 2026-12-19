@@ -82,13 +82,16 @@ sealed class InstallContext
         return Record;
     }
 
-    public void RecordChange(Change change) => Record?.Add(change);
+    /// <summary>Add a change to the record. A plan never writes to the record.</summary>
+    public void RecordChange(Change change)
+    {
+        if (!DryRun) Record?.Add(change);
+    }
 
     /// <summary>Return true when the record has a file that we linked or copied to this path and have not undone.</summary>
     public bool PlacedByThisInstall(string path) =>
         Record != null && Record.Changes.Any(c =>
-            (c.ParsedKind == ChangeKind.FileLinked || c.ParsedKind == ChangeKind.FileCopied)
-            && string.Equals(c.Path, path, StringComparison.OrdinalIgnoreCase));
+            c.ParsedKind.IsOwnFile() && string.Equals(c.Path, path, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Create a folder and any missing folders above it, and record each one

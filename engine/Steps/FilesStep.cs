@@ -25,7 +25,8 @@ enum ExistingFiles
 
 /// <summary>
 /// Place every file under "from" at the same relative path under "to".
-/// Files that are already in place are skipped. "existing" decides what
+/// Files that are already in place are skipped, and identical files that
+/// this install did not place are taken over. "existing" decides what
 /// happens to a different file at the target.
 /// </summary>
 sealed class FilesStep : Step
@@ -59,7 +60,7 @@ sealed class FilesStep : Step
         if (mode == PlaceMode.Link && !NativeFiles.OnSameVolume(source, target))
             throw new RecipeException($"{source} and {target} are on different drives. Hard links only work within one drive.");
 
-        int placed = 0, skipped = 0, replaced = 0, kept = 0, relinked = 0;
+        int placed = 0, skipped = 0, replaced = 0, kept = 0, adopted = 0;
         foreach (var sourceFile in PathSafety.FilesWithoutFollowingLinks(source))
         {
             var relative = sourceFile.Substring(source.Length).TrimStart(Path.DirectorySeparatorChar);
@@ -67,23 +68,19 @@ sealed class FilesStep : Step
 
             if (File.Exists(targetFile))
             {
-                if (IsAlreadyPlaced(sourceFile, targetFile))
+                // The same file or the same contents: there is nothing to
+                // place. We take over a file that this install did not place,
+                // so that the uninstall removes it while it is unchanged.
+                if (NativeFiles.IsSameFile(sourceFile, targetFile) || HaveSameContents(sourceFile, targetFile))
                 {
-                    skipped++;
-                    continue;
-                }
-                // A separate copy with the same contents loses nothing when we
-                // replace it with a link, and the link saves its disk space.
-                if (mode == PlaceMode.Link && HaveSameContents(sourceFile, targetFile))
-                {
-                    relinked++;
-                    if (context.DryRun) continue;
-                    // A file we placed earlier can go. Someone else's file
-                    // goes to the backups, so the uninstall puts it back.
-                    if (context.PlacedByThisInstall(targetFile)) NativeFiles.DeleteLink(targetFile);
-                    else context.RemoveForReplacement(targetFile);
-                    NativeFiles.CreateHardLink(targetFile, sourceFile);
-                    RecordLink(context, targetFile);
+                    if (context.PlacedByThisInstall(targetFile))
+                    {
+                        skipped++;
+                        continue;
+                    }
+                    adopted++;
+                    if (!context.DryRun)
+                        context.RecordChange(new Change { Kind = nameof(ChangeKind.FileAdopted), Path = targetFile, Hash = InstallRecord.HashFile(targetFile) });
                     continue;
                 }
                 if (existing == ExistingFiles.Keep)
@@ -121,13 +118,13 @@ sealed class FilesStep : Step
         {
             (placed, dry ? "files to add" : "files added"),
             (replaced, dry ? "files to replace" : "files replaced"),
-            (relinked, dry ? "identical files to replace with links" : "identical files replaced with links"),
+            (adopted, dry ? "identical files to take over" : "identical files taken over"),
             (skipped, "files already in place"),
             (kept, "files left as later steps changed them"),
         }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1:N0} {p.Item2}").ToList();
         var summary = $"{target}: {(parts.Count == 0 ? "no files" : string.Join(", ", parts))}"
             + $" (files from {source}, {(mode == PlaceMode.Link ? "placed as hard links" : "copied")})";
-        if (placed + replaced + relinked > 0) context.Log.Change(summary);
+        if (placed + replaced + adopted > 0) context.Log.Change(summary);
         else context.Log.Skip(summary);
     }
 
@@ -136,13 +133,6 @@ sealed class FilesStep : Step
         var identity = NativeFiles.GetIdentity(targetFile);
         context.RecordChange(new Change { Kind = nameof(ChangeKind.FileLinked), Path = targetFile, Volume = identity.Volume, Index = identity.Index });
     }
-
-    bool IsAlreadyPlaced(string sourceFile, string targetFile) => mode switch
-    {
-        PlaceMode.Link => NativeFiles.IsSameFile(sourceFile, targetFile),
-        PlaceMode.Copy => HaveSameContents(sourceFile, targetFile),
-        _ => throw new InvalidOperationException(),
-    };
 
     static bool HaveSameContents(string a, string b)
     {
