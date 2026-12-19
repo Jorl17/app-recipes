@@ -193,7 +193,7 @@ public partial class SetupWindow : Window
 
         Title = recipe.Name;
         TitleText.Text = recipe.Name;
-        MadeWithText.Text = MadeWith();
+        MadeWithText.Text = MadeWith(recipe);
         BuildOptions();
         foreach (var pair in arguments.ChosenFiles) chosenFiles[pair.Key] = pair.Value;
         if (recipe.Contents.Count > 0) ContentsLinkText.Visibility = Visibility.Visible;
@@ -508,15 +508,11 @@ public partial class SetupWindow : Window
 
     static string Gb(long bytes) => bytes >= 1073741824 ? $"{bytes / 1073741824.0:N1} GB" : $"{Math.Max(1, bytes / 1048576):N0} MB";
 
-    /// <summary>The line at the bottom: the program, its version and its author, read from the program file.</summary>
-    static string MadeWith()
-    {
-        var assembly = typeof(SetupWindow).Assembly;
-        var version = assembly.GetName().Version;
-        var author = assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyCompanyAttribute), false)
-            .OfType<System.Reflection.AssemblyCompanyAttribute>().FirstOrDefault()?.Company;
-        return $"AppRecipes {version.Major}.{version.Minor}" + (string.IsNullOrEmpty(author) ? "" : $" · {author}");
-    }
+    /// <summary>The line at the bottom: who packaged this setup, when the recipe says, then the program, its version and its author.</summary>
+    static string MadeWith(Recipe recipe) =>
+        (recipe.PackagedBy == null ? "" : $"Packaged by {recipe.PackagedBy} · ")
+        + $"{ProductInfo.Name} {ProductInfo.Version}"
+        + (string.IsNullOrEmpty(ProductInfo.Author) ? "" : $" · {ProductInfo.Author}");
 
     /// <summary>
     /// Make a log line easier to read in the review: paths inside the install

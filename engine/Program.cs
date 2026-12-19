@@ -72,7 +72,7 @@ to the private folder, not into the recipe.";
         catch (Exception error) when (error is RecipeException or IOException)
         {
             if (gui && Environment.GetEnvironmentVariable("APPRECIPES_MONITOR") != null) WriteCrashLog(error, gui);
-            else if (gui) System.Windows.MessageBox.Show(error.Message, "AppRecipes", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            else if (gui) System.Windows.MessageBox.Show(error.Message, ProductInfo.Name, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
             else Log.ToConsole(LogLevel.Error, "ERROR: " + error.Message);
             return 1;
         }
@@ -101,10 +101,10 @@ to the private folder, not into the recipe.";
             Directory.CreateDirectory(folder);
             var file = Path.Combine(folder, $"crash_{DateTime.Now:yyyy-MM-dd_HHmmss_fff}.log");
             File.WriteAllText(file, error?.ToString() ?? "Unknown error");
-            var message = $"AppRecipes stopped because of an unexpected error. The details are in {file}.";
+            var message = $"{ProductInfo.Name} stopped because of an unexpected error. The details are in {file}.";
             // With APPRECIPES_MONITOR set, someone uses the other screens, so we only write the log.
             var quiet = Environment.GetEnvironmentVariable("APPRECIPES_MONITOR") != null;
-            if (gui && !quiet) System.Windows.MessageBox.Show(message, "AppRecipes", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            if (gui && !quiet) System.Windows.MessageBox.Show(message, ProductInfo.Name, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
             else Console.Error.WriteLine(message);
         }
         catch (Exception)
@@ -123,7 +123,7 @@ to the private folder, not into the recipe.";
         catch (Exception error) when (error is RecipeException or IOException or UnauthorizedAccessException)
         {
             var message = $"Could not delete the unpacked setup in {packed.Folder}: {error.Message}";
-            if (gui) System.Windows.MessageBox.Show(message, "AppRecipes", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            if (gui) System.Windows.MessageBox.Show(message, ProductInfo.Name, System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
             else Log.ToConsole(LogLevel.Warning, message);
         }
     }

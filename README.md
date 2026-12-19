@@ -86,6 +86,19 @@ The setup window has a "Back up saves" button for the same thing. We copy the fi
 
 There is no restore command yet. To restore, copy the files back by hand.
 
+## The setup window
+
+The window opens on a home screen that does nothing by itself. When the recipe is already installed at its location, the home screen shows where, with "Back up saves" and "Uninstall".
+
+An install goes through four steps, shown in a step bar. The person can open a finished step again:
+
+1. **Options:** the install location (the recipe's variable `Root`), the space the install needs and the free space, and the components. Changing anything here runs nothing.
+2. **Check:** after Next, we unpack and check a setup file and compare the recipe with this PC. Nothing is installed. The check can be cancelled.
+3. **Review:** what the install would add or change, warnings, the downloads to choose, what is already in place, and the notes for after the install.
+4. **Install:** the only step that changes the PC, and only after the person presses Install.
+
+Each screen keeps its own log behind "Show log". In the log, the person can select lines by dragging, use Ctrl+A and Ctrl+C or the context menu, and copy or save the whole log. An unexpected error goes to a crash log in `%LOCALAPPDATA%\AppRecipes\logs`.
+
 ## The maintenance tool
 
 A recipe can install a small copy of AppRecipes with the install, so the person can back up the saves and uninstall later without the setup file:
@@ -170,6 +183,8 @@ The engine follows these rules for every recipe, and the tests check them:
 ```
 
 A recipe can also list what the install contains under `contents`, for the person who installs it. Each entry has a `name`, and optionally a `version`, `author`, `source` address, `description` and the option in `when` that it belongs to. The window shows the list under "What's included", and the plan on the command line prints it. `notes` are for what the person must do by hand after the install.
+
+A recipe can name its packager in `packagedBy`. The setup window shows it on its bottom line, before the program's own name, version and author. The project file `engine\AppRecipes.csproj` sets those three (Product, Version and Company), and the program reads them from its own file.
 
 A `{Name}` in any text is replaced with the variable of that name. An unknown name stops the install. These variables are always available: `RecipeDir`, `Payload`, `Documents`, `Desktop`, `LocalAppData`, `AppData` and `StartMenu`.
 

@@ -37,6 +37,9 @@ sealed class Recipe
     /// <summary>The folders that hold the saves and settings of the app, for backups.</summary>
     public IReadOnlyList<SaveLocation> SaveLocations { get; private set; } = Array.Empty<SaveLocation>();
 
+    /// <summary>The name of the person who packaged this recipe, shown in the setup window when it is set.</summary>
+    public string? PackagedBy { get; private set; }
+
     /// <summary>The folder in which backups of the saves go, unless the person chooses another. May contain variables.</summary>
     public string? SaveBackupFolder { get; private set; }
 
@@ -102,6 +105,7 @@ sealed class Recipe
             SaveLocations = saves,
             Contents = contents,
             SaveBackupFolder = root.OptionalString("saveBackupFolder"),
+            PackagedBy = root.OptionalString("packagedBy"),
         };
     }
 }
