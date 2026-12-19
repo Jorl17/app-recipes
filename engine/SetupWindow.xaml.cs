@@ -1007,10 +1007,10 @@ public partial class SetupWindow : Window
             var details = new StackPanel();
             details.Children.Add(new TextBlock { Text = content.Heading, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             if (content.Description != null) details.Children.Add(Text(content.Description, small: true));
-            if (content.Source != null)
+            foreach (var (label, value) in content.Facts().Where(f => f.Label is not ("Version" or "Author")))
             {
-                var source = content.Source;
-                details.Children.Add(Link(source, () => OpenAddress(source)));
+                if (label is "Page" or "Download") details.Children.Add(Link($"{label}: {value}", () => OpenAddress(value)));
+                else details.Children.Add(Text($"{label}: {value}", small: true));
             }
             ContentRows.Children.Add(Card(details));
         }

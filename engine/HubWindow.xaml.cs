@@ -116,6 +116,15 @@ public partial class HubWindow : Window
         var menu = new ContextMenu();
         var openFolder = new MenuItem { Header = "Open the install folder" };
         openFolder.Click += (_, _) => OpenFolder(app.Folders[0]);
+        // CONTENTS.md lists every add-on with its version and source. Notepad
+        // opens it on every Windows, where .md files often have no program.
+        var contentsFile = Path.Combine(app.Tool.Folder, MaintenanceToolStep.ContentsName);
+        if (File.Exists(contentsFile))
+        {
+            var contents = new MenuItem { Header = "What's inside" };
+            contents.Click += (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{contentsFile}\"") { UseShellExecute = false });
+            menu.Items.Add(contents);
+        }
         var uninstall = new MenuItem { Header = "Uninstall" };
         uninstall.Click += (_, _) => StartProgram(app.ToolProgram);
         menu.Items.Add(openFolder);

@@ -21,6 +21,7 @@ sealed class MaintenanceToolStep : Step
 {
     public const string ProgramName = "AppRecipes.exe";
     public const string RecipeName = "recipe.json";
+    public const string ContentsName = "CONTENTS.md";
     public const string InstalledName = "installed.json";
 
     readonly string folder;
@@ -73,6 +74,8 @@ sealed class MaintenanceToolStep : Step
             (RecipeName, File.ReadAllBytes(context.RecipeFilePath)),
             (InstalledName, new UTF8Encoding(false).GetBytes(new JavaScriptSerializer().Serialize(installed))),
         };
+        var installedContents = context.InstalledContents();
+        if (installedContents.Count > 0) files.Add((ContentsName, new UTF8Encoding(false).GetBytes(RecipeContent.Markdown(context.RecipeName, installedContents))));
         // The recipe in the tool names its icon, so the icon goes along.
         if (context.RecipeIconPath != null) files.Add((Path.GetFileName(context.RecipeIconPath), File.ReadAllBytes(context.RecipeIconPath)));
 

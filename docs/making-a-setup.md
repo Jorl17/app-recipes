@@ -37,7 +37,7 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
    - Use `mode: "copy"` for files that the app or the person edits, such as settings and saves. Use `mode: "link"` for everything else.
    - Add `options` for parts that the person may want to leave out, with `when` on their steps and `requires` between options. When some options belong together, such as two builds of a game, put them in `optionGroups` with `"choose": "atLeastOne"` or `"exactlyOne"`, so that the person cannot leave all of them out or tick two that exclude each other.
    - Add the `saves` section and `saveBackupFolder`.
-   - Add `contents`, with the name, version and source of each add-on.
+   - Add `contents`, with one entry for each add-on. Write down every download while you work: the page, the download address, the file name, its SHA-256, the version, the release date, the author and the license. A download address can stop working or point to a newer file later, so record what you actually downloaded. An entry that names a downloaded file needs a version.
    - Set `packagedBy` when the person gave a name.
    - Put what the person must do by hand in `notes`.
    - Keep `writeRoots` and `registryRoots` as narrow as possible.

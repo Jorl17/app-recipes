@@ -270,23 +270,78 @@ sealed class RecipeContent
 {
     public string Name { get; private set; } = "";
     public string? Version { get; private set; }
+    /// <summary>The release date of this version, as the author gives it.</summary>
+    public string? Date { get; private set; }
     public string? Author { get; private set; }
+    /// <summary>The page about the add-on.</summary>
     public string? Source { get; private set; }
+    /// <summary>The address the file was downloaded from.</summary>
+    public string? Download { get; private set; }
+    /// <summary>The name of the downloaded file.</summary>
+    public string? File { get; private set; }
+    /// <summary>The SHA-256 of the downloaded file, in lowercase.</summary>
+    public string? Sha256 { get; private set; }
+    public string? License { get; private set; }
     public string? Description { get; private set; }
     public string? When { get; private set; }
 
-    public static RecipeContent FromJson(JsonObject node) => new()
+    /// <summary>
+    /// Read one entry of "contents". An entry that names a downloaded file
+    /// needs a version, so that we always know which release is installed.
+    /// </summary>
+    public static RecipeContent FromJson(JsonObject node)
     {
-        Name = node.RequiredString("name"),
-        Version = node.OptionalString("version"),
-        Author = node.OptionalString("author"),
-        Source = node.OptionalString("source"),
-        Description = node.OptionalString("description"),
-        When = node.OptionalString("when"),
-    };
+        var content = new RecipeContent
+        {
+            Name = node.RequiredString("name"),
+            Version = node.OptionalString("version"),
+            Date = node.OptionalString("date"),
+            Author = node.OptionalString("author"),
+            Source = node.OptionalString("source"),
+            Download = node.OptionalString("download"),
+            File = node.OptionalString("file"),
+            Sha256 = node.OptionalString("sha256")?.ToLowerInvariant(),
+            License = node.OptionalString("license"),
+            Description = node.OptionalString("description"),
+            When = node.OptionalString("when"),
+        };
+        if (content.Sha256 != null && !System.Text.RegularExpressions.Regex.IsMatch(content.Sha256, "^[0-9a-f]{64}$"))
+            throw new RecipeException($"The content \"{content.Name}\" has a SHA-256 that is not 64 hexadecimal digits.");
+        if (content.Version == null && (content.Download ?? content.File ?? content.Sha256) != null)
+            throw new RecipeException($"The content \"{content.Name}\" names a downloaded file, so it needs a \"version\".");
+        return content;
+    }
 
     /// <summary>Return the name with the version and author, for example "Native PS5 0.3.1, by X".</summary>
     public string Heading => Name + (Version == null ? "" : " " + Version) + (Author == null ? "" : ", by " + Author);
+
+    /// <summary>The facts about the release and the file, one label and value each, without the name and description.</summary>
+    public IEnumerable<(string Label, string Value)> Facts()
+    {
+        if (Version != null) yield return ("Version", Version);
+        if (Date != null) yield return ("Date", Date);
+        if (Author != null) yield return ("Author", Author);
+        if (License != null) yield return ("License", License);
+        if (Source != null) yield return ("Page", Source);
+        if (Download != null) yield return ("Download", Download);
+        if (File != null) yield return ("File", File);
+        if (Sha256 != null) yield return ("SHA-256", Sha256);
+    }
+
+    /// <summary>The contents list as Markdown, for CONTENTS.md next to the maintenance tool.</summary>
+    public static string Markdown(string recipeName, IEnumerable<RecipeContent> contents)
+    {
+        var text = new System.Text.StringBuilder();
+        text.AppendLine($"# What {recipeName} contains").AppendLine();
+        foreach (var content in contents)
+        {
+            text.AppendLine($"## {content.Name}").AppendLine();
+            if (content.Description != null) text.AppendLine(content.Description).AppendLine();
+            foreach (var (label, value) in content.Facts()) text.AppendLine($"- {label}: {value}");
+            text.AppendLine();
+        }
+        return text.ToString();
+    }
 }
 
 /// <summary>The rules for which options go together.</summary>

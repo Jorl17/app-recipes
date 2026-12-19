@@ -337,7 +337,12 @@ to the private folder, not into the recipe.";
         if (contents.Count > 0)
         {
             Console.WriteLine("Contents:");
-            foreach (var content in contents) Console.WriteLine($"  - {content.Heading}{(content.Description == null ? "" : ": " + content.Description)}");
+            foreach (var content in contents)
+            {
+                Console.WriteLine($"  - {content.Heading}{(content.Description == null ? "" : ": " + content.Description)}");
+                foreach (var (label, value) in content.Facts().Where(f => f.Label is not ("Version" or "Author")))
+                    Console.WriteLine($"      {label}: {value}");
+            }
         }
         Console.WriteLine();
         Console.WriteLine("Plan (nothing has been changed yet):");

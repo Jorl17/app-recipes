@@ -126,6 +126,10 @@ sealed class InstallContext
 
     public IReadOnlyCollection<string> EnabledOptions => enabledOptions;
     public string RecipeName => recipe.Name;
+
+    /// <summary>The contents of the recipe that belong to this install: those without an option, and those of the enabled options.</summary>
+    public IReadOnlyList<RecipeContent> InstalledContents() =>
+        recipe.Contents.Where(c => c.When == null || EnabledOptions.Contains(c.When, StringComparer.OrdinalIgnoreCase)).ToList();
     public string RecipeFilePath => recipe.FilePath;
 
     public string? RecipeIconPath => recipe.IconPath;

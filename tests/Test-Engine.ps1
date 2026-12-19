@@ -160,6 +160,19 @@ try {
     Check "a machine-wide key is planned in a dry run" ($LASTEXITCODE -eq 0 -and $output -match 'would set')
     Check "the dry run did not create the machine-wide key" (-not (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\AppRecipesTestVendor'))
 
+    # Contents: an entry for a downloaded file needs a version, and a SHA-256 has 64 hexadecimal digits.
+    $bad.registryRoots = @('HKCU\Software\AppRecipesTest\Sample')
+    $bad.steps = @()
+    $bad | Add-Member contents @(@{ name = 'Some Mod'; file = 'some-mod.zip'; sha256 = ('ab' * 32) }) -Force
+    $bad | ConvertTo-Json -Depth 5 | Set-Content $badPath
+    $output = & $Engine $badPath --set "Root=$root" --no-options --dry-run 2>&1 | Out-String
+    Check "a content entry for a downloaded file without a version is refused" ($LASTEXITCODE -ne 0 -and $output -match 'Some Mod' -and $output -match 'version')
+    $bad.contents = @(@{ name = 'Some Mod'; version = '1.0'; sha256 = 'not-a-hash' })
+    $bad | ConvertTo-Json -Depth 5 | Set-Content $badPath
+    $output = & $Engine $badPath --set "Root=$root" --no-options --dry-run 2>&1 | Out-String
+    Check "a content entry with a malformed SHA-256 is refused" ($LASTEXITCODE -ne 0 -and $output -match 'SHA-256')
+    $bad.PSObject.Properties.Remove('contents')
+
     # Replacing a file that exists nowhere else moves it to a backup.
     [IO.File]::Delete("$root\Build\plugins\mod.asi")
     Set-Content "$root\Build\plugins\mod.asi" "my own edit"
@@ -421,6 +434,12 @@ try {
     $output = & $Engine "$packRecipeDir\recipe.json" --set "Root=$root" --dry-run 2>&1 | Out-String
     Check "a recipe whose icon file is missing is refused" ($LASTEXITCODE -ne 0 -and $output -match 'missing\.png')
     $packRecipe.icon = 'icon.png'
+    # What the install contains, written to CONTENTS.md next to the maintenance tool.
+    $packRecipe | Add-Member contents @(
+        @{ name = 'Sample Fix'; version = '2.1'; date = '2026-11-02'; author = 'Someone'; source = 'https://example.com/sample-fix'
+           download = 'https://example.com/sample-fix/download'; file = 'sample-fix-2.1.zip'; sha256 = ('cd' * 32); license = 'MIT'
+           description = 'Fixes a sample.' },
+        @{ name = 'Sample User Data'; version = '1.0'; when = 'userData'; description = 'Only with the option.' }) -Force
     $packRecipe | ConvertTo-Json -Depth 5 | Set-Content "$packRecipeDir\recipe.json"
     Set-Content "$packRecipeDir\readme.txt" "notes"
     $setup = "$root\setup.exe"
@@ -530,6 +549,11 @@ try {
     Check "the maintenance tool is the program of the setup without its archive" ((Test-Path $tool) -and (Get-Item $tool).Length -eq (Get-Item $splitSetup).Length)
     Check "the maintenance tool knows the install location" ((Get-Content "$packRoot\Tool\installed.json" -Raw) -match [regex]::Escape(($packRoot -replace '\\', '\\')))
     Check "the maintenance tool has a shortcut" (Test-Path "$packRoot\Saves and uninstall.lnk")
+    $contentsFile = Get-Content "$packRoot\Tool\CONTENTS.md" -Raw -ErrorAction SilentlyContinue
+    Check "the maintenance tool lists the contents with version, source, file, SHA-256 and license" (
+        $contentsFile -match 'Sample Fix' -and $contentsFile -match '2\.1' -and $contentsFile -match '2026-11-02' -and $contentsFile -match 'sample-fix-2\.1\.zip' -and
+        $contentsFile -match ('cd' * 32) -and $contentsFile -match 'MIT' -and $contentsFile -match 'example\.com/sample-fix/download')
+    Check "the contents list leaves out what belongs to an option that is not installed" ($contentsFile -and $contentsFile -notmatch 'Sample User Data')
     Check "the maintenance tool has the icon of the recipe" (Test-Path "$packRoot\Tool\icon.png")
     $output = & $Engine icon $tool --out "$root\tool-icon.png" 2>&1 | Out-String
     $toolIcon = if (Test-Path "$root\tool-icon.png") { New-Object Drawing.Bitmap "$root\tool-icon.png" }
