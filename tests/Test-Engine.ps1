@@ -663,6 +663,21 @@ try {
     Check "a chosen file is checked and installed" ($LASTEXITCODE -eq 0 -and (Test-Path "$root\Hand\hand.txt"))
     Check "the chosen file itself is left as it was" ((Test-Path $handZip) -and (Get-FileHash $handZip).Hash -eq $handBefore)
 
+    # A hand download in 7z format, which mods often use. Windows' tar writes 7z archives.
+    $sevenSource = "$downloadDir\seven-source"
+    New-Item -ItemType Directory -Force "$sevenSource\plugins" | Out-Null
+    Set-Content "$sevenSource\plugins\seven.txt" "seven $([guid]::NewGuid())"
+    $sevenArchive = "$downloadDir\SevenMod.7z"
+    & "$env:SystemRoot\System32\tar.exe" --format 7zip -cf $sevenArchive -C $sevenSource plugins
+    $sevenHash = (Get-FileHash $sevenArchive).Hash
+    $downloadHashes += $sevenHash
+    $downloadRecipe.steps = @(
+        @{ kind = 'download'; manual = $true; page = 'https://example.com/patreon-post'; fileName = 'SevenMod.7z'; sha256 = $sevenHash; saveAs = 'SevenFiles' },
+        @{ kind = 'files'; from = '{SevenFiles}'; to = '{Root}\Seven'; mode = 'copy' })
+    $downloadRecipe | ConvertTo-Json -Depth 5 | Set-Content $downloadPath
+    $output = & $Engine $downloadPath --set "Root=$root" --file "SevenMod.7z=$sevenArchive" --yes 2>&1 | Out-String
+    Check "a 7z download is unpacked and installed" ($LASTEXITCODE -eq 0 -and (Test-Path "$root\Seven\plugins\seven.txt"))
+
     # An automatic download that the person provides instead. The address
     # does not exist, so the install only works without downloading.
     $insteadZip = "$downloadDir\instead.zip"
