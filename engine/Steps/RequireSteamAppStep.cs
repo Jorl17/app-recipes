@@ -10,6 +10,9 @@ namespace AppRecipes;
 /// Check that Steam has a game installed, optionally at one build, and save
 /// its install folder in a variable. When the game is missing, we open its
 /// install page in Steam and stop, because only Steam can download it.
+/// When the person gives the variable themselves, for example with --set,
+/// we use that folder and do not look in Steam, for a copy of the game
+/// outside Steam or a test.
 /// </summary>
 sealed class RequireSteamAppStep : Step
 {
@@ -29,6 +32,11 @@ sealed class RequireSteamAppStep : Step
 
     public override void Run(InstallContext context)
     {
+        if (context.IsGiven(saveAs))
+        {
+            context.Log.Skip($"{saveAs} is given as {context.ExpandPath("{" + saveAs + "}")}, so we do not look in Steam");
+            return;
+        }
         var steamRoot = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam")?.GetValue("SteamPath") as string
             ?? throw new RecipeException("Steam is not installed for this user.");
 

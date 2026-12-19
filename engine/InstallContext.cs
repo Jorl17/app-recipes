@@ -51,8 +51,17 @@ sealed class InstallContext
         variables["LocalAppData"] = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         variables["AppData"] = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         foreach (var pair in recipe.Variables) variables[pair.Key] = pair.Value;
-        foreach (var pair in overrides) variables[pair.Key] = pair.Value;
+        foreach (var pair in overrides)
+        {
+            variables[pair.Key] = pair.Value;
+            givenVariables.Add(pair.Key);
+        }
     }
+
+    readonly HashSet<string> givenVariables = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Return true when the person gave this variable, for example with --set.</summary>
+    public bool IsGiven(string name) => givenVariables.Contains(name);
 
     /// <summary>
     /// Open the install record for this recipe at this location. We identify

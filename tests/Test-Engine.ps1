@@ -469,6 +469,18 @@ try {
     Check "the uninstall clears only the read-only flags that we set" (
         -not (Get-Item "$moveRoot\store\Game\game.exe").IsReadOnly -and (Get-Item "$moveRoot\store\Game\data\level.dat").IsReadOnly)
 
+    # A Steam step uses a folder that the person gives, and does not look in Steam.
+    # We only plan here, because a real run opens the Steam install page.
+    $steamRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $steamRecipe.name = 'Sample steam'
+    $steamRecipe.options = @()
+    $steamRecipe.steps = @(@{ kind = 'requireSteamApp'; appId = '999999999'; saveAs = 'Game' })
+    $steamRecipe | ConvertTo-Json -Depth 5 | Set-Content "$root\steam.json"
+    $plan = & $Engine "$root\steam.json" --set "Root=$root" --set "Game=$root\Original" --dry-run 2>&1 | Out-String
+    Check "a given folder replaces the Steam lookup" ($LASTEXITCODE -eq 0 -and $plan -match 'do not look in Steam')
+    $plan = & $Engine "$root\steam.json" --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "without a given folder, a missing Steam game stops the plan" ($LASTEXITCODE -ne 0 -and $plan -match 'not installed')
+
     # Contents: the plan lists what the install contains, for the selected options only.
     $contentsRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
     $contentsRecipe.name = 'Sample contents'
