@@ -61,6 +61,7 @@ sealed class Recipe
 
         var options = root.OptionalArray("options")?.Select(RecipeOption.FromJson).ToList()
             ?? new List<RecipeOption>();
+        OptionRules.Validate(options);
         var optionIds = new HashSet<string>(options.Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
 
         var steps = root.RequiredArray("steps").Select(Step.FromJson).ToList();
@@ -80,22 +81,70 @@ sealed class Recipe
     }
 }
 
-/// <summary>A checkbox in the install window, such as "Restore my saves".</summary>
+/// <summary>
+/// A checkbox in the install window, such as "RTX copy" or "Restore my saves".
+/// Steps belong to an option through "when". An option can require other
+/// options: ticking it ticks them, and unticking them unticks it.
+/// </summary>
 sealed class RecipeOption
 {
     public string Id { get; }
     public string Label { get; }
     public bool Default { get; }
+    public IReadOnlyList<string> Requires { get; }
 
-    RecipeOption(string id, string label, bool @default)
+    RecipeOption(string id, string label, bool @default, IReadOnlyList<string> requires)
     {
         Id = id;
         Label = label;
         Default = @default;
+        Requires = requires;
     }
 
     public static RecipeOption FromJson(JsonObject node) =>
-        new(node.RequiredString("id"), node.RequiredString("label"), node.OptionalBool("default") ?? false);
+        new(node.RequiredString("id"), node.RequiredString("label"), node.OptionalBool("default") ?? false,
+            node.OptionalStringArray("requires")?.ToList() ?? new List<string>());
+}
+
+/// <summary>The rules for which options go together.</summary>
+static class OptionRules
+{
+    /// <summary>Throw when an option requires an unknown option or, directly or through others, itself.</summary>
+    public static void Validate(IReadOnlyList<RecipeOption> options)
+    {
+        var byId = options.ToDictionary(o => o.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var option in options)
+        {
+            foreach (var required in option.Requires)
+            {
+                if (!byId.ContainsKey(required))
+                    throw new RecipeException($"The option \"{option.Id}\" requires \"{required}\", but the recipe has no option with that id.");
+            }
+            if (WithRequirements(new[] { option.Id }, options).Skip(1).Contains(option.Id, StringComparer.OrdinalIgnoreCase))
+                throw new RecipeException($"The option \"{option.Id}\" requires itself through other options.");
+        }
+    }
+
+    /// <summary>Return the chosen options followed by every option they require, directly or through others.</summary>
+    public static List<string> WithRequirements(IEnumerable<string> chosen, IReadOnlyList<RecipeOption> options)
+    {
+        var byId = options.ToDictionary(o => o.Id, StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>();
+        var pending = new Queue<string>(chosen);
+        var seenFirst = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (pending.Count > 0)
+        {
+            var id = pending.Dequeue();
+            result.Add(id);
+            if (!seenFirst.Add(id) || !byId.TryGetValue(id, out var option)) continue;
+            foreach (var required in option.Requires) pending.Enqueue(required);
+        }
+        return result;
+    }
+
+    /// <summary>Return the option ids with requirements added and duplicates removed.</summary>
+    public static List<string> Complete(IEnumerable<string> chosen, IReadOnlyList<RecipeOption> options) =>
+        WithRequirements(chosen, options).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 }
 
 /// <summary>A mistake in a recipe, reported with a message for the person who wrote it.</summary>

@@ -68,10 +68,15 @@ sealed class RegistryStep : Step
         var wanted = ToRegistryValue(text);
 
         using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+        object? previous;
+        RegistryValueKind previousKind = RegistryValueKind.Unknown;
+        bool keyExisted;
         using (var existing = baseKey.OpenSubKey(subKey))
         {
-            var current = existing?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-            if (current != null && Convert.ToString(current) == Convert.ToString(wanted))
+            keyExisted = existing != null;
+            previous = existing?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (previous != null) previousKind = existing!.GetValueKind(name);
+            if (previous != null && Convert.ToString(previous) == Convert.ToString(wanted))
             {
                 context.Log.Skip($"registry {label}: already {shown}");
                 return;
@@ -83,6 +88,23 @@ sealed class RegistryStep : Step
         using var writable = baseKey.CreateSubKey(subKey)
             ?? throw new RecipeException($"Could not open {fullKey} for writing.");
         writable.SetValue(name, wanted, ValueKind());
+
+        // For a secret, we record only a hash of the new value and nothing of
+        // the previous one, so that the record never contains the secret.
+        var secret = valueFromFile != null;
+        context.RecordChange(new Change
+        {
+            Kind = nameof(ChangeKind.RegistrySet),
+            Path = fullKey,
+            Name = name,
+            Secret = secret,
+            Value = secret ? InstallRecord.HashText(Convert.ToString(wanted)) : Convert.ToString(wanted),
+            ValueKind = ValueKind().ToString(),
+            PreviousExists = previous != null,
+            PreviousValue = previous == null || secret ? null : Convert.ToString(previous),
+            PreviousValueKind = previous == null ? null : previousKind.ToString(),
+            KeyCreated = !keyExisted,
+        });
     }
 
     object ToRegistryValue(string text) => type switch

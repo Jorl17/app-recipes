@@ -29,6 +29,7 @@ sealed class JunctionStep : Step
             context.Log.Warning($"{destination} does not exist yet. The plan assumes an earlier step creates it.");
         }
 
+        string? previousTarget = null;
         if (Directory.Exists(link) || File.Exists(link))
         {
             if (!NativeFiles.IsReparsePoint(link))
@@ -39,13 +40,21 @@ sealed class JunctionStep : Step
                 context.Log.Skip($"junction {link} -> {destination}: already in place");
                 return;
             }
-            if (!context.DryRun) NativeFiles.RemoveJunction(link);
+            if (!context.DryRun)
+            {
+                previousTarget = NativeFiles.ReadJunctionTarget(link);
+                NativeFiles.RemoveJunction(link);
+            }
         }
 
         if (!context.DryRun)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+            context.CreateFolders(Path.GetDirectoryName(link)!);
             NativeFiles.CreateJunction(link, destination);
+            context.RecordChange(new Change
+            {
+                Kind = nameof(ChangeKind.JunctionCreated), Path = link, Target = destination, PreviousTarget = previousTarget,
+            });
         }
         context.Log.Change($"junction {link} -> {destination}{(context.DryRun ? " (would create)" : "")}");
     }

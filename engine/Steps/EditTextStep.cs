@@ -51,9 +51,16 @@ sealed class EditTextStep : Step
         context.Log.Change($"edit {path}: {find} -> {replace}{(context.DryRun ? " (would edit)" : "")}");
         if (context.DryRun) return;
 
+        // Keep the original for uninstall.
+        var record = context.Record!;
+        var backup = record.NewBackupPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+        File.Copy(path, backup);
+
         // A file shared with other hard links, such as a copy in Base, must not
         // change everywhere. Give this path its own file before writing.
         if (NativeFiles.GetIdentity(path).LinkCount > 1) NativeFiles.DeleteLink(path);
         File.WriteAllText(path, edited, encoding);
+        context.RecordChange(new Change { Kind = nameof(ChangeKind.FileEdited), Path = path, Backup = backup, Hash = InstallRecord.HashFile(path) });
     }
 }

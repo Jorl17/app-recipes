@@ -57,17 +57,86 @@ static class NativeFiles
     /// FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE instead, which leaves
     /// the flag unchanged on the remaining links.
     /// </summary>
-    public static void DeleteLink(string path)
+    public static void DeleteLink(string path) => DeleteVerified(path, DeleteTarget.File);
+
+    /// <summary>The only three kinds of thing we ever delete.</summary>
+    enum DeleteTarget
     {
-        if ((File.GetAttributes(path) & FileAttributes.Directory) != 0)
-            throw new IOException($"{path} is a folder. We only ever delete single files.");
-        using var handle = Open(path, Delete, FileFlagOpenReparsePoint);
-        var info = new FileDispositionInfoEx
+        /// <summary>One file name. Other hard links of the file stay.</summary>
+        File,
+        /// <summary>An empty real folder. Windows refuses a folder that is not empty.</summary>
+        EmptyFolder,
+        /// <summary>A junction entry. The folder it points to stays untouched.</summary>
+        Junction,
+    }
+
+    /// <summary>
+    /// Every delete in this program goes through here. We open the item
+    /// itself, without following a junction or symbolic link, check through
+    /// that handle that it is the kind we expect, and ask Windows for the real
+    /// location of that handle. When the real location is not exactly the path
+    /// we were given, a link somewhere on the path led elsewhere, and we refuse.
+    /// Then we delete through the same handle, so nothing can be swapped in
+    /// between the check and the delete.
+    /// </summary>
+    static void DeleteVerified(string path, DeleteTarget expected)
+    {
+        var full = Path.GetFullPath(path).TrimEnd('\\');
+        if (PathSafety.IsForbiddenRoot(full)) throw new IOException($"{full} is a protected folder. We never delete it.");
+
+        using var handle = Open(full, Delete | ReadAttributes, FileFlagOpenReparsePoint);
+        var real = FinalPath(handle).TrimEnd('\\');
+        if (!string.Equals(real, full, StringComparison.OrdinalIgnoreCase))
+            throw new IOException($"{full} leads to {real}. A link on the path points elsewhere, so we refuse to delete it.");
+
+        if (!GetFileInformationByHandle(handle, out var info))
+            throw new IOException($"Could not read the attributes of {full}: {LastError()}");
+        var attributes = (FileAttributes)info.FileAttributes;
+        var isFolder = (attributes & FileAttributes.Directory) != 0;
+        var isLink = (attributes & FileAttributes.ReparsePoint) != 0;
+        var matches = expected switch
+        {
+            DeleteTarget.File => !isFolder,
+            DeleteTarget.EmptyFolder => isFolder && !isLink,
+            DeleteTarget.Junction => isFolder && isLink,
+            _ => false,
+        };
+        if (!matches) throw new IOException($"{full} is not the expected {expected}, so we refuse to delete it.");
+
+        var disposition = new FileDispositionInfoEx
         {
             Flags = FileDispositionFlagDelete | FileDispositionFlagPosixSemantics | FileDispositionFlagIgnoreReadonlyAttribute,
         };
-        if (!SetFileInformationByHandle(handle, FileDispositionInfoExClass, ref info, (uint)Marshal.SizeOf<FileDispositionInfoEx>()))
-            throw new IOException($"Could not delete {path}: {LastError()}");
+        if (!SetFileInformationByHandle(handle, FileDispositionInfoExClass, ref disposition, (uint)Marshal.SizeOf<FileDispositionInfoEx>()))
+            throw new IOException($"Could not delete {full}: {LastError()}");
+    }
+
+    /// <summary>
+    /// Move a file, after checking through a handle opened without following
+    /// links that the source is a file at exactly this location.
+    /// </summary>
+    public static void MoveVerified(string source, string destination)
+    {
+        var full = Path.GetFullPath(source).TrimEnd('\\');
+        using (var handle = Open(full, ReadAttributes, FileFlagOpenReparsePoint))
+        {
+            var real = FinalPath(handle).TrimEnd('\\');
+            if (!string.Equals(real, full, StringComparison.OrdinalIgnoreCase))
+                throw new IOException($"{full} leads to {real}. A link on the path points elsewhere, so we refuse to move it.");
+        }
+        if ((File.GetAttributes(full) & FileAttributes.Directory) != 0)
+            throw new IOException($"{full} is a folder. We only ever move single files.");
+        File.Move(full, destination);
+    }
+
+    static string FinalPath(SafeFileHandle handle)
+    {
+        var buffer = new StringBuilder(1024);
+        if (GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0) == 0)
+            throw new IOException($"Could not read the real location of an open item: {LastError()}");
+        var result = buffer.ToString();
+        if (result.StartsWith(@"\\?\UNC\", StringComparison.Ordinal)) return @"\\" + result.Substring(8);
+        return result.StartsWith(@"\\?\", StringComparison.Ordinal) ? result.Substring(4) : result;
     }
 
     public static bool IsReparsePoint(string path) =>
@@ -77,12 +146,7 @@ static class NativeFiles
     public static string ResolveFinalPath(string path)
     {
         using var handle = Open(path, access: 0, FileFlagBackupSemantics);
-        var buffer = new StringBuilder(1024);
-        var length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
-        if (length == 0) throw new IOException($"Could not resolve {path}: {LastError()}");
-        var result = buffer.ToString();
-        if (result.StartsWith(@"\\?\UNC\", StringComparison.Ordinal)) return @"\\" + result.Substring(8);
-        return result.StartsWith(@"\\?\", StringComparison.Ordinal) ? result.Substring(4) : result;
+        return FinalPath(handle);
     }
 
     public static void CreateJunction(string path, string target)
@@ -102,14 +166,36 @@ static class NativeFiles
             throw new IOException($"Could not create the junction {path} -> {target}: {error.Trim()}");
     }
 
-    /// <summary>Remove a junction without touching the folder it points to.</summary>
-    public static void RemoveJunction(string path)
+    /// <summary>
+    /// Return the folder a junction points to, as stored in the junction, or
+    /// null when it is not a junction. This works for a junction whose target
+    /// no longer exists, unlike ResolveFinalPath.
+    /// </summary>
+    public static string? ReadJunctionTarget(string path)
     {
-        var attributes = File.GetAttributes(path);
-        if ((attributes & FileAttributes.ReparsePoint) == 0 || (attributes & FileAttributes.Directory) == 0)
-            throw new IOException($"{path} is not a junction. We only ever remove junctions, never real folders.");
-        if (!RemoveDirectoryW(path)) throw new IOException($"Could not remove the junction {path}: {LastError()}");
+        using var handle = Open(path, access: 0, FileFlagOpenReparsePoint);
+        var buffer = new byte[16 * 1024];
+        if (!DeviceIoControl(handle, FsctlGetReparsePoint, IntPtr.Zero, 0, buffer, buffer.Length, out _, IntPtr.Zero))
+            return null;
+        const uint MountPointTag = 0xA0000003;
+        if (BitConverter.ToUInt32(buffer, 0) != MountPointTag) return null;
+        // REPARSE_DATA_BUFFER for a mount point: the substitute name offset and
+        // length are the first two fields after the 8-byte header, and the
+        // path buffer starts 16 bytes into the structure.
+        var offset = BitConverter.ToUInt16(buffer, 8);
+        var length = BitConverter.ToUInt16(buffer, 10);
+        var target = Encoding.Unicode.GetString(buffer, 16 + offset, length);
+        return target.StartsWith(@"\??\", StringComparison.Ordinal) ? target.Substring(4) : target;
     }
+
+    /// <summary>
+    /// Remove an empty real folder. Windows refuses to remove a folder that is
+    /// not empty, so this can never remove anything inside a folder.
+    /// </summary>
+    public static void RemoveEmptyFolder(string path) => DeleteVerified(path, DeleteTarget.EmptyFolder);
+
+    /// <summary>Remove a junction without touching the folder it points to.</summary>
+    public static void RemoveJunction(string path) => DeleteVerified(path, DeleteTarget.Junction);
 
     static SafeFileHandle Open(string path, uint access, uint flags)
     {
@@ -121,6 +207,7 @@ static class NativeFiles
     static string LastError() => new Win32Exception(Marshal.GetLastWin32Error()).Message;
 
     const uint Delete = 0x00010000;
+    const uint ReadAttributes = 0x00000080;
     const uint FileShareAll = 0x7;
     const uint OpenExisting = 3;
     const uint FileFlagBackupSemantics = 0x02000000;
@@ -167,6 +254,9 @@ static class NativeFiles
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder path, uint size, uint flags);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    static extern bool RemoveDirectoryW(string path);
+    const uint FsctlGetReparsePoint = 0x000900A8;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool DeviceIoControl(SafeFileHandle device, uint controlCode, IntPtr inBuffer, int inBufferSize,
+        byte[] outBuffer, int outBufferSize, out int bytesReturned, IntPtr overlapped);
 }

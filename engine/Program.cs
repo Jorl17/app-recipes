@@ -13,10 +13,12 @@ static class Program
 Usage:
   AppRecipes [recipe.json] [--payload <folder>] [--set Name=Value]...
               [--option <id>]... [--no-options] [--dry-run] [--yes]
+  AppRecipes uninstall [recipe.json] [--set Name=Value]... [--dry-run] [--yes]
 
 Without a recipe path, we use recipe.json next to this program.
 We always show the plan first and ask before changing anything,
-unless --yes is given.";
+unless --yes is given. Uninstall undoes only the changes that the
+install recorded, and only those that are still as we left them.";
 
     [STAThread]
     static int Main(string[] args)
@@ -57,6 +59,8 @@ unless --yes is given.";
         if (!File.Exists(recipePath)) throw new RecipeException($"No recipe at {recipePath}.\n\n{Usage}");
 
         var recipe = Recipe.Load(recipePath);
+        if (arguments.Uninstall) return Uninstall(recipe, Path.GetFullPath(recipePath), arguments);
+
         var payload = Path.GetFullPath(arguments.PayloadDirectory ?? Path.Combine(recipe.RecipeDirectory, "payload"));
         var options = ChooseOptions(recipe, arguments);
         if (options == null) return 2;
@@ -77,7 +81,7 @@ unless --yes is given.";
         {
             Console.WriteLine();
             Console.WriteLine("This recipe writes machine-wide registry keys, so the install continues with administrator rights in a new window.");
-            return Elevation.RunElevated(Path.GetFullPath(recipePath), payload, arguments.Variables, options);
+            return Elevation.RunElevated(uninstall: false, Path.GetFullPath(recipePath), payload, arguments.Variables, options);
         }
 
         Console.WriteLine();
@@ -88,6 +92,46 @@ unless --yes is given.";
         Console.WriteLine($"Done. Log: {logPath}");
         PrintNotes(recipe, "Remember:");
         return 0;
+    }
+
+    static int Uninstall(Recipe recipe, string recipePath, Arguments arguments)
+    {
+        using var planLog = new Log(null);
+        var planContext = new InstallContext(recipe, "", arguments.Variables, Array.Empty<string>(), dryRun: true, planLog);
+        var record = planContext.OpenRecord();
+        Console.WriteLine($"Recipe: {recipe.Name}");
+        Console.WriteLine($"Install record: {record.FilePath} ({record.Changes.Count} changes)");
+        if (record.Changes.Count == 0)
+        {
+            Console.WriteLine("There is nothing to uninstall for this recipe at this location.");
+            return 0;
+        }
+        Console.WriteLine();
+        Console.WriteLine("Uninstall plan (nothing has been changed yet):");
+        new Uninstaller(planContext, record).Run();
+
+        if (arguments.DryRun) return 0;
+        if (!arguments.Yes && !Confirm("Uninstall now?")) return 2;
+
+        var needsAdministrator = record.Changes.Any(c => c.ParsedKind == ChangeKind.RegistrySet && RegistryPaths.IsMachineKey(c.Path));
+        if (needsAdministrator && !Elevation.IsAdministrator())
+        {
+            Console.WriteLine();
+            Console.WriteLine("The install changed machine-wide registry keys, so the uninstall continues with administrator rights in a new window.");
+            return Elevation.RunElevated(uninstall: true, recipePath, "", arguments.Variables, Array.Empty<string>());
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("Uninstalling:");
+        var logPath = Path.Combine(recipe.RecipeDirectory, $"uninstall_{DateTime.Now:yyyy-MM-dd_HHmmss}.log");
+        using var log = new Log(logPath);
+        var context = new InstallContext(recipe, "", arguments.Variables, Array.Empty<string>(), dryRun: false, log);
+        var left = new Uninstaller(context, context.OpenRecord()).Run();
+        Console.WriteLine();
+        Console.WriteLine(left == 0
+            ? $"Done. Log: {logPath}"
+            : $"Done, with {left} changes left in place, listed above. They stay in the install record. Log: {logPath}");
+        return left == 0 ? 0 : 3;
     }
 
     static void PrintNotes(Recipe recipe, string heading)
@@ -105,6 +149,7 @@ unless --yes is given.";
     {
         using var log = new Log(logPath);
         var context = new InstallContext(recipe, payload, variables, options, dryRun, log);
+        if (!dryRun) log.Info($"Install record: {context.OpenRecord().FilePath}");
         for (var i = 0; i < recipe.Steps.Count; i++)
         {
             var step = recipe.Steps[i];
@@ -142,15 +187,16 @@ unless --yes is given.";
                 if (!recipe.Options.Any(o => o.Id.Equals(id, StringComparison.OrdinalIgnoreCase)))
                     throw new RecipeException($"The recipe has no option \"{id}\".");
             }
-            return arguments.Options.ToList();
+            return OptionRules.Complete(arguments.Options, recipe.Options);
         }
-        return OptionsWindow.Show(recipe);
+        var chosen = OptionsWindow.Show(recipe);
+        return chosen == null ? null : OptionRules.Complete(chosen, recipe.Options);
     }
 
-    static bool Confirm()
+    static bool Confirm(string question = "Install now?")
     {
         Console.WriteLine();
-        Console.Write("Install now? Type yes and press Enter: ");
+        Console.Write($"{question} Type yes and press Enter: ");
         return string.Equals(Console.ReadLine()?.Trim(), "yes", StringComparison.OrdinalIgnoreCase);
     }
 }
@@ -165,11 +211,18 @@ sealed class Arguments
     public bool DryRun { get; private set; }
     public bool Yes { get; private set; }
     public bool ShowHelp { get; private set; }
+    public bool Uninstall { get; private set; }
 
     public static Arguments Parse(string[] args)
     {
         var result = new Arguments();
-        for (var i = 0; i < args.Length; i++)
+        var first = 0;
+        if (args.Length > 0 && args[0].Equals("uninstall", StringComparison.OrdinalIgnoreCase))
+        {
+            result.Uninstall = true;
+            first = 1;
+        }
+        for (var i = first; i < args.Length; i++)
         {
             string Next() => i + 1 < args.Length ? args[++i] : throw new RecipeException($"{args[i]} needs a value.");
             switch (args[i])
@@ -216,8 +269,36 @@ static class OptionsWindow
             Padding = new Padding(12),
         };
         var layout = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill };
-        var boxes = recipe.Options.Select(o => new CheckBox { Text = o.Label, Checked = o.Default, AutoSize = true, Tag = o.Id }).ToList();
-        foreach (var box in boxes) layout.Controls.Add(box);
+        var defaults = OptionRules.Complete(recipe.Options.Where(o => o.Default).Select(o => o.Id), recipe.Options);
+        var boxes = recipe.Options.Select(o => new CheckBox
+        {
+            Text = o.Label,
+            Checked = defaults.Contains(o.Id, StringComparer.OrdinalIgnoreCase),
+            AutoSize = true,
+            Tag = o.Id,
+        }).ToList();
+        var updating = false;
+        foreach (var box in boxes)
+        {
+            layout.Controls.Add(box);
+            box.CheckedChanged += (_, _) =>
+            {
+                if (updating) return;
+                updating = true;
+                var id = (string)box.Tag;
+                foreach (var other in boxes)
+                {
+                    var otherId = (string)other.Tag;
+                    // Ticking an option ticks what it requires. Unticking an
+                    // option unticks every option that requires it.
+                    if (box.Checked && OptionRules.WithRequirements(new[] { id }, recipe.Options).Contains(otherId, StringComparer.OrdinalIgnoreCase))
+                        other.Checked = true;
+                    if (!box.Checked && OptionRules.WithRequirements(new[] { otherId }, recipe.Options).Skip(1).Contains(id, StringComparer.OrdinalIgnoreCase))
+                        other.Checked = false;
+                }
+                updating = false;
+            };
+        }
 
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true };
         var next = new Button { Text = "Show plan", DialogResult = DialogResult.OK, AutoSize = true };

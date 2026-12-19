@@ -1,0 +1,292 @@
+using System;
+using System.IO;
+using System.Linq;
+using Microsoft.Win32;
+
+namespace AppRecipes;
+
+/// <summary>
+/// Undo the changes in an install record, newest first.
+///
+/// We only ever act on recorded changes, and only when the thing is still
+/// exactly what we created. Anything else is left in place, or moved to the
+/// backup folder, and reported. In detail:
+/// - Every path passes the same checks as an install: inside the write
+///   roots, and no junction or symbolic link on the path.
+/// - We delete a file only when it is still the file we placed: the same
+///   file identity for a link, the same SHA-256 for a copy. Otherwise we move
+///   it to the backup folder.
+/// - We remove a folder only when we created it, it is a real folder and it
+///   is empty, with a call that refuses folders that are not empty.
+/// - We remove a junction only when it still points where we pointed it, and
+///   never touch the folder it points to.
+/// - We change a registry value only when it still has the value we set, and
+///   remove a key only when we created it and it is completely empty.
+/// - We restore a backup only to a path that is free, never over a file.
+/// - We remove a change from the record only after we undid it, so an
+///   interrupted uninstall can run again.
+/// </summary>
+sealed class Uninstaller
+{
+    readonly InstallContext context;
+    readonly InstallRecord record;
+    int undone, skipped;
+
+    public Uninstaller(InstallContext context, InstallRecord record)
+    {
+        this.context = context;
+        this.record = record;
+    }
+
+    /// <summary>Undo every recorded change, or describe the undo in a dry run. Returns the number of changes left in place.</summary>
+    public int Run()
+    {
+        for (var i = record.Changes.Count - 1; i >= 0; i--)
+        {
+            var change = record.Changes[i];
+            bool done;
+            try
+            {
+                done = Undo(change, i);
+            }
+            catch (Exception error) when (error is RecipeException or IOException or UnauthorizedAccessException)
+            {
+                context.Log.Warning($"{change.Kind} {change.Path}: left in place, because {error.Message}");
+                done = false;
+            }
+            if (done)
+            {
+                undone++;
+                if (!context.DryRun) record.RemoveAt(i);
+            }
+            else skipped++;
+        }
+        var verb = context.DryRun ? "would undo" : "undid";
+        context.Log.Info($"{verb} {undone} changes, left {skipped} in place");
+        return skipped;
+    }
+
+    bool Undo(Change change, int index) => change.ParsedKind switch
+    {
+        ChangeKind.FileLinked => UndoPlacedFile(change, IsSameLink(change)),
+        ChangeKind.FileCopied => UndoPlacedFile(change, HasRecordedHash(change)),
+        ChangeKind.FileReplaced => RestoreBackup(change),
+        ChangeKind.FileEdited => UndoEdit(change, index),
+        ChangeKind.FolderCreated => UndoFolder(change),
+        ChangeKind.JunctionCreated => UndoJunction(change),
+        ChangeKind.RegistrySet => UndoRegistry(change),
+        ChangeKind.ShortcutCreated => UndoShortcut(change),
+        ChangeKind.ProgramRun => Report(change, $"we ran {change.Path} during the install, and cannot undo what it did"),
+        _ => Report(change, "this kind of change has no undo"),
+    };
+
+    bool UndoPlacedFile(Change change, bool unchanged)
+    {
+        var path = context.WritablePath(change.Path);
+        if (!File.Exists(path)) return Done(change, "already gone");
+        if (unchanged)
+        {
+            Act(change, "delete the file we placed", () => NativeFiles.DeleteLink(path));
+            return true;
+        }
+        var backup = record.NewBackupPath(path);
+        Act(change, $"move it to {backup}, because it changed since the install", () => MoveToBackup(path, backup));
+        return true;
+    }
+
+    bool IsSameLink(Change change)
+    {
+        if (!File.Exists(change.Path)) return false;
+        var identity = NativeFiles.GetIdentity(change.Path);
+        return identity.Volume == change.Volume && identity.Index == change.Index;
+    }
+
+    bool HasRecordedHash(Change change) =>
+        File.Exists(change.Path) && InstallRecord.HashFile(change.Path) == change.Hash;
+
+    bool RestoreBackup(Change change)
+    {
+        var path = context.WritablePath(change.Path);
+        if (change.Backup == null || !File.Exists(change.Backup))
+            return Report(change, $"its backup {change.Backup} is missing");
+        if (File.Exists(path) || Directory.Exists(path))
+            return Report(change, $"something is at {path} again, so we do not restore {change.Backup} over it");
+        Act(change, $"move the original back from {change.Backup}", () =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            NativeFiles.MoveVerified(change.Backup, path);
+        });
+        return true;
+    }
+
+    bool UndoEdit(Change change, int index)
+    {
+        var path = context.WritablePath(change.Path);
+        if (change.Backup == null || !File.Exists(change.Backup))
+            return Report(change, $"its backup {change.Backup} is missing");
+        if (!File.Exists(path))
+            return Report(change, "the edited file is gone, so we leave the original in the backup folder");
+        if (InstallRecord.HashFile(path) != change.Hash)
+            return Report(change, $"it changed since the install, so we keep it. The original is in {change.Backup}");
+
+        // When this install also placed the file, putting the original back is
+        // pointless: the earlier change removes the file. We delete the edited
+        // file, which is exactly as we wrote it, and the earlier change then
+        // finds the file already gone. The original stays in the backup folder.
+        var placedByThisInstall = record.Changes.Take(index).Any(c =>
+            (c.ParsedKind == ChangeKind.FileLinked || c.ParsedKind == ChangeKind.FileCopied)
+            && string.Equals(c.Path, change.Path, StringComparison.OrdinalIgnoreCase));
+        if (placedByThisInstall)
+        {
+            Act(change, "delete the edited file, which this install also placed", () => NativeFiles.DeleteLink(path));
+            return true;
+        }
+        Act(change, $"put back the original from {change.Backup}", () =>
+        {
+            NativeFiles.DeleteLink(path);
+            File.Copy(change.Backup, path);
+        });
+        return true;
+    }
+
+    bool UndoFolder(Change change)
+    {
+        var path = context.WritablePath(change.Path);
+        if (!Directory.Exists(path)) return Done(change, "already gone");
+        if (NativeFiles.IsReparsePoint(path)) return Report(change, "it is a link now, not the folder we created");
+        if (Directory.GetFileSystemEntries(path).Length > 0) return Report(change, "it is not empty");
+        Act(change, "remove the empty folder we created", () => NativeFiles.RemoveEmptyFolder(path));
+        return true;
+    }
+
+    bool UndoJunction(Change change)
+    {
+        var path = context.WritablePath(change.Path, lastPartMayBeLink: true);
+        if (!Directory.Exists(path) && !File.Exists(path))
+        {
+            if (change.PreviousTarget == null) return Done(change, "already gone");
+        }
+        else
+        {
+            var target = NativeFiles.ReadJunctionTarget(path);
+            if (target == null) return Report(change, "it is no longer a junction");
+            if (!SamePath(target, change.Target!)) return Report(change, $"it points to {target} now, not to {change.Target}");
+        }
+
+        var describe = change.PreviousTarget == null
+            ? "remove the junction we created (the folder it points to stays)"
+            : $"point the junction back to {change.PreviousTarget}";
+        Act(change, describe, () =>
+        {
+            if (Directory.Exists(path)) NativeFiles.RemoveJunction(path);
+            if (change.PreviousTarget != null) NativeFiles.CreateJunction(path, change.PreviousTarget);
+        });
+        return true;
+    }
+
+    bool UndoRegistry(Change change)
+    {
+        var key = context.WritableRegistryKey(change.Path);
+        var (hive, subKey) = RegistryPaths.Split(key);
+        var label = string.IsNullOrEmpty(change.Name) ? $"{key} (default)" : $"{key}\\{change.Name}";
+        using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+        using var existing = baseKey.OpenSubKey(subKey, writable: !context.DryRun);
+        var current = existing?.GetValue(change.Name ?? "", null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (current == null)
+        {
+            if (!change.PreviousExists) return Done(change, $"{label} is already gone");
+            return Report(change, $"{label} is gone, so we do not recreate its previous value");
+        }
+
+        var currentText = Convert.ToString(current);
+        var ours = change.Secret ? InstallRecord.HashText(currentText) == change.Value : currentText == change.Value;
+        if (!ours) return Report(change, $"{label} changed since the install");
+
+        if (change.PreviousExists && change.Secret)
+            return Report(change, $"{label} had a secret value before the install, which we did not record, so we leave the current value");
+
+        var describe = change.PreviousExists ? $"set {label} back to {change.PreviousValue}" : $"remove {label}, which did not exist before";
+        Act(change, describe, () =>
+        {
+            if (change.PreviousExists)
+            {
+                var kind = (RegistryValueKind)Enum.Parse(typeof(RegistryValueKind), change.PreviousValueKind!);
+                existing!.SetValue(change.Name ?? "", ToRegistryValue(change.PreviousValue!, kind), kind);
+            }
+            else existing!.DeleteValue(change.Name ?? "");
+        });
+
+        if (change.KeyCreated) RemoveKeyIfEmpty(baseKey, subKey, key);
+        return true;
+    }
+
+    void RemoveKeyIfEmpty(RegistryKey baseKey, string subKey, string label)
+    {
+        using (var key = baseKey.OpenSubKey(subKey))
+        {
+            if (key == null) return;
+            var leftoverValues = context.DryRun ? key.ValueCount - 1 : key.ValueCount;
+            if (leftoverValues > 0 || key.SubKeyCount > 0) return;
+        }
+        Act(null, $"remove the empty key {label}, which we created", () => baseKey.DeleteSubKey(subKey, throwOnMissingSubKey: false));
+    }
+
+    bool UndoShortcut(Change change)
+    {
+        var path = context.WritablePath(change.Path);
+        if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return Report(change, "it is not a .lnk file");
+        if (File.Exists(path))
+        {
+            var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            dynamic shortcut = ((dynamic)shell).CreateShortcut(path);
+            if (!SamePath((string)shortcut.TargetPath, change.Target!))
+                return Report(change, $"it points to {(string)shortcut.TargetPath} now");
+        }
+        Act(change, change.Backup == null ? "delete the shortcut we created" : $"put back the shortcut from {change.Backup}", () =>
+        {
+            if (File.Exists(path)) NativeFiles.DeleteLink(path);
+            if (change.Backup != null && File.Exists(change.Backup)) File.Copy(change.Backup, path);
+        });
+        return true;
+    }
+
+    void Act(Change? change, string description, Action action)
+    {
+        var subject = change == null ? "" : $"{change.Kind} {change.Path}: ";
+        context.Log.Change($"{subject}{description}{(context.DryRun ? " (would do)" : "")}");
+        if (!context.DryRun) action();
+    }
+
+    bool Done(Change change, string reason)
+    {
+        context.Log.Skip($"{change.Kind} {change.Path}: {reason}");
+        return true;
+    }
+
+    bool Report(Change change, string reason)
+    {
+        context.Log.Warning($"{change.Kind} {change.Path}: left in place, because {reason}");
+        return false;
+    }
+
+    static void MoveToBackup(string path, string backup)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+        NativeFiles.MoveVerified(path, backup);
+    }
+
+    static bool SamePath(string a, string b) =>
+        string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Turn a recorded value back into a registry value. We record DWORD and
+    /// QWORD values as .NET prints them, which is signed, so we parse them as
+    /// signed numbers and accept large unsigned ones too.
+    /// </summary>
+    static object ToRegistryValue(string text, RegistryValueKind kind) => kind switch
+    {
+        RegistryValueKind.DWord => unchecked((int)long.Parse(text)),
+        RegistryValueKind.QWord => long.TryParse(text, out var signed) ? signed : unchecked((long)ulong.Parse(text)),
+        _ => text,
+    };
+}

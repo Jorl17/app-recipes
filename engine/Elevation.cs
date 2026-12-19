@@ -17,10 +17,13 @@ static class Elevation
     /// payload, variables and options, already confirmed. Returns its exit code,
     /// or 2 when the person declines the Windows prompt.
     /// </summary>
-    public static int RunElevated(string recipePath, string payload, IReadOnlyDictionary<string, string> variables,
+    public static int RunElevated(bool uninstall, string recipePath, string payload, IReadOnlyDictionary<string, string> variables,
         IReadOnlyCollection<string> options)
     {
-        var arguments = new List<string> { recipePath, "--payload", payload, "--yes", "--pause-at-end" };
+        var arguments = new List<string>();
+        if (uninstall) arguments.Add("uninstall");
+        arguments.AddRange(new[] { recipePath, "--yes", "--pause-at-end" });
+        if (!uninstall) arguments.AddRange(new[] { "--payload", payload });
         foreach (var pair in variables) arguments.AddRange(new[] { "--set", $"{pair.Key}={pair.Value}" });
         if (options.Count == 0) arguments.Add("--no-options");
         foreach (var option in options) arguments.AddRange(new[] { "--option", option });

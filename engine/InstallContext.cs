@@ -16,10 +16,12 @@ sealed class InstallContext
     readonly Dictionary<string, string> variables = new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> enabledOptions = new(StringComparer.OrdinalIgnoreCase);
     readonly Recipe recipe;
-    readonly string backupDirectory;
 
     public bool DryRun { get; }
     public Log Log { get; }
+
+    /// <summary>The record of changes, opened for a real run. Null in a dry run, which changes nothing.</summary>
+    public InstallRecord? Record { get; private set; }
 
     public InstallContext(Recipe recipe, string payloadDirectory, IReadOnlyDictionary<string, string> overrides,
         IEnumerable<string> enabledOptions, bool dryRun, Log log)
@@ -37,8 +39,46 @@ sealed class InstallContext
         variables["AppData"] = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         foreach (var pair in recipe.Variables) variables[pair.Key] = pair.Value;
         foreach (var pair in overrides) variables[pair.Key] = pair.Value;
+    }
 
-        backupDirectory = Path.Combine(recipe.RecipeDirectory, "backups", DateTime.Now.ToString("yyyy-MM-dd_HHmmss"));
+    /// <summary>
+    /// Open the install record for this recipe at this location. We identify
+    /// the location by the write roots that we can expand before any step
+    /// runs, so the same recipe installed in two places has two records.
+    /// </summary>
+    public InstallRecord OpenRecord()
+    {
+        var roots = new List<string>();
+        foreach (var root in recipe.WriteRoots)
+        {
+            try { roots.Add(ExpandPath(root)); }
+            catch (RecipeException) { }
+        }
+        if (roots.Count == 0) throw new RecipeException("None of the \"writeRoots\" can be expanded before the steps run.");
+        Record = InstallRecord.Open(recipe, roots);
+        return Record;
+    }
+
+    public void RecordChange(Change change) => Record?.Add(change);
+
+    /// <summary>
+    /// Create a folder and any missing folders above it, and record each one
+    /// we create, so that uninstall can remove them again when they are empty.
+    /// </summary>
+    public void CreateFolders(string folder)
+    {
+        var missing = new Stack<string>();
+        for (var current = folder; !Directory.Exists(current); current = Path.GetDirectoryName(current)!)
+        {
+            missing.Push(current);
+            if (Path.GetDirectoryName(current) == null) break;
+        }
+        while (missing.Count > 0)
+        {
+            var created = missing.Pop();
+            Directory.CreateDirectory(created);
+            RecordChange(new Change { Kind = nameof(ChangeKind.FolderCreated), Path = created });
+        }
     }
 
     public bool IsEnabled(string optionId) => enabledOptions.Contains(optionId);
@@ -90,21 +130,18 @@ sealed class InstallContext
     }
 
     /// <summary>
-    /// Move a file that exists nowhere else into this run's backup folder, so
-    /// that replacing it never loses data. A file with other hard links still
-    /// exists through them, so we only remove this link.
+    /// Move a file out of the way into the record's backup folder, so that
+    /// replacing it never loses data and uninstall can put it back. Moving one
+    /// name of a hard-linked file keeps it linked to its other names.
     /// </summary>
     public void RemoveForReplacement(string path)
     {
-        if (NativeFiles.GetIdentity(path).LinkCount > 1)
-        {
-            NativeFiles.DeleteLink(path);
-            return;
-        }
-        var backup = Path.Combine(backupDirectory, PathSafety.RelativeBackupName(path));
+        var record = Record ?? throw new InvalidOperationException("A dry run must not replace files.");
+        var backup = record.NewBackupPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
-        File.Move(path, backup);
-        Log.Info($"  backed up {path} -> {backup}");
+        NativeFiles.MoveVerified(path, backup);
+        RecordChange(new Change { Kind = nameof(ChangeKind.FileReplaced), Path = path, Backup = backup });
+        Log.Info($"  moved the existing {path} to {backup}");
     }
 
     /// <summary>

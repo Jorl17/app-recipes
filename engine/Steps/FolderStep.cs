@@ -22,6 +22,6 @@ sealed class FolderStep : Step
         }
         if (File.Exists(folder)) throw new RecipeException($"{folder} is a file, not a folder.");
         context.Log.Change($"folder {folder}{(context.DryRun ? " (would create)" : "")}");
-        if (!context.DryRun) Directory.CreateDirectory(folder);
+        if (!context.DryRun) context.CreateFolders(folder);
     }
 }

@@ -43,6 +43,25 @@ When you start `AppRecipes.exe` without arguments, it uses the `recipe.json` nex
 
 Every step checks the current state first and only changes what differs, so you can run a recipe again at any time. Each install writes a log file next to the recipe.
 
+## Uninstalling
+
+```powershell
+AppRecipes.exe uninstall recipes\nfsu2\recipe.json
+```
+
+Each install records every change it makes in `%LOCALAPPDATA%\AppRecipes\installs`, one file per recipe and install location. We save the record after every change, so an install that stops halfway still has an exact record. Files that an install moves out of the way, and the originals of edited files, go to `%LOCALAPPDATA%\AppRecipes\backups`.
+
+Uninstall undoes only recorded changes, newest first, and only when the thing is still exactly as the install left it:
+
+- We delete a file only when it is still the file we placed: the same file identity for a hard link, the same SHA-256 for a copy. A file that changed since the install, such as a save, goes to the backups folder instead.
+- We remove a folder only when we created it, it is a real folder and it is empty.
+- We remove a junction only when it still points where we pointed it, and never touch the folder it points to.
+- We change a registry value only when it still has the value we set, and then put back its old value or remove it. We remove a key only when we created it and it is empty.
+- We restore a backup only to a free path, never over a file.
+- Anything else stays in place, and we list it. Such changes stay in the record, so you can run the uninstall again.
+
+Uninstall shows its plan and asks first, like an install. It ends with exit code 3 when it left changes in place.
+
 ## Safety rules
 
 The engine follows these rules for every recipe, and the tests check them:
@@ -50,8 +69,9 @@ The engine follows these rules for every recipe, and the tests check them:
 - **It writes only inside the folders listed in `writeRoots`.** It refuses a root that is the root of a drive, inside the Windows folder, or exactly Program Files, the user profile, Documents or AppData.
 - **It never writes, deletes or renames through a junction or symbolic link.** It checks every existing folder from the write root down to the file. A write root inside a link is refused as well.
 - **It never follows a link when it reads a source folder.** A link inside a source folder stops the install.
-- **It never deletes a folder.** It removes single files and junctions, and only ever the link itself, never what it points to.
-- **Before it replaces a file that exists nowhere else, it moves the file to `backups\<date>` next to the recipe.** When the file has other hard links, it removes only this link.
+- **It never deletes a folder with its contents.** It removes single files, junctions and empty folders, and only ever the link itself, never what it points to.
+- **Every delete goes through one function** that opens the item without following links, checks through that handle that it is the expected kind of item and that its real location is exactly the given path, and then deletes through the same handle. A link anywhere on the path, even one created after our earlier checks, makes the delete fail.
+- **Before it replaces a file, it moves the file to `%LOCALAPPDATA%\AppRecipes\backups`,** so uninstall can put it back. Moving one name of a hard-linked file keeps its other names linked.
 - **It deletes a hard link without changing the read-only flag of the other links.** That keeps a read-only Base folder read-only.
 - **Before it edits a file that has other hard links, it gives the file its own copy,** so that the edit does not reach Base.
 - **It writes registry values only under `HKCU\Software\`, inside the keys listed in `registryRoots`.**
@@ -75,7 +95,9 @@ The engine follows these rules for every recipe, and the tests check them:
 
 A `{Name}` in any text is replaced with the variable of that name. An unknown name stops the install. These variables are always available: `RecipeDir`, `Payload`, `Documents`, `Desktop`, `LocalAppData` and `AppData`.
 
-Every step can have a `title` for the log, and a `when` with an option id. A step with `when` only runs when that option is ticked.
+Every step can have a `title` for the log, and a `when` with an option id. A step with `when` only runs when that option is ticked, so each step is written once, whatever the combination of options.
+
+An option can list other options in `requires`. Ticking it ticks those options, and unticking one of them unticks it, in the window and on the command line. We refuse a recipe in which an option requires an unknown option, or requires itself through other options.
 
 | Kind | Fields | What it does |
 |---|---|---|

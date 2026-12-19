@@ -94,9 +94,18 @@ sealed class FilesStep : Step
             }
 
             if (context.DryRun) continue;
-            Directory.CreateDirectory(Path.GetDirectoryName(targetFile)!);
-            if (mode == PlaceMode.Link) NativeFiles.CreateHardLink(targetFile, sourceFile);
-            else File.Copy(sourceFile, targetFile);
+            context.CreateFolders(Path.GetDirectoryName(targetFile)!);
+            if (mode == PlaceMode.Link)
+            {
+                NativeFiles.CreateHardLink(targetFile, sourceFile);
+                var identity = NativeFiles.GetIdentity(targetFile);
+                context.RecordChange(new Change { Kind = nameof(ChangeKind.FileLinked), Path = targetFile, Volume = identity.Volume, Index = identity.Index });
+            }
+            else
+            {
+                File.Copy(sourceFile, targetFile);
+                context.RecordChange(new Change { Kind = nameof(ChangeKind.FileCopied), Path = targetFile, Hash = InstallRecord.HashFile(targetFile) });
+            }
             if (readOnly) File.SetAttributes(targetFile, File.GetAttributes(targetFile) | FileAttributes.ReadOnly);
         }
 

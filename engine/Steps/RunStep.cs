@@ -38,6 +38,7 @@ sealed class RunStep : Step
         if (!File.Exists(executable)) throw new RecipeException($"{executable} does not exist.");
         using var process = Process.Start(new ProcessStartInfo(executable, args) { UseShellExecute = true })!;
         process.WaitForExit();
+        context.RecordChange(new Change { Kind = nameof(ChangeKind.ProgramRun), Path = executable });
         if (process.ExitCode != 0) throw new RecipeException($"{executable} exited with code {process.ExitCode}.");
     }
 }

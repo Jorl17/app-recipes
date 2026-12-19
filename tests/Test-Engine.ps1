@@ -30,6 +30,9 @@ function Remove-TestTree([string]$path) {
 }
 
 $root = Join-Path $env:TEMP ("AppRecipesTest-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+$stateDirectory = Join-Path $env:LOCALAPPDATA 'AppRecipes'
+$stateBackups = Join-Path $stateDirectory 'backups'
+$trap = $null
 $recipe = "$PSScriptRoot\sample\recipe.json"
 try {
     # A fake clean game and a payload.
@@ -74,6 +77,7 @@ try {
     # Safety: writing outside writeRoots is refused, and nothing is written.
     $outside = Join-Path $env:TEMP ("AppRecipesOutside-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
     $bad = Get-Content $recipe -Raw | ConvertFrom-Json
+    $bad.name = 'Sample checks'
     $bad.steps = @(@{ kind = 'files'; from = '{Payload}\mods'; to = $outside; mode = 'copy' })
     $badPath = "$root\bad-recipe.json"; $bad | ConvertTo-Json -Depth 5 | Set-Content $badPath
     $result = Install $badPath $root
@@ -120,16 +124,70 @@ try {
     $bad.steps = @(@{ kind = 'files'; from = '{Payload}\mods'; to = '{Build}'; mode = 'link'; existing = 'replace' })
     $bad | ConvertTo-Json -Depth 5 | Set-Content $badPath
     $result = Install $badPath $root
-    $backup = Get-ChildItem "$root\backups" -Recurse -Filter mod.asi -ErrorAction SilentlyContinue | Select-Object -First 1
-    Check "a replaced single file is backed up" ($result.Code -eq 0 -and $backup -and (Get-Content $backup.FullName) -eq 'my own edit')
+    $backup = Get-ChildItem $stateBackups -Recurse -Filter mod.asi -ErrorAction SilentlyContinue |
+        Where-Object { (Get-Content $_.FullName) -eq 'my own edit' } | Select-Object -First 1
+    Check "a replaced single file is backed up" ($result.Code -eq 0 -and $backup)
+
+    # Options: requiring an unknown option or a loop is refused, and ticking
+    # an option ticks what it requires.
+    $optionRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $optionRecipe.name = 'Sample options'
+    $optionRecipe.options = @(@{ id = 'base'; label = 'Base' }, @{ id = 'extra'; label = 'Extra'; requires = @('base') })
+    $optionRecipe.steps = @(
+        @{ kind = 'folder'; title = 'base folder'; when = 'base'; path = '{Root}\OptionBase' },
+        @{ kind = 'folder'; title = 'extra folder'; when = 'extra'; path = '{Root}\OptionExtra' })
+    $optionPath = "$root\option-recipe.json"; $optionRecipe | ConvertTo-Json -Depth 5 | Set-Content $optionPath
+    $output = & $Engine $optionPath --set "Root=$root" --option extra --dry-run 2>&1 | Out-String
+    Check "ticking an option ticks what it requires" ($output -match 'OptionBase \(would create\)' -and $output -match 'OptionExtra \(would create\)')
+    $optionRecipe.options = @(@{ id = 'base'; label = 'Base'; requires = @('extra') }, @{ id = 'extra'; label = 'Extra'; requires = @('base') })
+    $optionRecipe | ConvertTo-Json -Depth 5 | Set-Content $optionPath
+    $output = & $Engine $optionPath --set "Root=$root" --no-options --dry-run 2>&1 | Out-String
+    Check "options that require each other are refused" ($LASTEXITCODE -ne 0 -and $output -match 'requires itself')
+    $optionRecipe.options = @(@{ id = 'base'; label = 'Base'; requires = @('missing') })
+    $optionRecipe | ConvertTo-Json -Depth 5 | Set-Content $optionPath
+    $output = & $Engine $optionPath --set "Root=$root" --no-options --dry-run 2>&1 | Out-String
+    Check "requiring an unknown option is refused" ($LASTEXITCODE -ne 0 -and $output -match 'no option with that id')
+
+    # Uninstall. First we set three traps that it must not fall into.
+    Set-Content "$root\Saves\slot1.sav" "played more"
+    Set-ItemProperty "HKCU:\Software\AppRecipesTest\Sample" -Name InstallDir -Value "changed by the user"
+    $trap = Join-Path $env:TEMP ("AppRecipesTrap-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -ItemType Directory -Force $trap | Out-Null
+    Set-Content "$trap\level.dat" "precious"
+    Rename-Item "$root\Base\data" "data-moved"
+    cmd /c mklink /J "$root\Base\data" "$trap" | Out-Null
+
+    $planOnly = & $Engine uninstall $recipe --set "Root=$root" --set "Secrets=$root\private" --dry-run 2>&1 | Out-String
+    Check "the uninstall plan changes nothing" (Test-Path "$root\Play.lnk")
+    $uninstall = & $Engine uninstall $recipe --set "Root=$root" --set "Secrets=$root\private" --yes 2>&1 | Out-String
+    Check "uninstall reports the changes it left in place" ($LASTEXITCODE -eq 3)
+    Check "uninstall never follows a junction swapped in after the install" ((Get-Content "$trap\level.dat") -eq 'precious')
+    Check "the junction swapped in is left in place" (Test-Path "$root\Base\data")
+    Check "a save changed after the install is moved to backups, not deleted" (
+        -not (Test-Path "$root\Saves\slot1.sav") -and
+        (Get-ChildItem $stateBackups -Recurse -Filter slot1.sav | Where-Object { (Get-Content $_.FullName) -eq 'played more' }))
+    Check "a registry value changed after the install is left alone" ((Get-ItemProperty "HKCU:\Software\AppRecipesTest\Sample").InstallDir -eq 'changed by the user')
+    Check "a registry key we created is removed when empty" (-not (Test-Path "HKCU:\Software\AppRecipesTest\Sample\ergc"))
+    Check "the junction we created is removed" (-not (Test-Path "$root\GameFolder"))
+    Check "the shortcut we created is removed" (-not (Test-Path "$root\Play.lnk"))
+    Check "the build folder we created is removed" (-not (Test-Path "$root\Build"))
+    Check "the original game files are untouched" ((Test-Path "$root\Original\game.exe") -and (Get-Content "$root\Original\settings.ini" -Raw) -match 'Borderless = 0')
+    Check "the moved real folder is untouched" (Test-Path "$root\Base\data-moved\level.dat")
 }
 finally {
     Remove-Item "HKCU:\Software\AppRecipesTest" -Recurse -ErrorAction SilentlyContinue
     Remove-TestTree $root
     if ($outside) { Remove-TestTree $outside }
+    if ($trap) { Remove-TestTree $trap }
     Remove-TestTree "$PSScriptRoot\sample\payload"
-    Remove-TestTree "$PSScriptRoot\sample\backups"
     Get-ChildItem "$PSScriptRoot\sample" -Filter *.log | ForEach-Object { [IO.File]::Delete($_.FullName) }
+    # Remove the install records and backups of this test run.
+    Get-ChildItem "$stateDirectory\installs" -Filter 'Sample-*.json' -ErrorAction SilentlyContinue |
+        Where-Object { (Get-Content $_.FullName -Raw) -like "*$($root.Replace('\', '\\'))*" } |
+        ForEach-Object {
+            Remove-TestTree (Join-Path $stateBackups $_.BaseName)
+            [IO.File]::Delete($_.FullName)
+        }
 }
 
 if ($failures -gt 0) { Write-Host "$failures check(s) failed" -ForegroundColor Red; exit 1 }

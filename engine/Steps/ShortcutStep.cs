@@ -46,6 +46,16 @@ sealed class ShortcutStep : Step
 
         context.Log.Change($"shortcut {link} -> {wantedTarget} {wantedArguments}{(context.DryRun ? " (would create)" : "")}");
         if (context.DryRun) return;
+
+        string? backup = null;
+        if (File.Exists(link))
+        {
+            backup = context.Record!.NewBackupPath(link);
+            Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+            File.Copy(link, backup);
+        }
+        context.CreateFolders(Path.GetDirectoryName(link)!);
+        context.RecordChange(new Change { Kind = nameof(ChangeKind.ShortcutCreated), Path = link, Target = wantedTarget, Backup = backup });
         shortcut.TargetPath = wantedTarget;
         shortcut.Arguments = wantedArguments;
         shortcut.WorkingDirectory = wantedDirectory;
