@@ -494,6 +494,16 @@ try {
     Check "the maintenance tool knows the install location" ((Get-Content "$packRoot\Tool\installed.json" -Raw) -match [regex]::Escape(($packRoot -replace '\\', '\\')))
     Check "the maintenance tool has a shortcut" (Test-Path "$packRoot\Saves and uninstall.lnk")
     Check "the maintenance tool has the icon of the recipe" (Test-Path "$packRoot\Tool\icon.png")
+    $output = & $Engine icon $tool --out "$root\tool-icon.png" 2>&1 | Out-String
+    $toolIcon = if (Test-Path "$root\tool-icon.png") { New-Object Drawing.Bitmap "$root\tool-icon.png" }
+    $centre = if ($toolIcon) { $toolIcon.GetPixel([int]($toolIcon.Width / 2), [int]($toolIcon.Height / 2)) }
+    Check "the maintenance tool program shows the icon of the recipe" ($centre -and $centre.R -gt 200 -and $centre.G -lt 50)
+    if ($toolIcon) { $toolIcon.Dispose() }
+    # update-tool: a newer recipe reaches the maintenance tool of an install without a new install.
+    $packRecipe.notes = @('A note from a newer recipe.')
+    $packRecipe | ConvertTo-Json -Depth 5 | Set-Content "$packRecipeDir\recipe.json"
+    $output = & $Engine update-tool "$packRecipeDir\recipe.json" 2>&1 | Out-String
+    Check "update-tool brings a newer recipe into the maintenance tool" ($LASTEXITCODE -eq 0 -and (Get-Content "$packRoot\Tool\recipe.json" -Raw) -match 'A note from a newer recipe')
     $output = & $tool --yes 2>&1 | Out-String
     Check "the maintenance tool refuses to install" ($LASTEXITCODE -ne 0 -and $output -match 'maintenance tool')
     $output = & $tool backup-saves --to "$root\tool-backup" 2>&1 | Out-String
