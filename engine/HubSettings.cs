@@ -51,11 +51,14 @@ sealed class HubSettings
         else File.Move(temporary, FilePath);
     }
 
-    public LastBackup? LastBackupOf(InstalledApp app) =>
-        LastBackups.TryGetValue(Path.GetFileName(app.RecordPath), out var last) ? last : null;
+    /// <summary>The last backup of an app, or of one of its parts.</summary>
+    public LastBackup? LastBackupOf(InstalledApp app, string? partId = null) =>
+        LastBackups.TryGetValue(Key(app, partId), out var last) ? last : null;
 
-    public void RememberBackup(InstalledApp app, string folder)
+    public void RememberBackup(InstalledApp app, string folder, string? partId = null)
     {
-        LastBackups[Path.GetFileName(app.RecordPath)] = new LastBackup { Time = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), Folder = folder };
+        LastBackups[Key(app, partId)] = new LastBackup { Time = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), Folder = folder };
     }
+
+    static string Key(InstalledApp app, string? partId) => Path.GetFileName(app.RecordPath) + (partId == null ? "" : "#" + partId);
 }

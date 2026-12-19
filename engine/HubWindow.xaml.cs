@@ -22,6 +22,7 @@ public partial class HubWindow : Window
     readonly HubSettings settings = HubSettings.Load();
     Page current;
     InstalledApp? backupApp;
+    RecipePart? backupPart;
     string backupFolder = "";
     bool busy;
 
@@ -74,7 +75,7 @@ public partial class HubWindow : Window
         (TitleText.Text, SubtitleText.Text) = page switch
         {
             Page.Apps => ("My apps", "The apps installed with App Recipes on this PC."),
-            Page.Backup => ($"Back up {backupApp?.Recipe.Name}", "The backup is a new folder inside the folder below, with a checked copy of every file."),
+            Page.Backup => ($"Back up {backupApp?.Recipe.Name}{(backupPart == null ? "" : ": " + backupPart.Label)}", "The backup is a new folder inside the folder below, with a checked copy of every file."),
             Page.Setup => ("Install or make a setup", ""),
             _ => (ProductInfo.Name, "Install apps with their mods and settings, and keep backups of their saves."),
         };
@@ -102,9 +103,14 @@ public partial class HubWindow : Window
 
     UIElement AppRow(InstalledApp app)
     {
-        var backup = new Button { Content = "Back up saves", Style = (Style)FindResource("PrimaryButton"), VerticalAlignment = VerticalAlignment.Center };
-        backup.Click += (_, _) => ShowBackup(app);
-        backup.IsEnabled = app.Recipe.SaveLocations.Count > 0;
+        var hasParts = app.Parts.Count > 0;
+        var backup = new Button
+        {
+            Content = hasParts ? "Back up all saves" : "Back up saves",
+            Style = (Style)FindResource("PrimaryButton"), VerticalAlignment = VerticalAlignment.Center,
+            IsEnabled = app.Recipe.SaveLocations.Count > 0,
+        };
+        backup.Click += (_, _) => ShowBackup(app, null);
 
         var more = new Button { Content = "More", Style = (Style)FindResource("BaseButton"), VerticalAlignment = VerticalAlignment.Center };
         var menu = new ContextMenu();
@@ -117,28 +123,58 @@ public partial class HubWindow : Window
         more.ContextMenu = menu;
         more.Click += (_, _) => { menu.PlacementTarget = more; menu.IsOpen = true; };
 
-        var last = settings.LastBackupOf(app);
         var text = new StackPanel { Margin = new Thickness(0, 0, 24, 0) };
         text.Children.Add(new TextBlock { Text = app.Recipe.Name, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        text.Children.Add(Subtle(string.Join("  ·  ", app.Folders)));
-        text.Children.Add(Subtle(last == null ? "Not backed up with App Recipes yet" : $"Saves last backed up on {last.Time}, to {last.Folder}"));
+        if (!hasParts) text.Children.Add(Subtle(string.Join("  ·  ", app.Folders)));
+        text.Children.Add(Subtle(LastBackupText(settings.LastBackupOf(app))));
 
-        var icon = RecipeIcons.Load(app.Recipe);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         buttons.Children.Add(backup);
         buttons.Children.Add(more);
-        var row = new DockPanel();
+        var head = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Right);
-        row.Children.Add(buttons);
+        head.Children.Add(buttons);
+        var icon = RecipeIcons.Load(app.Recipe);
         if (icon != null)
         {
             var image = new Image { Source = icon, Width = 40, Height = 40, Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Top };
             DockPanel.SetDock(image, Dock.Left);
-            row.Children.Add(image);
+            head.Children.Add(image);
         }
-        row.Children.Add(text);
-        return new Border { Style = (Style)FindResource("CardBorder"), Padding = new Thickness(20, 14, 20, 14), Child = row };
+        head.Children.Add(text);
+
+        var card = new StackPanel();
+        card.Children.Add(head);
+        foreach (var (part, folder) in app.Parts) card.Children.Add(PartRow(app, part, folder, indent: icon != null ? 56 : 0));
+        return new Border { Style = (Style)FindResource("CardBorder"), Padding = new Thickness(20, 14, 20, 14), Child = card };
     }
+
+    /// <summary>A part of an app, under the app: its label, its folder, its last backup and its own backup.</summary>
+    UIElement PartRow(InstalledApp app, RecipePart part, string folder, double indent)
+    {
+        var backup = new Button
+        {
+            Content = "Back up", Style = (Style)FindResource("BaseButton"), VerticalAlignment = VerticalAlignment.Center,
+            IsEnabled = app.Recipe.SaveLocations.Count > 0,
+        };
+        backup.Click += (_, _) => ShowBackup(app, part);
+        var text = new StackPanel { Margin = new Thickness(0, 0, 24, 0) };
+        text.Children.Add(new TextBlock { Text = part.Label, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(Subtle(folder));
+        text.Children.Add(Subtle(LastBackupText(settings.LastBackupOf(app, part.Id))));
+        var row = new DockPanel();
+        DockPanel.SetDock(backup, Dock.Right);
+        row.Children.Add(backup);
+        row.Children.Add(text);
+        return new Border
+        {
+            BorderBrush = (Brush)FindResource("Stroke"), BorderThickness = new Thickness(0, 1, 0, 0),
+            Margin = new Thickness(indent, 12, 0, 0), Padding = new Thickness(0, 12, 0, 0), Child = row,
+        };
+    }
+
+    static string LastBackupText(LastBackup? last) =>
+        last == null ? "Not backed up with App Recipes yet" : $"Last backed up on {last.Time}, to {last.Folder}";
 
     TextBlock Subtle(string text) => new()
     {
@@ -147,14 +183,16 @@ public partial class HubWindow : Window
 
     // ----- Backing up -----
 
-    void ShowBackup(InstalledApp app)
+    void ShowBackup(InstalledApp app, RecipePart? part)
     {
         backupApp = app;
+        backupPart = part;
         backupFolder = settings.BackupFolder
             ?? SaveBackup.DefaultFolder(app.Recipe, app.Tool.AllVariables())
             ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         BackupFolderText.Text = backupFolder;
-        BackupHint.Text = "This backs up: " + string.Join(", ", app.Recipe.SaveLocations.Select(location => location.Label)) + ".";
+        var locations = app.Recipe.SaveLocations.Where(location => part == null || location.Part == null || location.Part.Equals(part.Id, StringComparison.OrdinalIgnoreCase));
+        BackupHint.Text = "This backs up: " + string.Join(", ", locations.Select(location => location.Label)) + ".";
         BackupResult.Visibility = Visibility.Collapsed;
         BackupLogBorder.Visibility = Visibility.Collapsed;
         BackupLog.Clear();
@@ -174,6 +212,7 @@ public partial class HubWindow : Window
     {
         if (backupApp == null || busy) return;
         var app = backupApp;
+        var part = backupPart;
         var folder = backupFolder;
         SetBusy(true);
         BackupLog.Clear();
@@ -185,7 +224,7 @@ public partial class HubWindow : Window
         Task.Run(() =>
         {
             using var log = new Log(null, Append);
-            return SaveBackup.Run(app.Recipe, app.Tool.AllVariables(), folder, log);
+            return SaveBackup.Run(app.Recipe, app.Tool.AllVariables(), folder, log, part?.Id);
         }).ContinueWith(task =>
         {
             SetBusy(false);
@@ -200,7 +239,7 @@ public partial class HubWindow : Window
                 return;
             }
             settings.BackupFolder = folder;
-            settings.RememberBackup(app, task.Result);
+            settings.RememberBackup(app, task.Result, part?.Id);
             settings.Save();
             StatusText.Text = "Backed up";
             BackupResult.Text = $"The backup is in {task.Result}.";

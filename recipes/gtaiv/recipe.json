@@ -43,11 +43,15 @@
     "The game needs the Rockstar Games Launcher. It may show an error message at start, and the game starts anyway."
   ],
   "saveBackupFolder": "{Root}\\_mods\\save_backups",
+  "parts": [
+    { "id": "faithful", "label": "Faithful build", "folder": "{Faithful}", "when": "faithful" },
+    { "id": "rtx", "label": "RTX build", "folder": "{Rtx}", "when": "rtx" }
+  ],
   "saves": [
     { "id": "saves", "label": "Saves", "path": "{Documents}\\Rockstar Games\\GTA IV" },
-    { "id": "faithful-settings", "label": "Faithful settings", "path": "{Faithful}", "include": ["Savefiles\\**\\*", "plugins\\*.cfg", "plugins\\*.ini", "commandline.txt"] },
-    { "id": "rtx-profile", "label": "RTX graphics settings and key bindings", "path": "{RtxProfile}" },
-    { "id": "rtx-settings", "label": "RTX mod settings", "path": "{Rtx}", "include": ["plugins\\*.cfg", "plugins\\*.ini", "rtx.conf", "rtx_comp\\*.toml", "commandline.txt"] }
+    { "id": "faithful-settings", "label": "Faithful settings", "path": "{Faithful}", "part": "faithful", "include": ["Savefiles\\**\\*", "plugins\\*.cfg", "plugins\\*.ini", "commandline.txt"] },
+    { "id": "rtx-profile", "label": "RTX graphics settings and key bindings", "path": "{RtxProfile}", "part": "rtx" },
+    { "id": "rtx-settings", "label": "RTX mod settings", "path": "{Rtx}", "part": "rtx", "include": ["plugins\\*.cfg", "plugins\\*.ini", "rtx.conf", "rtx_comp\\*.toml", "commandline.txt"] }
   ],
   "optionGroups": [
     { "label": "Builds", "options": ["faithful", "rtx"], "choose": "atLeastOne" }

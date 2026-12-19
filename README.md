@@ -209,6 +209,8 @@ The engine follows these rules for every recipe, and the tests check them:
 
 A recipe can also list what the install contains under `contents`, for the person who installs it. Each entry has a `name`, and optionally a `version`, `author`, `source` address, `description` and the option in `when` that it belongs to. The window shows the list under "What's included", and the plan on the command line prints it. `notes` are for what the person must do by hand after the install.
 
+A recipe can list its `parts`, such as two builds of a game, each with an `id`, a `label`, a `folder` and optionally `when` with the option it belongs to. A save location can belong to a part with `"part"`. Without it, every part shares the save location. The hub shows the parts of each app under the app, each with its own backup. `backup-saves --part <id>` backs up the saves of that part and the shared ones, into a folder named after the part. A backup of everything has a folder for each part and the folder Shared.
+
 A recipe should have an `id` that never changes, such as `"id": "gtaiv"`, with lower case letters, digits and dashes. Together with the install location, it identifies the install record, so the name, the step titles and the other write folders can change later. Without `id`, we use the name in lower case. A record from before ids existed moves to its new name at the next install or uninstall.
 
 A recipe can have an `icon`: a `.png` or `.ico` file directly in the recipe folder, such as `"icon": "icon.png"`. The setup window, the hub and the maintenance tool show it. `AppRecipes icon <program.exe> --out icon.png` saves the icon of a program in the largest size that the program has. Without `icon`, the windows show no icon.
