@@ -1,6 +1,6 @@
 # Instructions for agents
 
-This file is for an AI agent that works in this repository, most often to write a recipe for a new app or game. Read `README.md` for the engine and the recipe format, and `docs/status.md` for the working rules and the current state. The rules there apply to you.
+This file is for an AI agent that works in this repository, most often to write a recipe for a new app or game. Read `README.md` for the engine and the recipe format, and `private/status.md`, when it exists, for the working rules and the current state. The rules there apply to you. The `private` folder is ignored by git and never published.
 
 ## Rules you must never break
 
@@ -9,7 +9,7 @@ This file is for an AI agent that works in this repository, most often to write 
 - **Never delete, move or write through a junction or symbolic link.** Use the engine for changes. When you must remove test files by hand, remove one file or one empty folder at a time, and remove a link as a link.
 - **Never weaken a safety check to make a recipe work.** When a check refuses a recipe, change the recipe. If you believe the check is wrong, explain it to the person first.
 - **Keep private values out of the repository.** CD keys, serial numbers and passwords go in the recipe's `private` folder, which git ignores and `pack` leaves out. Never print them.
-- **Do not create Claude memory files.** Write decisions and open points in `docs/status.md`.
+- **Do not create Claude memory files.** Write decisions and open points in `private/status.md`. Never put personal notes, messages or private links in a tracked file.
 
 ## Writing a recipe
 
