@@ -21,6 +21,8 @@ enum ChangeKind
     FileEdited,
     /// <summary>A folder that did not exist before.</summary>
     FolderCreated,
+    /// <summary>A real folder that we moved from Target to Path.</summary>
+    FolderMoved,
     /// <summary>A junction to Target. PreviousTarget is set when we pointed an existing junction elsewhere.</summary>
     JunctionCreated,
     /// <summary>A registry value. Previous* describe the value before, KeyCreated says whether the key existed.</summary>

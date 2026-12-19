@@ -95,6 +95,7 @@ sealed class Uninstaller
         ChangeKind.FileReplaced => RestoreBackup(change),
         ChangeKind.FileEdited => UndoEdit(change, index),
         ChangeKind.FolderCreated => UndoFolder(change),
+        ChangeKind.FolderMoved => UndoMove(change),
         ChangeKind.JunctionCreated => UndoJunction(change),
         ChangeKind.RegistrySet => UndoRegistry(change),
         ChangeKind.ShortcutCreated => UndoShortcut(change),
@@ -181,6 +182,19 @@ sealed class Uninstaller
         if (Directory.GetFileSystemEntries(path).Any(Exists)) return Report(change, "it is not empty");
         PlanRemoval(path);
         Act(change, "remove the empty folder we created", () => NativeFiles.RemoveEmptyFolder(path));
+        return true;
+    }
+
+    /// <summary>Move a folder back, when it is still a real folder and its old path is free.</summary>
+    bool UndoMove(Change change)
+    {
+        var path = context.WritablePath(change.Path);
+        var original = context.WritablePath(change.Target!, lastPartMayBeLink: true);
+        if (!Exists(path)) return Report(change, "it is no longer there");
+        if (NativeFiles.IsReparsePoint(path)) return Report(change, "it is a link now");
+        if (Exists(original)) return Report(change, $"{original} exists again");
+        PlanRemoval(path);
+        Act(change, $"move it back to {original}", () => Directory.Move(path, original));
         return true;
     }
 

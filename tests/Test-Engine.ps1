@@ -401,6 +401,44 @@ try {
     $output = & $Engine $downloadPath --set "Root=$root" --file "does-not-exist.zip=$insteadZip" --yes 2>&1 | Out-String
     Check "a chosen file replaces an automatic download" ($LASTEXITCODE -eq 0 -and (Test-Path "$root\Instead\instead.txt") -and $output -notmatch 'Downloading')
 
+    # Move a store folder to Base, build from it, and put a junction where the store folder was.
+    $moveRoot = "$root\move"
+    New-Item -ItemType Directory -Force "$moveRoot\store\Game\data" | Out-Null
+    Set-Content "$moveRoot\store\Game\game.exe" "store game"
+    Set-Content "$moveRoot\store\Game\data\level.dat" "level"
+    $moveRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $moveRecipe.name = 'Sample move'
+    $moveRecipe.writeRoots = @('{Root}\move')
+    $moveRecipe.options = @()
+    $moveRecipe.steps = @(
+        @{ kind = 'moveFolder'; from = '{Root}\move\store\Game'; to = '{Root}\move\Builds\Base' },
+        @{ kind = 'files'; from = '{Root}\move\Builds\Base'; to = '{Root}\move\Builds\Build'; mode = 'link' },
+        @{ kind = 'junction'; path = '{Root}\move\store\Game'; target = '{Root}\move\Builds\Build'; keepExisting = $true })
+    $movePath = "$root\move-recipe.json"
+    $moveRecipe | ConvertTo-Json -Depth 5 | Set-Content $movePath
+    $output = & $Engine $movePath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "a store folder is moved and replaced by a junction" (
+        $LASTEXITCODE -eq 0 -and (Test-Path "$moveRoot\Builds\Base\game.exe") -and
+        ((Get-Item "$moveRoot\store\Game").Target -contains "$moveRoot\Builds\Build"))
+    $output = & $Engine $movePath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "a moved folder is already in place the second time" ($output -notmatch 'would' -and $output -match 'already in place')
+    cmd /c rmdir "$moveRoot\store\Game" | Out-Null
+    cmd /c mklink /J "$moveRoot\store\Game" "$moveRoot\Builds\Base" | Out-Null
+    $output = & $Engine $movePath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "a junction with keepExisting keeps its other target" ($output -match 'kept' -and $output -notmatch 'would create')
+    cmd /c rmdir "$moveRoot\store\Game" | Out-Null
+    cmd /c mklink /J "$moveRoot\store\Game" "$moveRoot\Builds\Build" | Out-Null
+    New-Item -ItemType Directory -Force "$moveRoot\other\Game" | Out-Null
+    $moveRecipe.steps = @(@{ kind = 'moveFolder'; from = '{Root}\move\other\Game'; to = '{Root}\move\Builds\Base' })
+    $moveRecipe.name = 'Sample move conflict'
+    $moveRecipe | ConvertTo-Json -Depth 5 | Set-Content "$root\move-conflict.json"
+    $output = & $Engine "$root\move-conflict.json" --set "Root=$root" --yes 2>&1 | Out-String
+    Check "moving onto an existing real folder is refused" ($LASTEXITCODE -ne 0 -and $output -match 'both real folders' -and (Test-Path "$moveRoot\other\Game"))
+    $output = & $Engine uninstall $movePath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "the uninstall moves the store folder back" (
+        $LASTEXITCODE -eq 0 -and (Test-Path "$moveRoot\store\Game\data\level.dat") -and
+        -not (Get-Item "$moveRoot\store\Game").LinkType -and -not (Test-Path "$moveRoot\Builds"))
+
     # Uninstall. First we set three traps that it must not fall into.
     Set-Content "$root\Saves\slot1.sav" "played more"
     Set-ItemProperty "HKCU:\Software\AppRecipesTest\Sample" -Name InstallDir -Value "changed by the user"

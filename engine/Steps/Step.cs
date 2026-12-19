@@ -5,6 +5,7 @@ enum StepKind
 {
     RequireSteamApp,
     Download,
+    MoveFolder,
     Files,
     Folder,
     Junction,
@@ -44,6 +45,7 @@ abstract class Step
         {
             StepKind.RequireSteamApp => new RequireSteamAppStep(node),
             StepKind.Download => new DownloadStep(node),
+            StepKind.MoveFolder => new MoveFolderStep(node),
             StepKind.Files => new FilesStep(node),
             StepKind.Folder => new FolderStep(node),
             StepKind.Junction => new JunctionStep(node),

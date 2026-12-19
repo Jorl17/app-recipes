@@ -47,6 +47,7 @@ to the private folder, not into the recipe.";
     static int Main(string[] args)
     {
         var gui = args.Length == 0 || args.Contains("--gui");
+        if (!gui) Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         PackedSetup? packed = null;
         try
         {

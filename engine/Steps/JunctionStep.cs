@@ -5,18 +5,21 @@ namespace AppRecipes;
 
 /// <summary>
 /// Make "path" a junction to "target". An existing junction is pointed at the
-/// new target. A real folder at "path" is an error, because replacing it
-/// could lose data.
+/// new target, unless "keepExisting" is true, for a junction that the person
+/// switches between targets. A real folder at "path" is an error, because
+/// replacing it could lose data.
 /// </summary>
 sealed class JunctionStep : Step
 {
     readonly string path;
     readonly string target;
+    readonly bool keepExisting;
 
     public JunctionStep(JsonObject node) : base(StepKind.Junction, node)
     {
         path = node.RequiredString("path");
         target = node.RequiredString("target");
+        keepExisting = node.OptionalBool("keepExisting") ?? false;
     }
 
     public override void Run(InstallContext context)
@@ -30,7 +33,7 @@ sealed class JunctionStep : Step
         }
 
         string? previousTarget = null;
-        if (Directory.Exists(link) || File.Exists(link))
+        if (context.Occupied(link))
         {
             if (!NativeFiles.IsReparsePoint(link))
                 throw new RecipeException($"{link} is a real folder or file, not a junction. Move it away by hand first.");
@@ -38,6 +41,11 @@ sealed class JunctionStep : Step
                 && string.Equals(NativeFiles.ResolveFinalPath(link), NativeFiles.ResolveFinalPath(destination), StringComparison.OrdinalIgnoreCase))
             {
                 context.Log.Skip($"junction {link} -> {destination}: already in place");
+                return;
+            }
+            if (keepExisting)
+            {
+                context.Log.Skip($"junction {link} -> {NativeFiles.ReadJunctionTarget(link)}: kept");
                 return;
             }
             if (!context.DryRun)

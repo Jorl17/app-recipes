@@ -21,6 +21,15 @@ sealed class InstallContext
     public bool DryRun { get; }
     public Log Log { get; }
 
+    /// <summary>Paths that an earlier step of a plan moves away, so later steps of the plan treat them as free.</summary>
+    readonly HashSet<string> plannedAway = new(StringComparer.OrdinalIgnoreCase);
+
+    public void PlanMoveAway(string path) => plannedAway.Add(Path.GetFullPath(path).TrimEnd('\\'));
+
+    /// <summary>Return true when a file or folder is at the path, and no earlier step of this plan moves it away.</summary>
+    public bool Occupied(string path) =>
+        (File.Exists(path) || Directory.Exists(path)) && !(DryRun && plannedAway.Contains(Path.GetFullPath(path).TrimEnd('\\')));
+
     /// <summary>Files that the person chose for downloads, by the file name in the download step.</summary>
     public Dictionary<string, string> ChosenFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
