@@ -24,6 +24,7 @@ Usage:
   AppRecipes install-hub
   AppRecipes icon <program.exe> --out <icon.png>
   AppRecipes update-tool <recipe.json>
+  AppRecipes draft-recording <recording.json> --out <new folder> [--name <name>]
 
 Without arguments, or with --gui, we open the setup window. Without a
 recipe path, we use recipe.json next to this program. When there is
@@ -85,6 +86,7 @@ to the private folder, not into the recipe.";
             if (args.Length > 0 && args[0].Equals("install-hub", StringComparison.OrdinalIgnoreCase)) return InstallHub();
             if (args.Length > 0 && args[0].Equals("icon", StringComparison.OrdinalIgnoreCase)) return SaveIcon(args);
             if (args.Length > 0 && args[0].Equals("update-tool", StringComparison.OrdinalIgnoreCase)) return UpdateTool(args);
+            if (args.Length > 0 && args[0].Equals("draft-recording", StringComparison.OrdinalIgnoreCase)) return DraftRecording(args);
             packed = Pack.OpenSelf();
             if (args.Length > 0 && args[0].Equals("agent", StringComparison.OrdinalIgnoreCase))
             {
@@ -189,6 +191,21 @@ to the private folder, not into the recipe.";
         using var log = new Log(Runner.NewLogPath(recipe, "update-tool"), Log.ToConsole);
         Runner.UpdateMaintenanceTool(recipe, apps[0].Tool, log);
         log.Info($"Updated the maintenance tool in {apps[0].Tool.Folder}.");
+        return 0;
+    }
+
+    /// <summary>The draft-recording command: AppRecipes draft-recording recording.json --out folder [--name name].</summary>
+    static int DraftRecording(string[] args)
+    {
+        string? Option(string name)
+        {
+            var index = Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+            return index > 0 && index + 1 < args.Length ? args[index + 1] : null;
+        }
+        var output = Option("--out");
+        if (args.Length < 2 || output == null) throw new RecipeException("Usage: AppRecipes draft-recording <recording.json> --out <new folder> [--name <name>]");
+        using var log = new Log(null, Log.ToConsole);
+        RecordingDraft.Run(args[1], output, Option("--name") ?? "Draft from a recording", log);
         return 0;
     }
 

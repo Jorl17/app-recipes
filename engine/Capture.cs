@@ -129,50 +129,62 @@ static class Capture
         }
         foreach (var valueName in opened.GetValueNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
         {
-            var label = valueName.Length == 0 ? $"{key} (default)" : $"{key}\\{valueName}";
-            var kind = opened.GetValueKind(valueName);
-            var raw = opened.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-            string? type = kind switch
-            {
-                RegistryValueKind.String => null,
-                RegistryValueKind.ExpandString => "expandString",
-                RegistryValueKind.DWord => "dWord",
-                RegistryValueKind.QWord => "qWord",
-                _ => "unsupported",
-            };
-            if (type == "unsupported" || raw == null)
-            {
-                skipped.Add($"{label} ({kind})");
-                continue;
-            }
-            var text = kind switch
-            {
-                RegistryValueKind.DWord => unchecked((uint)(int)raw).ToString(),
-                RegistryValueKind.QWord => unchecked((ulong)(long)raw).ToString(),
-                _ => (string)raw,
-            };
-            var fields = new List<(string, object)> { ("kind", "registry"), ("key", key) };
-            if (valueName.Length > 0) fields.Add(("name", valueName));
-            if (SecretName.IsMatch(key) || SecretName.IsMatch(valueName))
-            {
-                var fileName = Regex.Replace(Path.GetFileName(key) + (valueName.Length > 0 ? "-" + valueName : ""), "[^A-Za-z0-9]+", "-").Trim('-') + ".txt";
-                var privateFolder = Path.Combine(output, "private");
-                Directory.CreateDirectory(privateFolder);
-                File.WriteAllText(Path.Combine(privateFolder, fileName), text + Environment.NewLine, new UTF8Encoding(false));
-                fields.Add(("valueFromFile", "{Secrets}\\" + fileName));
-                secrets.Add($"{label} -> private\\{fileName}");
-                log.Change($"registry {label} = (written to private\\{fileName}, not shown)");
-            }
-            else
-            {
-                fields.Add(("value", text));
-                log.Change($"registry {label} = {text}");
-            }
-            if (type != null) fields.Add(("type", type));
-            steps.Add(Obj(fields.ToArray()));
+            var step = ValueStep(key, opened, valueName, output, secrets, skipped, log);
+            if (step != null) steps.Add(step);
         }
         foreach (var child in opened.GetSubKeyNames().OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
             CaptureKey(key + "\\" + child, output, steps, secrets, skipped, log);
+    }
+
+    /// <summary>
+    /// Return a registry step that sets one value as it is now, or null when
+    /// the value has a type that the registry step does not support. A value
+    /// that looks secret, such as a CD key, goes to private\ in the output
+    /// folder, and the step reads it from there. We never log a secret.
+    /// </summary>
+    public static object? ValueStep(string key, RegistryKey opened, string valueName, string output, List<string> secrets, List<string> skipped, Log log)
+    {
+        var label = valueName.Length == 0 ? $"{key} (default)" : $"{key}\\{valueName}";
+        var kind = opened.GetValueKind(valueName);
+        var raw = opened.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        string? type = kind switch
+        {
+            RegistryValueKind.String => null,
+            RegistryValueKind.ExpandString => "expandString",
+            RegistryValueKind.DWord => "dWord",
+            RegistryValueKind.QWord => "qWord",
+            _ => "unsupported",
+        };
+        if (type == "unsupported" || raw == null)
+        {
+            skipped.Add($"{label} ({kind})");
+            return null;
+        }
+        var text = kind switch
+        {
+            RegistryValueKind.DWord => unchecked((uint)(int)raw).ToString(),
+            RegistryValueKind.QWord => unchecked((ulong)(long)raw).ToString(),
+            _ => (string)raw,
+        };
+        var fields = new List<(string, object)> { ("kind", "registry"), ("key", key) };
+        if (valueName.Length > 0) fields.Add(("name", valueName));
+        if (SecretName.IsMatch(key) || SecretName.IsMatch(valueName))
+        {
+            var fileName = Regex.Replace(Path.GetFileName(key) + (valueName.Length > 0 ? "-" + valueName : ""), "[^A-Za-z0-9]+", "-").Trim('-') + ".txt";
+            var privateFolder = Path.Combine(output, "private");
+            Directory.CreateDirectory(privateFolder);
+            File.WriteAllText(Path.Combine(privateFolder, fileName), text + Environment.NewLine, new UTF8Encoding(false));
+            fields.Add(("valueFromFile", "{Secrets}\\" + fileName));
+            secrets.Add($"{label} -> private\\{fileName}");
+            log.Change($"registry {label} = (written to private\\{fileName}, not shown)");
+        }
+        else
+        {
+            fields.Add(("value", text));
+            log.Change($"registry {label} = {text}");
+        }
+        if (type != null) fields.Add(("type", type));
+        return Obj(fields.ToArray());
     }
 
     static bool AreIdentical(string a, string b)
@@ -182,7 +194,7 @@ static class Capture
         return InstallRecord.HashFile(a) == InstallRecord.HashFile(b);
     }
 
-    static void AppendList(StringBuilder report, string heading, IReadOnlyCollection<string> items)
+    public static void AppendList(StringBuilder report, string heading, IReadOnlyCollection<string> items)
     {
         if (items.Count == 0) return;
         report.AppendLine();
@@ -190,7 +202,7 @@ static class Capture
         foreach (var item in items) report.AppendLine("  " + item);
     }
 
-    static List<KeyValuePair<string, object>> Obj(params (string Key, object Value)[] fields) =>
+    public static List<KeyValuePair<string, object>> Obj(params (string Key, object Value)[] fields) =>
         fields.Select(f => new KeyValuePair<string, object>(f.Key, f.Value)).ToList();
 
     /// <summary>The files and links under a folder, as paths relative to it. We never follow a link.</summary>

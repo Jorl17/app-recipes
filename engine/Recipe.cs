@@ -139,6 +139,7 @@ sealed class Recipe
         }
 
         var writeRoots = root.RequiredStringArray("writeRoots").ToList();
+        if (writeRoots.Count == 0) throw new RecipeException("\"writeRoots\" must list at least one folder.");
         var registryRoots = root.OptionalStringArray("registryRoots")?.ToList() ?? new List<string>();
         foreach (var key in registryRoots) RegistryPaths.ValidateRoot(key);
         var registryKeys = root.OptionalStringArray("registryKeys")?.ToList() ?? new List<string>();
