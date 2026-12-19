@@ -148,6 +148,30 @@ try {
     $output = & $Engine $optionPath --set "Root=$root" --no-options --dry-run 2>&1 | Out-String
     Check "requiring an unknown option is refused" ($LASTEXITCODE -ne 0 -and $output -match 'no option with that id')
 
+    # An install never creates a folder above its write root.
+    $nested = Get-Content $recipe -Raw | ConvertFrom-Json
+    $nested.name = 'Sample nested'
+    $nested.writeRoots = @('{Root}\Missing\Inner')
+    $nested.options = @()
+    $nested.steps = @(@{ kind = 'files'; from = '{Payload}\mods'; to = '{Root}\Missing\Inner'; mode = 'copy' })
+    $nestedPath = "$root\nested-recipe.json"; $nested | ConvertTo-Json -Depth 5 | Set-Content $nestedPath
+    $result = Install $nestedPath $root
+    Check "an install never creates a folder above its write root" ($result.Code -ne 0 -and -not (Test-Path "$root\Missing"))
+
+    # A clean install: the uninstall plan leaves nothing in place, and the uninstall removes everything.
+    New-Item -ItemType Directory "$root\Clean" | Out-Null
+    $nested.name = 'Sample clean'
+    $nested.writeRoots = @('{Root}\Clean')
+    $nested.steps = @(
+        @{ kind = 'files'; from = '{Payload}\mods'; to = '{Root}\Clean\deep\er'; mode = 'link' },
+        @{ kind = 'files'; from = '{Payload}\saves'; to = '{Root}\Clean\saves'; mode = 'copy' })
+    $nested | ConvertTo-Json -Depth 5 | Set-Content $nestedPath
+    $result = Install $nestedPath $root
+    $plan = & $Engine uninstall $nestedPath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "the uninstall plan of a clean install leaves nothing in place" ($result.Code -eq 0 -and $plan -match 'left 0 in place')
+    $output = & $Engine uninstall $nestedPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "uninstalling a clean install removes everything it created" ($LASTEXITCODE -eq 0 -and @(Get-ChildItem "$root\Clean" -Force).Count -eq 0)
+
     # Uninstall. First we set three traps that it must not fall into.
     Set-Content "$root\Saves\slot1.sav" "played more"
     Set-ItemProperty "HKCU:\Software\AppRecipesTest\Sample" -Name InstallDir -Value "changed by the user"
@@ -182,7 +206,7 @@ finally {
     Remove-TestTree "$PSScriptRoot\sample\payload"
     Get-ChildItem "$PSScriptRoot\sample" -Filter *.log | ForEach-Object { [IO.File]::Delete($_.FullName) }
     # Remove the install records and backups of this test run.
-    Get-ChildItem "$stateDirectory\installs" -Filter 'Sample-*.json' -ErrorAction SilentlyContinue |
+    Get-ChildItem "$stateDirectory\installs" -Filter 'Sample-*.jsonl' -ErrorAction SilentlyContinue |
         Where-Object { (Get-Content $_.FullName -Raw) -like "*$($root.Replace('\', '\\'))*" } |
         ForEach-Object {
             Remove-TestTree (Join-Path $stateBackups $_.BaseName)

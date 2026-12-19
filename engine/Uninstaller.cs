@@ -32,6 +32,21 @@ sealed class Uninstaller
     readonly InstallRecord record;
     int undone, skipped;
 
+    /// <summary>
+    /// In a dry run, the paths that earlier undos would have removed. Nothing
+    /// is removed in a dry run, so without this the plan would show folders as
+    /// not empty and edited files as changed, unlike the real uninstall.
+    /// </summary>
+    readonly System.Collections.Generic.HashSet<string> plannedRemovals = new(StringComparer.OrdinalIgnoreCase);
+
+    bool Exists(string path) =>
+        (File.Exists(path) || Directory.Exists(path)) && !(context.DryRun && plannedRemovals.Contains(path));
+
+    void PlanRemoval(string path)
+    {
+        if (context.DryRun) plannedRemovals.Add(Path.GetFullPath(path).TrimEnd('\\'));
+    }
+
     public Uninstaller(InstallContext context, InstallRecord record)
     {
         this.context = context;
@@ -57,10 +72,11 @@ sealed class Uninstaller
             if (done)
             {
                 undone++;
-                if (!context.DryRun) record.RemoveAt(i);
+                if (!context.DryRun) record.MarkUndone(change);
             }
             else skipped++;
         }
+        if (!context.DryRun) record.Compact();
         var verb = context.DryRun ? "would undo" : "undid";
         context.Log.Info($"{verb} {undone} changes, left {skipped} in place");
         return skipped;
@@ -83,7 +99,8 @@ sealed class Uninstaller
     bool UndoPlacedFile(Change change, bool unchanged)
     {
         var path = context.WritablePath(change.Path);
-        if (!File.Exists(path)) return Done(change, "already gone");
+        if (!Exists(path)) return Done(change, "already gone");
+        PlanRemoval(path);
         if (unchanged)
         {
             Act(change, "delete the file we placed", () => NativeFiles.DeleteLink(path));
@@ -138,6 +155,7 @@ sealed class Uninstaller
             && string.Equals(c.Path, change.Path, StringComparison.OrdinalIgnoreCase));
         if (placedByThisInstall)
         {
+            PlanRemoval(path);
             Act(change, "delete the edited file, which this install also placed", () => NativeFiles.DeleteLink(path));
             return true;
         }
@@ -152,9 +170,10 @@ sealed class Uninstaller
     bool UndoFolder(Change change)
     {
         var path = context.WritablePath(change.Path);
-        if (!Directory.Exists(path)) return Done(change, "already gone");
+        if (!Directory.Exists(path) || !Exists(path)) return Done(change, "already gone");
         if (NativeFiles.IsReparsePoint(path)) return Report(change, "it is a link now, not the folder we created");
-        if (Directory.GetFileSystemEntries(path).Length > 0) return Report(change, "it is not empty");
+        if (Directory.GetFileSystemEntries(path).Any(Exists)) return Report(change, "it is not empty");
+        PlanRemoval(path);
         Act(change, "remove the empty folder we created", () => NativeFiles.RemoveEmptyFolder(path));
         return true;
     }
@@ -173,6 +192,7 @@ sealed class Uninstaller
             if (!SamePath(target, change.Target!)) return Report(change, $"it points to {target} now, not to {change.Target}");
         }
 
+        if (change.PreviousTarget == null) PlanRemoval(path);
         var describe = change.PreviousTarget == null
             ? "remove the junction we created (the folder it points to stays)"
             : $"point the junction back to {change.PreviousTarget}";
@@ -242,6 +262,7 @@ sealed class Uninstaller
             if (!SamePath((string)shortcut.TargetPath, change.Target!))
                 return Report(change, $"it points to {(string)shortcut.TargetPath} now");
         }
+        if (change.Backup == null) PlanRemoval(path);
         Act(change, change.Backup == null ? "delete the shortcut we created" : $"put back the shortcut from {change.Backup}", () =>
         {
             if (File.Exists(path)) NativeFiles.DeleteLink(path);

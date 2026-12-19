@@ -34,6 +34,8 @@ enum ChangeKind
 /// <summary>One recorded change. Only the fields that belong to its Kind are set.</summary>
 sealed class Change
 {
+    /// <summary>A number unique within one record, so that an undo line can name the change.</summary>
+    public int Id { get; set; }
     public string Kind { get; set; } = "";
     public string Path { get; set; } = "";
     public string? Target { get; set; }
@@ -55,14 +57,23 @@ sealed class Change
 }
 
 /// <summary>
-/// The list of changes made by installs of one recipe at one location. We
-/// save it after every change, so that an install that stops halfway still
-/// has an exact record. A second install adds to the same record.
+/// The list of changes made by installs of one recipe at one location. A
+/// second install adds to the same record.
+///
+/// The file is a log with one JSON object per line: {"Change": {...}} for a
+/// change, and {"Undone": id} when uninstall undid the change with that id.
+/// We append one line per change and flush it, so an install that stops
+/// halfway still has an exact record, and a large install never rewrites the
+/// whole file. Uninstall rewrites the file once, at the end, with only the
+/// changes it left in place.
 /// </summary>
 sealed class InstallRecord
 {
+    static readonly JavaScriptSerializer Json = new() { MaxJsonLength = int.MaxValue };
+
     readonly string path;
     readonly List<Change> changes;
+    int nextId;
 
     public string BackupDirectory { get; }
     public IReadOnlyList<Change> Changes => changes;
@@ -71,6 +82,7 @@ sealed class InstallRecord
     {
         this.path = path;
         this.changes = changes;
+        nextId = changes.Count == 0 ? 1 : changes.Max(c => c.Id) + 1;
         BackupDirectory = System.IO.Path.Combine(StateDirectory, "backups", System.IO.Path.GetFileNameWithoutExtension(path));
     }
 
@@ -87,45 +99,85 @@ sealed class InstallRecord
         using var sha = SHA256.Create();
         var id = BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(recipe.Name + "|" + key))).Replace("-", "").Substring(0, 12);
         var safeName = new string(recipe.Name.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
-        var file = System.IO.Path.Combine(StateDirectory, "installs", $"{safeName}-{id}.json");
+        var file = System.IO.Path.Combine(StateDirectory, "installs", $"{safeName}-{id}.jsonl");
+        return new InstallRecord(file, File.Exists(file) ? Read(file) : new List<Change>());
+    }
 
-        var changes = File.Exists(file)
-            ? new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<List<Change>>(File.ReadAllText(file))
-            : new List<Change>();
-        return new InstallRecord(file, changes);
+    /// <summary>
+    /// Read the log. A last line that is cut off, because the program stopped
+    /// while writing it, is ignored. Any other unreadable line is an error,
+    /// because then we cannot trust the record.
+    /// </summary>
+    static List<Change> Read(string file)
+    {
+        var lines = File.ReadAllLines(file).Where(l => l.Trim().Length > 0).ToList();
+        var byId = new Dictionary<int, Change>();
+        var order = new List<int>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            Dictionary<string, object> entry;
+            try
+            {
+                entry = Json.Deserialize<Dictionary<string, object>>(lines[i]);
+            }
+            catch (Exception error) when (i == lines.Count - 1 && error is ArgumentException or InvalidOperationException)
+            {
+                continue;
+            }
+            if (entry.TryGetValue("Undone", out var undone))
+            {
+                byId.Remove(Convert.ToInt32(undone));
+                continue;
+            }
+            var change = Json.ConvertToType<Change>(entry["Change"]);
+            byId[change.Id] = change;
+            order.Add(change.Id);
+        }
+        return order.Where(byId.ContainsKey).Select(id => byId[id]).ToList();
     }
 
     public string FilePath => path;
 
     public void Add(Change change)
     {
+        change.Id = nextId++;
         changes.Add(change);
-        Save();
+        Append(new Dictionary<string, object> { ["Change"] = change });
     }
 
-    public void RemoveAt(int index)
+    public void MarkUndone(Change change)
     {
-        changes.RemoveAt(index);
-        Save();
+        changes.Remove(change);
+        Append(new Dictionary<string, object> { ["Undone"] = change.Id });
     }
 
-    /// <summary>Return a path inside this record's backup folder for a file at the given path.</summary>
-    public string NewBackupPath(string forPath) =>
-        System.IO.Path.Combine(BackupDirectory, DateTime.Now.ToString("yyyy-MM-dd_HHmmss_fff"), PathSafety.RelativeBackupName(forPath));
-
-    void Save()
+    /// <summary>Rewrite the log with only the remaining changes, or delete it when none remain.</summary>
+    public void Compact()
     {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
         if (changes.Count == 0)
         {
             if (File.Exists(path)) File.Delete(path);
             return;
         }
         var temporary = path + ".tmp";
-        File.WriteAllText(temporary, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(changes));
+        File.WriteAllLines(temporary, changes.Select(c => Json.Serialize(new Dictionary<string, object> { ["Change"] = c })));
         if (File.Exists(path)) File.Replace(temporary, path, null);
         else File.Move(temporary, path);
     }
+
+    void Append(Dictionary<string, object> entry)
+    {
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
+        using var writer = new StreamWriter(stream, new UTF8Encoding(false));
+        writer.WriteLine(Json.Serialize(entry));
+        writer.Flush();
+        stream.Flush(flushToDisk: true);
+    }
+
+    /// <summary>Return a path inside this record's backup folder for a file at the given path.</summary>
+    public string NewBackupPath(string forPath) =>
+        System.IO.Path.Combine(BackupDirectory, DateTime.Now.ToString("yyyy-MM-dd_HHmmss_fff"), PathSafety.RelativeBackupName(forPath));
 
     public static string HashFile(string file)
     {

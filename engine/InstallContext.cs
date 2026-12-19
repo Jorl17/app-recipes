@@ -64,14 +64,19 @@ sealed class InstallContext
     /// <summary>
     /// Create a folder and any missing folders above it, and record each one
     /// we create, so that uninstall can remove them again when they are empty.
+    ///
+    /// We create a missing write root, but never a folder above it. When the
+    /// folder that should contain a write root does not exist, we stop.
     /// </summary>
     public void CreateFolders(string folder)
     {
+        var root = RootContaining(folder);
         var missing = new Stack<string>();
-        for (var current = folder; !Directory.Exists(current); current = Path.GetDirectoryName(current)!)
+        for (var current = Path.GetFullPath(folder).TrimEnd('\\'); !Directory.Exists(current); current = Path.GetDirectoryName(current)!)
         {
+            if (!PathSafety.IsInside(current, root))
+                throw new RecipeException($"{current} does not exist. We only create folders inside the write root {root}, so create {current} first.");
             missing.Push(current);
-            if (Path.GetDirectoryName(current) == null) break;
         }
         while (missing.Count > 0)
         {
@@ -97,6 +102,17 @@ sealed class InstallContext
     /// Only a junction step may have a junction as the last part of its path,
     /// which it then replaces as a link.
     /// </summary>
+    /// <summary>Return the expanded write root that contains the path. The path must already be checked with WritablePath.</summary>
+    string RootContaining(string path)
+    {
+        foreach (var root in recipe.WriteRoots)
+        {
+            var allowed = ExpandPath(root).TrimEnd('\\');
+            if (PathSafety.IsInside(path, allowed)) return allowed;
+        }
+        throw new RecipeException($"{path} is outside the \"writeRoots\".");
+    }
+
     public string WritablePath(string text, bool lastPartMayBeLink = false)
     {
         var path = ExpandPath(text);
