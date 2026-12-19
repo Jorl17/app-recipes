@@ -214,12 +214,14 @@ try {
     $nested | ConvertTo-Json -Depth 5 | Set-Content $nestedPath
     $result = Install $nestedPath $root
     # A second payload with separate but identical copies, as a packed setup
-    # unpacks every time. We replace our links with links to the new copies,
-    # and the uninstall must still recognise every file as ours.
+    # unpacks every time. We leave our files alone, and the uninstall must
+    # still recognise every file as ours.
     $payloadCopy = "$root\payload-copy"
     Copy-Item "$PSScriptRoot\sample\payload" $payloadCopy -Recurse
+    $linkedId = FileId "$root\Clean\deep\er\plugins\mod.asi"
     $relink = & $Engine $nestedPath --set "Root=$root" --payload $payloadCopy --yes 2>&1 | Out-String
-    Check "identical copies in a new payload are linked" ($LASTEXITCODE -eq 0 -and $relink -match 'identical files replaced with links')
+    Check "a second install from a new payload leaves our identical files alone" (
+        $LASTEXITCODE -eq 0 -and $relink -match 'files already in place' -and $relink -notmatch 'identical files' -and (FileId "$root\Clean\deep\er\plugins\mod.asi") -eq $linkedId)
     $plan = & $Engine uninstall $nestedPath --set "Root=$root" --dry-run 2>&1 | Out-String
     Check "the uninstall plan of a clean install leaves nothing in place" ($result.Code -eq 0 -and $plan -match 'left 0 in place')
     Check "the uninstall plan recognises relinked files as ours" ($plan -notmatch 'changed since the install')
@@ -228,6 +230,24 @@ try {
     Check "the uninstall removes registry keys that the install created, parent keys included" (-not (Test-Path 'HKCU:\Software\AppRecipesCleanVendor'))
     Check "the uninstall leaves no backup copies of files it restored" (
         @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-clean-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
+
+    # An identical file that is already there: the install takes it over
+    # without touching it, and the uninstall removes it.
+    New-Item -ItemType Directory "$root\Adopt\plugins" | Out-Null
+    Copy-Item "$PSScriptRoot\sample\payload\mods\plugins\mod.asi" "$root\Adopt\plugins\mod.asi"
+    $adoptedId = FileId "$root\Adopt\plugins\mod.asi"
+    $adoptRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $adoptRecipe.name = 'Sample adopt'
+    $adoptRecipe.writeRoots = @('{Root}\Adopt')
+    $adoptRecipe.options = @()
+    $adoptRecipe.steps = @(@{ kind = 'files'; from = '{Payload}\mods\plugins'; to = '{Root}\Adopt\plugins'; mode = 'link' })
+    $adoptPath = "$root\adopt-recipe.json"; $adoptRecipe | ConvertTo-Json -Depth 5 | Set-Content $adoptPath
+    $plan = & $Engine $adoptPath --set "Root=$root" --payload "$PSScriptRoot\sample\payload" --dry-run 2>&1 | Out-String
+    Check "the plan takes over an identical file that is already there" ($plan -match '1 identical files? to take over')
+    $result = Install $adoptPath $root
+    Check "the install leaves an identical file that is already there untouched" ($result.Code -eq 0 -and (FileId "$root\Adopt\plugins\mod.asi") -eq $adoptedId)
+    $output = & $Engine uninstall $adoptPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "the uninstall removes an identical file that the install took over" ($LASTEXITCODE -eq 0 -and -not (Test-Path "$root\Adopt\plugins\mod.asi"))
 
     # A shortcut that replaces an existing one: the plan says so, and the
     # uninstall puts the old one back and keeps no copy of it.
