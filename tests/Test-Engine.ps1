@@ -615,19 +615,32 @@ try {
     $plan = & $Engine "$root\recorded-draft\recipe.json" --payload "$root\recorded-draft\payload" --dry-run 2>&1 | Out-String
     Check "a dry run of the draft from a recording finds everything in place" ($LASTEXITCODE -eq 0 -and $plan -notmatch 'files to add|files to replace|would set')
 
-    # Recording an installer. Windows allows the kernel trace only to
-    # administrators, so without administrator rights we check the message.
-    # The draft leaves out temporary folders, so the test installer writes
-    # outside the temporary folder.
-    $fakeInstaller = "$root\installer\setup.cmd"
-    $installedByRecording = "$env:LOCALAPPDATA\AppRecipesRecordTest"
-    Remove-Item $installedByRecording -Recurse -Force -ErrorAction SilentlyContinue
+    # Recording an installer needs administrator rights, and
+    # tests\Test-Recording.ps1 tests it. Without them we stop with a message.
     New-Item -ItemType Directory -Force "$root\installer" | Out-Null
+    Set-Content "$root\installer\setup.cmd" "@echo off"
+    $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $isAdmin) {
+        $output = & $Engine record --out "$root\recording" -- "$root\installer\setup.cmd" 2>&1 | Out-String
+        Check "recording without administrator rights stops with a message" ($LASTEXITCODE -ne 0 -and $output -match 'administrator rights' -and -not (Test-Path "$root\recording"))
+    }
+    New-Item -ItemType Directory -Force "$root\installer" | Out-Null
+    # Besides writing a file and setting a value through reg.exe, the test
+    # installer moves a file from the temporary folder into place, makes a
+    # hard link and a junction, creates an empty key, and deletes a key that
+    # existed before.
+    New-Item 'HKCU:\Software\AppRecipesTest\Installer\Existing' -Force | Out-Null
     Set-Content $fakeInstaller @"
 @echo off
 mkdir "$installedByRecording\plugins" 2>nul
 echo recorded> "$installedByRecording\plugins\recorded.asi"
+echo moved> "%TEMP%\AppRecipesMoved.dat"
+move "%TEMP%\AppRecipesMoved.dat" "$installedByRecording\plugins\moved.dat" >nul
+mklink /H "$installedByRecording\linked.asi" "$installedByRecording\plugins\recorded.asi" >nul
+mklink /J "$installedByRecording\plugins-junction" "$installedByRecording\plugins" >nul
 reg add HKCU\Software\AppRecipesTest\Installer /v Path /d "$installedByRecording" /f >nul
+reg add HKCU\Software\AppRecipesTest\Installer\Empty /f >nul
+reg delete HKCU\Software\AppRecipesTest\Installer\Existing /f >nul
 "@
     $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $output = & $Engine record --out "$root\recording" -- $fakeInstaller 2>&1 | Out-String
@@ -638,6 +651,13 @@ reg add HKCU\Software\AppRecipesTest\Installer /v Path /d "$installedByRecording
         Check "recording an installer puts the files of it and of the programs it starts in the draft" (
             $LASTEXITCODE -eq 0 -and (Get-ChildItem "$root\recording\draft\payload" -Recurse -Filter recorded.asi -ErrorAction SilentlyContinue) -and $recordedDraft -match 'AppRecipesTest\\\\Installer')
         Check "recording an installer leaves out writes of other programs" ($recordedDraft -notmatch 'AppData\\\\Local\\\\AppRecipes\\\\logs')
+        $recordedReport = Get-Content "$root\recording\draft\recording-report.txt" -Raw -ErrorAction SilentlyContinue
+        Check "recording an installer finds a file moved into place" (Get-ChildItem "$root\recording\draft\payload" -Recurse -Filter moved.dat -ErrorAction SilentlyContinue)
+        Check "recording an installer finds a hard link and lists it as one" (
+            (Get-ChildItem "$root\recording\draft\payload" -Recurse -Filter linked.asi -ErrorAction SilentlyContinue) -and $recordedReport -match 'Hard links[\s\S]*linked\.asi')
+        Check "recording an installer turns a junction into a junction step" ($recordedDraft -match '"kind": "junction"' -and $recordedDraft -match 'plugins-junction')
+        Check "recording an installer lists an empty new key and a deleted key" (
+            $recordedReport -match 'AppRecipesTest\\Installer\\Empty' -and $recordedReport -match 'AppRecipesTest\\Installer\\Existing')
     }
     Remove-Item 'HKCU:\Software\AppRecipesTest\Installer' -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item $installedByRecording -Recurse -Force -ErrorAction SilentlyContinue

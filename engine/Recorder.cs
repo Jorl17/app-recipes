@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
+using Microsoft.Diagnostics.Tracing;
 using Microsoft.Diagnostics.Tracing.Parsers;
 using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
 using Microsoft.Diagnostics.Tracing.Session;
@@ -27,13 +28,6 @@ namespace AppRecipes;
 /// </summary>
 static class Recorder
 {
-    sealed class ProcessStart
-    {
-        public int Id;
-        public int Parent;
-        public string Image = "";
-    }
-
     public static int Run(string output, string name, string installer, IReadOnlyList<string> arguments, Log log)
     {
         output = Path.GetFullPath(output);
@@ -43,19 +37,35 @@ static class Recorder
         if (TraceEventSession.IsElevated() != true)
             throw new RecipeException("Recording an installer needs administrator rights, because Windows allows its event tracing only to administrators.");
 
-        var starts = new List<ProcessStart>();
         var written = new Dictionary<int, HashSet<string>>();
         var deleted = new Dictionary<int, HashSet<string>>();
         var setValues = new Dictionary<int, HashSet<(string Key, string Name)>>();
         var deletedValues = new Dictionary<int, HashSet<(string Key, string Name)>>();
+        var renamed = new Dictionary<int, HashSet<string>>();
+        var hardLinks = new Dictionary<int, HashSet<string>>();
+        var createdKeys = new Dictionary<int, HashSet<(string Base, string Relative)>>();
+        var deletedKeys = new Dictionary<int, HashSet<string>>();
+        var openedKeys = new Dictionary<int, HashSet<(string Base, string Relative)>>();
         var gate = new object();
         var keyNames = new Dictionary<ulong, string>();
         // A key with a name in the event, or the handle until we know the name.
         static string Key(ulong handle, string? name) => string.IsNullOrEmpty(name) ? "#" + handle.ToString("x") : name!;
+        // The processes of the recording that run now. We decide when a process
+        // starts whether it belongs to the recording: the installer, a process
+        // started by a running member, or msiexec.exe of the Windows Installer
+        // service. Windows reuses process IDs, so we never decide this later.
+        // A member that ended stays a member until Windows gives its ID to a
+        // new process, because the Kernel-File events arrive later than the
+        // kernel events.
+        var members = new HashSet<int>();
+        var ended = new HashSet<int>();
+        var recordedProcesses = 0;
+        var rootId = -1;
         void Add<T>(Dictionary<int, HashSet<T>> map, int process, T item)
         {
             lock (gate)
             {
+                if (!members.Contains(process)) return;
                 if (!map.TryGetValue(process, out var set)) map[process] = set = new HashSet<T>();
                 set.Add(item);
             }
@@ -68,7 +78,20 @@ static class Recorder
             KernelTraceEventParser.Keywords.Process | KernelTraceEventParser.Keywords.Thread | KernelTraceEventParser.Keywords.FileIOInit |
             KernelTraceEventParser.Keywords.FileIO | KernelTraceEventParser.Keywords.Registry);
         var kernel = session.Source.Kernel;
-        kernel.ProcessStart += e => { lock (gate) starts.Add(new ProcessStart { Id = e.ProcessID, Parent = e.ParentID, Image = e.ImageFileName ?? "" }); };
+        kernel.ProcessStart += e =>
+        {
+            lock (gate)
+            {
+                if (e.ProcessID == rootId || members.Contains(e.ParentID)
+                    || Path.GetFileName(e.ImageFileName ?? "").Equals("msiexec.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (members.Add(e.ProcessID)) recordedProcesses++;
+                    ended.Remove(e.ProcessID);
+                }
+                else members.Remove(e.ProcessID);
+            }
+        };
+        kernel.ProcessStop += e => { lock (gate) if (members.Contains(e.ProcessID)) ended.Add(e.ProcessID); };
         kernel.FileIOWrite += e => { if (!string.IsNullOrEmpty(e.FileName)) Add(written, e.ProcessID, e.FileName); };
         kernel.FileIOCreate += e =>
         {
@@ -83,12 +106,36 @@ static class Recorder
         // a key and from the list of loaded keys at the end of the recording.
         kernel.RegistrySetValue += e => Add(setValues, e.ProcessID, (Key(e.KeyHandle, e.KeyName), e.ValueName ?? ""));
         kernel.RegistryDeleteValue += e => Add(deletedValues, e.ProcessID, (Key(e.KeyHandle, e.KeyName), e.ValueName ?? ""));
+        // A create event has the name relative to the key in its handle. Opening
+        // an existing key with RegCreateKeyEx gives the same event.
+        kernel.RegistryCreate += e => { if (!string.IsNullOrEmpty(e.KeyName)) Add(createdKeys, e.ProcessID, (Key(e.KeyHandle, null), e.KeyName)); };
+        kernel.RegistryDelete += e => Add(deletedKeys, e.ProcessID, Key(e.KeyHandle, e.KeyName));
+        // Windows often names a deleted key only after the recording, when the
+        // key leaves its cache. A key that a member opened and that is gone at
+        // the end was deleted, so we keep the keys that members opened.
+        kernel.RegistryOpen += e => { if (e.Status == 0 && !string.IsNullOrEmpty(e.KeyName)) Add(openedKeys, e.ProcessID, (Key(e.KeyHandle, null), e.KeyName)); };
         void Name(RegistryTraceData e) { if (!string.IsNullOrEmpty(e.KeyName)) lock (gate) keyNames[e.KeyHandle] = e.KeyName; }
         kernel.RegistryKCBCreate += Name;
         kernel.RegistryKCBRundownBegin += Name;
         kernel.RegistryKCBRundownEnd += Name;
+        kernel.RegistryKCBDelete += Name;
         var reader = new Thread(() => session.Source.Process()) { IsBackground = true };
         reader.Start();
+
+        // The kernel trace has the old name of a renamed file only. The new
+        // name, and the name of a new hard link, come from the Kernel-File
+        // provider: RenamePath (27) and SetLinkPath (28), with its keyword
+        // KERNEL_FILE_KEYWORD_RENAME_SETLINK_PATH.
+        using var fileSession = new TraceEventSession("AppRecipes-Recording-" + Process.GetCurrentProcess().Id);
+        fileSession.EnableProvider("Microsoft-Windows-Kernel-File", TraceEventLevel.Verbose, 0x800);
+        var fileEvents = new RegisteredTraceEventParser(fileSession.Source);
+        fileEvents.All += e =>
+        {
+            if ((int)e.ID is not (27 or 28) || e.PayloadByName("FilePath") is not string path || path.Length == 0) return;
+            Add((int)e.ID == 27 ? renamed : hardLinks, e.ProcessID, DevicePaths.ToDrivePath(path));
+        };
+        var fileReader = new Thread(() => fileSession.Source.Process()) { IsBackground = true };
+        fileReader.Start();
         Thread.Sleep(1000);
 
         log.Info($"Recording {installer}");
@@ -97,45 +144,94 @@ static class Recorder
             UseShellExecute = false,
             WorkingDirectory = Path.GetDirectoryName(installer)!,
         })!;
-        var started = DateTime.Now;
+        lock (gate)
+        {
+            rootId = process.Id;
+            if (members.Add(rootId)) recordedProcesses++;
+        }
 
         // We stop when the installer and every process it started have ended.
         while (true)
         {
             Thread.Sleep(1000);
-            HashSet<int> tree;
-            lock (gate) tree = Tree(process.Id, starts);
-            if (tree.All(id => !IsRunning(id, started))) break;
+            lock (gate)
+            {
+                // A member whose stop event we missed counts as ended when it is gone.
+                foreach (var id in members.Where(id => id != process.Id && !ended.Contains(id) && !Exists(id)).ToList()) ended.Add(id);
+                if (process.HasExited && members.All(id => id == process.Id || ended.Contains(id))) break;
+            }
         }
-        Thread.Sleep(1000);
+        // The Kernel-File events arrive about a second after the kernel events.
+        Thread.Sleep(3000);
         session.Stop();
+        fileSession.Stop();
         reader.Join(TimeSpan.FromSeconds(10));
+        fileReader.Join(TimeSpan.FromSeconds(10));
 
-        HashSet<int> recorded;
-        lock (gate) recorded = Tree(process.Id, starts);
-        var windowsInstaller = starts.Where(s => Path.GetFileName(s.Image).Equals("msiexec.exe", StringComparison.OrdinalIgnoreCase)).Select(s => s.Id).ToList();
-        recorded.UnionWith(windowsInstaller);
-        log.Info($"Recorded {recorded.Count} processes: the installer, the processes it started, and {windowsInstaller.Count} of the Windows Installer service");
+        log.Info($"Recorded {recordedProcesses} processes: the installer, the processes it started, and those of the Windows Installer service");
 
-        IEnumerable<T> Of<T>(Dictionary<int, HashSet<T>> map) => map.Where(p => recorded.Contains(p.Key)).SelectMany(p => p.Value).Distinct();
+        IEnumerable<T> Of<T>(Dictionary<int, HashSet<T>> map) => map.SelectMany(p => p.Value).Distinct();
         string KeyName(string key) =>
             key.StartsWith("#") && keyNames.TryGetValue(Convert.ToUInt64(key.Substring(1), 16), out var name) ? name : key;
         List<Dictionary<string, object>> Values(Dictionary<int, HashSet<(string Key, string Name)>> map) => Of(map)
             .Select(v => (Key: KeyName(v.Key), v.Name)).Distinct()
             .Select(v => new Dictionary<string, object> { ["key"] = v.Key, ["name"] = v.Name }).ToList();
+        string CreatedKey((string Base, string Relative) key) =>
+            key.Relative.StartsWith(@"\") ? key.Relative : KeyName(key.Base).TrimEnd('\\') + "\\" + key.Relative;
+
+        List<string> DeletedKeys()
+        {
+            var names = Of(deletedKeys).Select(KeyName).ToList();
+            if (names.Any(n => n.StartsWith("#")))
+            {
+                names.RemoveAll(n => n.StartsWith("#"));
+                names.AddRange(Of(openedKeys).Concat(Of(createdKeys)).Select(CreatedKey).Where(k => !KeyExists(k)));
+            }
+            return names.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        // A file moved into place counts as written. When a whole folder was
+        // moved, every file in it counts.
+        var writtenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Windows also logs an attempt to create a folder that exists, such as
+        // each parent folder for mkdir, so a folder among the written paths is
+        // not a change. Only a moved folder brings its files along.
+        foreach (var path in Of(written).Concat(Of(renamed)).Concat(Of(hardLinks)))
+        {
+            if (File.Exists(path) && !NativeFiles.IsReparsePoint(path)) writtenFiles.Add(path);
+        }
+        foreach (var path in Of(renamed))
+        {
+            if (Directory.Exists(path) && !NativeFiles.IsReparsePoint(path)) writtenFiles.UnionWith(FilesIn(path));
+        }
+        // Junctions and symbolic links are created like files and folders, so
+        // we find them among the written paths.
+        var junctions = new List<Dictionary<string, object>>();
+        var symbolicLinks = new List<string>();
+        foreach (var path in Of(written).Concat(Of(renamed)).Distinct(StringComparer.OrdinalIgnoreCase).Where(p => (File.Exists(p) || Directory.Exists(p)) && NativeFiles.IsReparsePoint(p)))
+        {
+            var target = Directory.Exists(path) ? NativeFiles.ReadJunctionTarget(path) : null;
+            if (target != null) junctions.Add(new Dictionary<string, object> { ["path"] = path, ["target"] = target });
+            else symbolicLinks.Add(path);
+        }
+
         var recording = new Dictionary<string, object>
         {
             ["installer"] = installer,
             ["files"] = new Dictionary<string, object>
             {
-                // Creating a folder also counts as a write, so we leave out the folders.
-                ["written"] = Of(written).Where(f => !Directory.Exists(f)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
-                ["deleted"] = Of(deleted).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
+                ["written"] = writtenFiles.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
+                ["deleted"] = Of(deleted).Where(f => !writtenFiles.Contains(f)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
+                ["hardLinks"] = Of(hardLinks).Where(File.Exists).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList(),
+                ["junctions"] = junctions,
+                ["symbolicLinks"] = symbolicLinks,
             },
             ["registry"] = new Dictionary<string, object>
             {
                 ["set"] = Values(setValues),
                 ["deleted"] = Values(deletedValues),
+                ["createdKeys"] = Of(createdKeys).Select(CreatedKey).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+                ["deletedKeys"] = DeletedKeys(),
             },
             ["temporaryFolders"] = new List<string>
             {
@@ -173,27 +269,34 @@ static class Recorder
         File.Move(partial, target);
     }
 
-    /// <summary>The installer and every process that it, or one of its processes, started.</summary>
-    static HashSet<int> Tree(int root, List<ProcessStart> starts)
+    /// <summary>The files under a folder, without following links.</summary>
+    static IEnumerable<string> FilesIn(string folder)
     {
-        var tree = new HashSet<int> { root };
-        bool grew;
-        do
+        foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
         {
-            grew = false;
-            foreach (var start in starts)
-                if (tree.Contains(start.Parent) && tree.Add(start.Id)) grew = true;
-        } while (grew);
-        return tree;
+            if (NativeFiles.IsReparsePoint(entry)) continue;
+            if (Directory.Exists(entry)) { foreach (var file in FilesIn(entry)) yield return file; }
+            else yield return entry;
+        }
     }
 
-    /// <summary>Whether a process of the recording still runs. A process ID that Windows gave to a later process counts as ended.</summary>
-    static bool IsRunning(int id, DateTime recordingStarted)
+    /// <summary>Whether a key, named the way Windows' event tracing names it, exists. Keys of other users count as existing.</summary>
+    static bool KeyExists(string kernelName)
+    {
+        var name = RecordingDraft.RegistryName(kernelName);
+        if (name == null || name.StartsWith("#")) return true;
+        var (hive, subKey) = RegistryPaths.Split(name);
+        using var root = Microsoft.Win32.RegistryKey.OpenBaseKey(hive, Microsoft.Win32.RegistryView.Registry64);
+        using var key = root.OpenSubKey(subKey);
+        return key != null;
+    }
+
+    static bool Exists(int id)
     {
         try
         {
             using var process = Process.GetProcessById(id);
-            return !process.HasExited && process.StartTime >= recordingStarted.AddSeconds(-5);
+            return !process.HasExited;
         }
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {

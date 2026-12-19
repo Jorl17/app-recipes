@@ -37,7 +37,13 @@ static class RecordingDraft
         var files = recording.OptionalObject("files");
         var written = files?.OptionalStringArray("written")?.ToList() ?? new List<string>();
         var deletedFiles = files?.OptionalStringArray("deleted")?.ToList() ?? new List<string>();
+        var hardLinks = files?.OptionalStringArray("hardLinks")?.ToList() ?? new List<string>();
+        var symbolicLinks = files?.OptionalStringArray("symbolicLinks")?.ToList() ?? new List<string>();
+        var junctions = files?.OptionalArray("junctions")?.Select(j => (Path: Path.GetFullPath(j.RequiredString("path")), Target: j.RequiredString("target"))).ToList()
+            ?? new List<(string Path, string Target)>();
         var registry = recording.OptionalObject("registry");
+        var createdKeys = registry?.OptionalStringArray("createdKeys")?.ToList() ?? new List<string>();
+        var deletedKeys = registry?.OptionalStringArray("deletedKeys")?.ToList() ?? new List<string>();
         var setValues = registry?.OptionalArray("set")?.Select(v => (Key: v.RequiredString("key"), Name: v.OptionalString("name") ?? "")).ToList()
             ?? new List<(string, string)>();
         var deletedValues = registry?.OptionalArray("deleted")?.Select(v => (Key: v.RequiredString("key"), Name: v.OptionalString("name") ?? "")).ToList()
@@ -63,7 +69,8 @@ static class RecordingDraft
             else if (NativeFiles.IsReparsePoint(file)) leftOut.Add(file + " (a link)");
             else kept.Add(file);
         }
-        var folders = HighestFolders(kept.Select(f => Path.GetDirectoryName(f)!));
+        junctions = junctions.Where(j => !leftOutFolders.Any(folder => PathSafety.IsInside(j.Path, folder))).ToList();
+        var folders = HighestFolders(kept.Select(f => Path.GetDirectoryName(f)!).Concat(junctions.Select(j => Path.GetDirectoryName(j.Path)!)));
         var steps = new List<object>();
         var variables = new List<(string, object)> { ("Secrets", "{RecipeDir}\\private") };
         var writeRoots = new List<object>();
@@ -83,8 +90,21 @@ static class RecordingDraft
             }
             variables.Add((variable, folder));
             writeRoots.Add("{" + variable + "}");
+            if (count == 0) continue;
             steps.Add(Capture.Obj(("kind", "files"), ("title", $"Files in {folder}"), ("from", "{Payload}\\" + part), ("to", "{" + variable + "}"), ("mode", "copy")));
             log.Change($"{count:N0} files from {folder} copied into payload\\{part}");
+        }
+        // A path inside one of the folders, written with its variable.
+        string InFolder(string path)
+        {
+            for (var i = 0; i < folders.Count; i++)
+                if (PathSafety.IsInside(path, folders[i])) return "{Folder" + (i + 1) + "}" + path.Substring(folders[i].TrimEnd('\\').Length);
+            return path;
+        }
+        foreach (var junction in junctions)
+        {
+            steps.Add(Capture.Obj(("kind", "junction"), ("path", InFolder(junction.Path)), ("target", InFolder(junction.Target))));
+            log.Change($"junction {junction.Path} -> {junction.Target}");
         }
 
         // Registry: the values as they are now, in areas that a recipe may write.
@@ -129,6 +149,15 @@ static class RecordingDraft
             deletedValues.Select(v => $"{RegistryName(v.Key) ?? v.Key}\\{v.Name}").ToList());
         Capture.AppendList(report, "Registry values that the draft leaves out:", skipped);
         Capture.AppendList(report, "Registry values written to private\\ instead of the recipe:", secrets);
+        Capture.AppendList(report, "Hard links that the installer made. The draft copies them as files:", hardLinks);
+        Capture.AppendList(report, "Symbolic links that the installer made. The draft does not make them:", symbolicLinks);
+        var setKeys = setValues.Select(v => RegistryName(v.Key)).Where(k => k != null).ToList();
+        Capture.AppendList(report, "Empty registry keys that the installer created. The draft does not create them:", createdKeys
+            .Select(RegistryName).Where(k => k != null && AllowedArea(k) != null && IsEmptyKey(k)
+                && !setKeys.Any(s => s!.Equals(k, StringComparison.OrdinalIgnoreCase) || s!.StartsWith(k + "\\", StringComparison.OrdinalIgnoreCase)))
+            .Select(k => k!).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+        Capture.AppendList(report, "Registry keys that the installer deleted. The draft does not delete them:",
+            deletedKeys.Select(k => RegistryName(k) ?? k).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
 
         var recipe = new List<(string, object)>
         {
@@ -143,6 +172,15 @@ static class RecordingDraft
         File.WriteAllText(Path.Combine(output, "recipe.json"), JsonText.Write(Capture.Obj(recipe.ToArray())), new UTF8Encoding(false));
         File.WriteAllText(Path.Combine(output, "recording-report.txt"), report.ToString(), new UTF8Encoding(false));
         log.Change($"Draft recipe: {Path.Combine(output, "recipe.json")}");
+    }
+
+    /// <summary>Whether a key exists and has no values and no subkeys.</summary>
+    static bool IsEmptyKey(string key)
+    {
+        var (hive, subKey) = RegistryPaths.Split(key);
+        using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+        using var opened = root.OpenSubKey(subKey);
+        return opened != null && opened.ValueCount == 0 && opened.SubKeyCount == 0;
     }
 
     /// <summary>The fewest folders that contain all the given folders: a folder inside another counts as the other.</summary>
