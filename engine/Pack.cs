@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using ICSharpCode.SharpZipLib.Zip;
 
 namespace AppRecipes;
 
@@ -85,24 +86,6 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
 ";
 
     /// <summary>Files that are compressed already. Compressing them again takes time and saves almost nothing.</summary>
-    /// <summary>
-    /// Choose how to store a file in the archive. We compress the first
-    /// megabyte with the fast level, and store the file uncompressed when that
-    /// saves less than a tenth, as for music, video and archives. Compressing
-    /// such files costs time and saves almost nothing.
-    /// </summary>
-    static CompressionLevel CompressionFor(string file)
-    {
-        const int SampleSize = 1 << 20;
-        var sample = new byte[SampleSize];
-        int read;
-        using (var input = File.OpenRead(file)) read = input.Read(sample, 0, SampleSize);
-        if (read == 0) return CompressionLevel.NoCompression;
-        var compressed = new MemoryStream();
-        using (var deflate = new DeflateStream(compressed, CompressionLevel.Fastest, leaveOpen: true)) deflate.Write(sample, 0, read);
-        return compressed.Length > read * 0.9 ? CompressionLevel.NoCompression : CompressionLevel.Fastest;
-    }
-
     /// <summary>
     /// Write a packed setup for the recipe and its payload to the output
     /// path, which must end in .exe. When one file could reach 4 GB, or when
@@ -197,30 +180,40 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         }
     }
 
-    /// <summary>Write the zip archive from the current position of the stream, and our 32 bytes as its comment.</summary>
-    static void WriteArchive(Stream stream, List<(string Name, string File)> entries, Recipe recipe, Log log)
+    /// <summary>
+    /// Write the zip archive from the current position of the stream, and our
+    /// 32 bytes as its comment. We compress the files in parallel, on every
+    /// processor core, and SharpZipLib writes the compressed data in order.
+    /// The offsets in the archive count from its start.
+    /// </summary>
+    static void WriteArchive(FileStream stream, List<(string Name, string File)> entries, Recipe recipe, Log log)
     {
         var zipStart = stream.Position;
         var manifest = new StringBuilder();
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        var workFolder = stream.Name + ".work";
+        var progress = new DataProgress(entries.Sum(e => new FileInfo(e.File).Length), log);
+        using (var window = new ArchiveWindow(stream, zipStart, leaveOpen: true))
+        using (var zip = new ZipOutputStream(window) { IsStreamOwner = false, UseZip64 = UseZip64.Dynamic })
         {
-            var progress = new DataProgress(entries.Sum(e => new FileInfo(e.File).Length), log);
-            foreach (var (name, file) in entries)
+            try
             {
-                var entry = archive.CreateEntry(name, CompressionFor(file));
-                entry.LastWriteTime = File.GetLastWriteTime(file);
-                using (var input = File.OpenRead(file))
-                using (var entryStream = entry.Open())
-                    manifest.AppendLine($"{CopyAndHash(input, entryStream)}  {name}");
-                progress.Add(new FileInfo(file).Length);
+                foreach (var packed in PackedFile.InParallel(entries, workFolder))
+                {
+                    using (packed) packed.WriteTo(zip);
+                    manifest.AppendLine($"{packed.Sha256}  {packed.Name}");
+                    progress.Add(packed.Size);
+                }
+                var readme = Encoding.UTF8.GetBytes(Readme(recipe).Replace("\n", "\r\n"));
+                var readmeEntry = PackedFile.FromBytes(ReadmeName, readme);
+                readmeEntry.WriteTo(zip);
+                manifest.AppendLine($"{readmeEntry.Sha256}  {ReadmeName}");
+                PackedFile.FromBytes(ManifestName, new UTF8Encoding(false).GetBytes(manifest.ToString())).WriteTo(zip);
+                zip.Finish();
             }
-            var readmeEntry = archive.CreateEntry(ReadmeName, CompressionLevel.Optimal);
-            var readme = Encoding.UTF8.GetBytes(Readme(recipe).Replace("\n", "\r\n"));
-            using (var readmeStream = readmeEntry.Open())
-                manifest.AppendLine($"{CopyAndHash(new MemoryStream(readme), readmeStream)}  {ReadmeName}");
-            var manifestEntry = archive.CreateEntry(ManifestName, CompressionLevel.Optimal);
-            using var writer = new StreamWriter(manifestEntry.Open(), new UTF8Encoding(false));
-            writer.Write(manifest.ToString());
+            finally
+            {
+                if (Directory.Exists(workFolder)) NativeFiles.DeleteOwnFolder(workFolder);
+            }
         }
         var zipLength = stream.Length - zipStart;
         // The end of central directory record is the last 22 bytes of an
@@ -237,6 +230,9 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         trailer.Write(Encoding.ASCII.GetBytes(Marker));
         trailer.Flush();
     }
+
+    /// <summary>Return where the archive starts in a setup file or in the .zip file next to it.</summary>
+    public static long ArchiveStart(string path) => ReadTrailer(path)?.Start ?? throw new RecipeException($"{path} is not a setup archive.");
 
     /// <summary>Return the length of the program part of a file: all of a plain program, or the part before the archive of a packed setup.</summary>
     public static long ProgramLength(string path) => ReadTrailer(path)?.Start ?? new FileInfo(path).Length;
@@ -374,9 +370,16 @@ sealed class PackedSetup : IDisposable
     /// <summary>Return the size of the payload before compression, read from the archive without unpacking it.</summary>
     public long PayloadBytes()
     {
-        using var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var archive = new ZipArchive(file, ZipArchiveMode.Read);
+        using var archive = OpenArchive();
         return archive.Entries.Where(e => e.FullName.StartsWith("payload/", StringComparison.Ordinal)).Sum(e => e.Length);
+    }
+
+    /// <summary>Open the archive for reading, through a view that starts where the archive starts in its file.</summary>
+    System.IO.Compression.ZipArchive OpenArchive()
+    {
+        var start = Pack.ArchiveStart(archiveFile);
+        var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return new System.IO.Compression.ZipArchive(new ArchiveWindow(file, start), System.IO.Compression.ZipArchiveMode.Read);
     }
 
     public bool PayloadReady => payloadReady;
@@ -410,8 +413,7 @@ sealed class PackedSetup : IDisposable
         Directory.CreateDirectory(folder);
         log.Info($"Extracting to {folder}");
         var count = Extract("", folder, log, null, CancellationToken.None);
-        using (var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read))
-        using (var archive = new ZipArchive(file, ZipArchiveMode.Read))
+        using (var archive = OpenArchive())
             archive.GetEntry(Pack.ManifestName)!.ExtractToFile(Path.Combine(folder, Pack.ManifestName));
         log.Change($"Extracted and checked {count:N0} files. Nothing was installed.");
     }
@@ -431,8 +433,7 @@ sealed class PackedSetup : IDisposable
 
     int ExtractUnchecked(string prefix, string root, Log? log, Action<int, int>? progress, CancellationToken cancel)
     {
-        using var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var archive = new ZipArchive(file, ZipArchiveMode.Read);
+        using var archive = OpenArchive();
         var expected = ReadManifest(archive);
         var entries = archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal)
             && !e.FullName.EndsWith("/", StringComparison.Ordinal) && e.FullName != Pack.ManifestName).ToList();

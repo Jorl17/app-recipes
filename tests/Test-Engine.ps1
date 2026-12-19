@@ -338,6 +338,26 @@ try {
     Check "the uninstall keeps no copy of a shortcut it put back" (
         @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-shortcut-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
 
+    # Large files: compressed data that waits in the work folder, and data
+    # that we store because it does not shrink.
+    $bigPayload = "$root\big-payload"
+    New-Item -ItemType Directory -Force "$bigPayload\mods" | Out-Null
+    $random = New-Object byte[] (40MB); (New-Object Random 7).NextBytes($random); [IO.File]::WriteAllBytes("$bigPayload\mods\random.bin", $random)
+    [IO.File]::WriteAllBytes("$bigPayload\mods\text.txt", [Text.Encoding]::ASCII.GetBytes(('compressible line ' * 2400000)))
+    $bigRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $bigRecipe.name = 'Sample big'
+    $bigRecipe.steps = @(@{ kind = 'folder'; path = '{Root}\Big' })
+    New-Item -ItemType Directory -Force "$root\big-recipe", "$root\big" | Out-Null
+    $bigRecipe | ConvertTo-Json -Depth 5 | Set-Content "$root\big-recipe\recipe.json"
+    $output = & $Engine pack "$root\big-recipe\recipe.json" --payload $bigPayload --out "$root\big\setup.exe" 2>&1 | Out-String
+    $output = & "$root\big\setup.exe" --extract "$root\big-extracted" 2>&1 | Out-String
+    Check "a setup with large files unpacks to the same files" (
+        $LASTEXITCODE -eq 0 -and
+        (Get-FileHash "$root\big-extracted\payload\mods\random.bin").Hash -eq (Get-FileHash "$bigPayload\mods\random.bin").Hash -and
+        (Get-FileHash "$root\big-extracted\payload\mods\text.txt").Hash -eq (Get-FileHash "$bigPayload\mods\text.txt").Hash)
+    Check "the setup with large files compresses what shrinks" ((Get-Item "$root\big\setup.exe").Length -lt 50MB)
+    Check "pack leaves no work folder" (-not (Test-Path "$root\big\setup.exe.partial.work"))
+
     # Pack: one setup file with the engine, the recipe folder and the payload.
     # We pack a copy of the sample recipe without its registry steps, with a
     # private folder next to it that must stay out of the setup.
@@ -381,8 +401,9 @@ try {
     $zipStart = [BitConverter]::ToInt64($bytes, $bytes.Length - 32)
     $zipLength = [BitConverter]::ToInt64($bytes, $bytes.Length - 24)
     $marker = [Text.Encoding]::ASCII.GetString($bytes, $bytes.Length - 16, 16)
-    # The setup file itself opens as a zip archive.
-    $archive = New-Object IO.Compression.ZipArchive (New-Object IO.MemoryStream (, $bytes))
+    # The archive in the setup file opens as a standard zip archive, from where the trailer says it starts.
+    $archiveBytes = $bytes.Length - [int]$zipStart
+    $archive = New-Object IO.Compression.ZipArchive (New-Object IO.MemoryStream ($bytes, [int]$zipStart, $archiveBytes))
     $names = @($archive.Entries | ForEach-Object FullName)
     $archive.Dispose()
     Check "the setup ends with the pack marker" ($marker -eq 'APPRECIPES-PACK1')
