@@ -17,10 +17,21 @@ static class Runner
     /// step that fails, after the steps before it are complete.
     /// </summary>
     public static void Install(Recipe recipe, string payload, IReadOnlyDictionary<string, string> variables,
-        IReadOnlyCollection<string> options, bool dryRun, Log log, Action<int, int>? progress = null)
+        IReadOnlyCollection<string> options, bool dryRun, Log log, Action<int, int>? progress = null,
+        IReadOnlyDictionary<string, string>? chosenFiles = null)
     {
         var context = new InstallContext(recipe, payload, variables, options, dryRun, log);
-        if (!dryRun) log.Info($"Install record: {context.OpenRecord().FilePath}");
+        foreach (var pair in chosenFiles ?? new Dictionary<string, string>()) context.ChosenFiles[pair.Key] = pair.Value;
+        if (!dryRun)
+        {
+            // Every file that the person must provide has to be there before
+            // we change anything, so an install never stops halfway for it.
+            var notReady = Downloads(recipe, payload, variables, options, chosenFiles).Where(d => !d.IsReady).ToList();
+            if (notReady.Count > 0)
+                throw new RecipeException("Choose these files before installing: "
+                    + string.Join("; ", notReady.Select(d => $"{d.FileName} from {d.Address}")));
+            log.Info($"Install record: {context.OpenRecord().FilePath}");
+        }
         for (var i = 0; i < recipe.Steps.Count; i++)
         {
             progress?.Invoke(i, recipe.Steps.Count);
@@ -48,6 +59,19 @@ static class Runner
             }
         }
         progress?.Invoke(recipe.Steps.Count, recipe.Steps.Count);
+    }
+
+    /// <summary>Return the downloads of the steps that run with these options, and how each stands.</summary>
+    public static List<DownloadInfo> Downloads(Recipe recipe, string payload, IReadOnlyDictionary<string, string> variables,
+        IReadOnlyCollection<string> options, IReadOnlyDictionary<string, string>? chosenFiles)
+    {
+        using var quiet = new Log(null, (_, _) => { });
+        var context = new InstallContext(recipe, payload, variables, options, dryRun: true, quiet);
+        foreach (var pair in chosenFiles ?? new Dictionary<string, string>()) context.ChosenFiles[pair.Key] = pair.Value;
+        return recipe.Steps.OfType<DownloadStep>()
+            .Where(step => step.When == null || context.IsEnabled(step.When))
+            .Select(step => step.Check(context))
+            .ToList();
     }
 
     /// <summary>Undo the recorded changes, or describe the undo in a dry run. Returns the number of changes left in place.</summary>

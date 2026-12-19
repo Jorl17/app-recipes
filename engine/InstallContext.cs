@@ -21,6 +21,9 @@ sealed class InstallContext
     public bool DryRun { get; }
     public Log Log { get; }
 
+    /// <summary>Files that the person chose for downloads, by the file name in the download step.</summary>
+    public Dictionary<string, string> ChosenFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The record of changes, opened for a real run. Null in a dry run, which changes nothing.</summary>
     public InstallRecord? Record { get; private set; }
 

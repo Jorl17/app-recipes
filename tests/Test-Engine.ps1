@@ -370,6 +370,37 @@ try {
         -not (Test-Path "$downloadCache\$evilHash\files") -and -not (Test-Path "$downloadCache\$evilHash\files.partial"))
     $downloadHashes = @($modHash, $wrongHash, $evilHash)
 
+    # A file that only the person can download. They choose it, under any name.
+    $handZip = "$downloadDir\saved under another name.zip"
+    $handHash = New-TestZip $handZip @{ 'hand.txt' = "hand $([guid]::NewGuid())" }
+    $downloadHashes += $handHash
+    $downloadRecipe.steps = @(
+        @{ kind = 'download'; manual = $true; page = 'https://example.com/patreon-post'; fileName = 'HandMod.zip'; sha256 = $handHash; saveAs = 'HandFiles' },
+        @{ kind = 'files'; from = '{HandFiles}'; to = '{Root}\Hand'; mode = 'copy' })
+    $downloadRecipe | ConvertTo-Json -Depth 5 | Set-Content $downloadPath
+    $plan = & $Engine $downloadPath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "the plan says which file to download by hand" ($LASTEXITCODE -eq 0 -and $plan -match 'Download HandMod\.zip from https://example\.com/patreon-post')
+    $output = & $Engine $downloadPath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "an install without a hand download changes nothing" ($LASTEXITCODE -ne 0 -and $output -match 'Choose these files' -and -not (Test-Path "$root\Hand"))
+    $output = & $Engine $downloadPath --set "Root=$root" --file "HandMod.zip=$otherZip" --yes 2>&1 | Out-String
+    Check "a chosen file with the wrong SHA-256 is refused" ($LASTEXITCODE -ne 0 -and -not (Test-Path "$root\Hand"))
+    $handBefore = (Get-FileHash $handZip).Hash
+    $output = & $Engine $downloadPath --set "Root=$root" --file "HandMod.zip=$handZip" --yes 2>&1 | Out-String
+    Check "a chosen file is checked and installed" ($LASTEXITCODE -eq 0 -and (Test-Path "$root\Hand\hand.txt"))
+    Check "the chosen file itself is left as it was" ((Test-Path $handZip) -and (Get-FileHash $handZip).Hash -eq $handBefore)
+
+    # An automatic download that the person provides instead. The address
+    # does not exist, so the install only works without downloading.
+    $insteadZip = "$downloadDir\instead.zip"
+    $insteadHash = New-TestZip $insteadZip @{ 'instead.txt' = "instead $([guid]::NewGuid())" }
+    $downloadHashes += $insteadHash
+    $downloadRecipe.steps = @(
+        @{ kind = 'download'; url = ([Uri]"$downloadDir\does-not-exist.zip").AbsoluteUri; sha256 = $insteadHash; saveAs = 'InsteadFiles' },
+        @{ kind = 'files'; from = '{InsteadFiles}'; to = '{Root}\Instead'; mode = 'copy' })
+    $downloadRecipe | ConvertTo-Json -Depth 5 | Set-Content $downloadPath
+    $output = & $Engine $downloadPath --set "Root=$root" --file "does-not-exist.zip=$insteadZip" --yes 2>&1 | Out-String
+    Check "a chosen file replaces an automatic download" ($LASTEXITCODE -eq 0 -and (Test-Path "$root\Instead\instead.txt") -and $output -notmatch 'Downloading')
+
     # Uninstall. First we set three traps that it must not fall into.
     Set-Content "$root\Saves\slot1.sav" "played more"
     Set-ItemProperty "HKCU:\Software\AppRecipesTest\Sample" -Name InstallDir -Value "changed by the user"

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Security.Principal;
 
@@ -18,7 +19,7 @@ static class Elevation
     /// or 2 when the person declines the Windows prompt.
     /// </summary>
     public static int RunElevated(bool uninstall, string recipePath, string payload, IReadOnlyDictionary<string, string> variables,
-        IReadOnlyCollection<string> options)
+        IReadOnlyCollection<string> options, IReadOnlyDictionary<string, string>? chosenFiles = null)
     {
         var arguments = new List<string>();
         if (uninstall) arguments.Add("uninstall");
@@ -27,6 +28,8 @@ static class Elevation
         foreach (var pair in variables) arguments.AddRange(new[] { "--set", $"{pair.Key}={pair.Value}" });
         if (options.Count == 0) arguments.Add("--no-options");
         foreach (var option in options) arguments.AddRange(new[] { "--option", option });
+        foreach (var pair in chosenFiles ?? new Dictionary<string, string>())
+            arguments.AddRange(new[] { "--file", $"{pair.Key}={Path.GetFullPath(pair.Value)}" });
 
         var start = new ProcessStartInfo(Process.GetCurrentProcess().MainModule!.FileName,
             string.Join(" ", arguments.Select(Quote)))

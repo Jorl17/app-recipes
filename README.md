@@ -84,6 +84,10 @@ The setup window has a "Back up saves" button for the same thing. We copy the fi
 
 There is no restore command yet. To restore, copy the files back by hand.
 
+## Downloads
+
+When the selected components need downloads that are not in the download cache yet, the Install button in the window becomes Next. It leads to a Downloads page with one card per file: the step title, the file name, how it stands, a link to the download page, and a "Choose file…" button. Install stays disabled until every file that the person must provide is chosen and matches its SHA-256. On the command line, give a chosen file with `--file <file name>=<path>`. A real install checks all chosen files before it changes anything.
+
 ## Packing one setup file
 
 ```
@@ -153,7 +157,7 @@ An option can list other options in `requires`. Ticking it ticks those options, 
 | Kind | Fields | What it does |
 |---|---|---|
 | `requireSteamApp` | `appId`, `saveAs`, `buildId` (optional) | Finds the game in the Steam libraries and saves its install folder in the variable `saveAs`. When the game is missing, opens its install page in Steam and stops. |
-| `download` | `url`, `sha256`, `saveAs`, `fileName` (optional), `extract` (optional) | Downloads the file once into `%LOCALAPPDATA%\AppRecipes\downloads\<sha256>`, checks its SHA-256, unpacks it when it is a zip archive, and saves the folder with the result in the variable `saveAs`. A later `files` step places the files. A download that does not match is deleted and stops the install. The address can be https, http or file. |
+| `download` | `sha256`, `saveAs`, `url` or `"manual": true` with `page`, `fileName`, `title`, `extract` (optional) | Gets a file once into `%LOCALAPPDATA%\AppRecipes\downloads\<sha256>`, checks its SHA-256, unpacks it when it is a zip archive, and saves the folder with the result in the variable `saveAs`. A later `files` step places the files. With `url` we download it. With `"manual": true` the person downloads it from `page` and chooses it, for example a file behind a sign-in. The person can also choose a file for any automatic download, and then we do not download it. The name of the chosen file does not matter, because we check its SHA-256, and we never change the chosen file. |
 | `files` | `from`, `to`, `mode` (`link` or `copy`), `readOnly`, `existing` (`error`, `keep` or `replace`) | Places every file from `from` at the same path under `to`. `link` makes hard links, which use no extra disk space. `existing` decides what happens to a different file already at the target. Use `keep` when a later step edits or replaces some of the files. |
 | `junction` | `path`, `target` | Makes `path` a junction to `target`, or points an existing junction at `target`. Stops when `path` is a real folder. |
 | `editText` | `file`, `find`, `replace` | Replaces every match of the regular expression `find`. Write `find` so that it also matches the wanted result, such as `^Windowed = \d`. No match stops the install. |

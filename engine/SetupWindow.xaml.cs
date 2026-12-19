@@ -2,12 +2,14 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -76,6 +78,11 @@ public partial class SetupWindow : Window
     bool updatingOptions;
     bool previewHasChanges;
 
+    // The downloads of the selected components, and the files the person chose for them.
+    readonly Dictionary<string, string> chosenFiles = new(StringComparer.OrdinalIgnoreCase);
+    List<DownloadInfo> downloads = new();
+    bool onDownloadsPage;
+
     // Counted on the background thread while a run writes to the log.
     int changeLines, warningLines, errorLines, currentStep, skippedSteps;
     readonly HashSet<int> stepsWithChanges = new();
@@ -122,6 +129,7 @@ public partial class SetupWindow : Window
         TitleText.Text = recipe.Name;
         LocationText.Text = Runner.InstallLocation(recipe, arguments.Variables);
         BuildOptions();
+        foreach (var pair in arguments.ChosenFiles) chosenFiles[pair.Key] = pair.Value;
         if (!canChange)
         {
             ShowInfo(Severity.Warning, "Preview only. Installing requires administrator rights.",
@@ -133,7 +141,12 @@ public partial class SetupWindow : Window
         {
             if (e.Key == Key.C && Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) CopySelectedLines();
         };
-        InstallButton.Click += (_, _) => Install();
+        InstallButton.Click += (_, _) =>
+        {
+            if (!onDownloadsPage && NeedsDownloadsPage()) ShowDownloadsPage();
+            else Install();
+        };
+        BackButton.Click += (_, _) => ShowMainPage();
         UninstallButton.Click += (_, _) => Uninstall();
         BackupButton.Click += (_, _) => BackUpSaves();
         if (recipe.SaveLocations.Count > 0 && recipe.SaveBackupFolder != null) BackupButton.Visibility = Visibility.Visible;
@@ -209,12 +222,16 @@ public partial class SetupWindow : Window
     void ShowPreview()
     {
         var options = SelectedOptions();
+        var chosen = new Dictionary<string, string>(chosenFiles, StringComparer.OrdinalIgnoreCase);
+        var found = new List<DownloadInfo>();
         RunInBackground(Phase.Preview, log =>
         {
-            Runner.Install(recipe, payload, arguments.Variables, options, dryRun: true, log);
+            Runner.Install(recipe, payload, arguments.Variables, options, dryRun: true, log, chosenFiles: chosen);
             Runner.WriteNotes(recipe, log, "Notes:");
+            found = Runner.Downloads(recipe, payload, arguments.Variables, options, chosen);
         }, onSuccess: () =>
         {
+            downloads = found;
             previewHasChanges = stepsWithChanges.Count > 0;
             StatusText.Text = previewHasChanges ? "Ready to install" : "Already installed";
             ShowStepCounts();
@@ -223,11 +240,13 @@ public partial class SetupWindow : Window
 
     void Install()
     {
+        if (onDownloadsPage) ShowMainPage(preview: false);
         var options = SelectedOptions();
+        var chosen = new Dictionary<string, string>(chosenFiles, StringComparer.OrdinalIgnoreCase);
         var logPath = Runner.NewLogPath(recipe, "install");
         RunInBackground(Phase.Installing, log =>
         {
-            Runner.Install(recipe, payload, arguments.Variables, options, dryRun: false, log, ReportProgress);
+            Runner.Install(recipe, payload, arguments.Variables, options, dryRun: false, log, ReportProgress, chosen);
             log.Info("");
             log.Info($"Log: {logPath}");
             Runner.WriteNotes(recipe, log, "Notes:");
@@ -291,6 +310,136 @@ public partial class SetupWindow : Window
             ShowInfo(Severity.Success, $"Saves backed up to {backup}", "Open folder",
                 () => System.Diagnostics.Process.Start("explorer.exe", $"\"{backup}\""));
         });
+    }
+
+    /// <summary>Return true when a download still has to happen, so the person can choose how to get it first.</summary>
+    bool NeedsDownloadsPage() => downloads.Any(d => d.State != DownloadState.Ready);
+
+    void ShowDownloadsPage()
+    {
+        onDownloadsPage = true;
+        ComponentsSection.Visibility = Visibility.Collapsed;
+        LogPanel.Visibility = Visibility.Collapsed;
+        DownloadsPage.Visibility = Visibility.Visible;
+        BuildDownloadRows();
+        UpdateControls();
+    }
+
+    void ShowMainPage(bool preview = true)
+    {
+        onDownloadsPage = false;
+        DownloadsPage.Visibility = Visibility.Collapsed;
+        LogPanel.Visibility = Visibility.Visible;
+        if (recipe.Options.Count > 0) ComponentsSection.Visibility = Visibility.Visible;
+        UpdateControls();
+        if (preview) ShowPreview();
+    }
+
+    /// <summary>One card per download: its name, how it stands, its download page, and the buttons to choose a file.</summary>
+    void BuildDownloadRows()
+    {
+        DownloadRows.Children.Clear();
+        foreach (var download in downloads)
+        {
+            var (text, level) = download.State switch
+            {
+                DownloadState.Ready => ("Downloaded before", LogLevel.Change),
+                DownloadState.Automatic => ("Downloads automatically during the install", LogLevel.Skip),
+                DownloadState.Found => ($"{download.ChosenFile} · SHA-256 matches", LogLevel.Change),
+                DownloadState.Missing => ("Download it yourself, then choose the file", LogLevel.Warning),
+                _ => (File.Exists(download.ChosenFile)
+                    ? $"{download.ChosenFile} is a different file. Choose the one from the download page."
+                    : $"{download.ChosenFile} no longer exists", LogLevel.Error),
+            };
+
+            var details = new StackPanel();
+            details.Children.Add(new TextBlock { Text = download.Title ?? download.FileName, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (download.Title != null)
+                details.Children.Add(new TextBlock { Text = download.FileName, Foreground = (Brush)FindResource("Subtle"), FontSize = 13, Margin = new Thickness(0, 2, 0, 0) });
+            details.Children.Add(new TextBlock
+            {
+                Text = text, Foreground = CountBrushes[level], FontSize = 13, Margin = new Thickness(0, 3, 0, 0),
+                TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = text,
+            });
+            if (download.State != DownloadState.Ready && download.Address != null)
+            {
+                var address = download.Address;
+                var link = new Hyperlink(new Run(download.Page != null ? "Open the download page" : "Open the download address"))
+                {
+                    ToolTip = address,
+                    Foreground = (Brush)FindResource("Accent"),
+                };
+                link.Click += (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address) { UseShellExecute = true });
+                details.Children.Add(new TextBlock(link) { FontSize = 13, Margin = new Thickness(0, 4, 0, 0) });
+            }
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (download.ChosenFile != null && !download.ManualOnly && download.Url != null)
+                buttons.Children.Add(RowButton("Download automatically", () =>
+                {
+                    chosenFiles.Remove(download.FileName);
+                    RecheckDownloads();
+                }));
+            if (download.State != DownloadState.Ready)
+                buttons.Children.Add(RowButton("Choose file…", () => ChooseFile(download)));
+
+            var row = new DockPanel();
+            DockPanel.SetDock(buttons, Dock.Right);
+            row.Children.Add(buttons);
+            row.Children.Add(details);
+            DownloadRows.Children.Add(new Border
+            {
+                Child = row,
+                Background = Brushes.White,
+                BorderBrush = (Brush)FindResource("Border"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(16, 12, 12, 12),
+                Margin = new Thickness(0, 0, 0, 8),
+            });
+        }
+
+        var missing = downloads.Count(d => !d.IsReady);
+        StatusText.Text = missing == 0 ? "Ready to install" : missing == 1 ? "Choose 1 file" : $"Choose {missing} files";
+    }
+
+    Button RowButton(string label, Action action)
+    {
+        var button = new Button { Content = label, Style = (Style)FindResource("BaseButton"), IsEnabled = !busy };
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    void ChooseFile(DownloadInfo download)
+    {
+        var extension = Path.GetExtension(download.FileName);
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = $"Choose {download.FileName}",
+            Filter = extension.Length > 0 ? $"{extension} files|*{extension}|All files|*.*" : "All files|*.*",
+            FileName = download.FileName,
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        chosenFiles[download.FileName] = dialog.FileName;
+        RecheckDownloads();
+    }
+
+    /// <summary>Check the downloads again on a background thread, because checking a large file takes a while.</summary>
+    void RecheckDownloads()
+    {
+        busy = true;
+        UpdateControls();
+        StatusText.Text = "Checking…";
+        var options = SelectedOptions();
+        var chosen = new Dictionary<string, string>(chosenFiles, StringComparer.OrdinalIgnoreCase);
+        Task.Run(() => Runner.Downloads(recipe, payload, arguments.Variables, options, chosen)).ContinueWith(task =>
+        {
+            busy = false;
+            if (task.Exception != null) ShowInfo(Severity.Error, task.Exception.InnerException?.Message ?? task.Exception.Message);
+            else downloads = task.Result;
+            BuildDownloadRows();
+            UpdateControls();
+        }, TaskScheduler.FromCurrentSynchronizationContext());
     }
 
     void ReportProgress(int done, int total)
@@ -462,8 +611,17 @@ public partial class SetupWindow : Window
     void UpdateControls()
     {
         var hasRecord = Runner.OpenRecord(recipe, arguments.Variables).Changes.Count > 0;
-        InstallButton.IsEnabled = !busy && canChange && previewHasChanges;
+        InstallButton.Content = !onDownloadsPage && NeedsDownloadsPage() ? "Next" : "Install";
+        InstallButton.IsEnabled = !busy && canChange && (onDownloadsPage ? downloads.All(d => d.IsReady) : previewHasChanges);
         UninstallButton.IsEnabled = !busy && canChange && hasRecord;
+        var main = onDownloadsPage ? Visibility.Collapsed : Visibility.Visible;
+        UninstallButton.Visibility = main;
+        BackupButton.Visibility = recipe.SaveLocations.Count > 0 && recipe.SaveBackupFolder != null ? main : Visibility.Collapsed;
+        BackButton.Visibility = onDownloadsPage ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.IsEnabled = !busy;
+        foreach (var button in DownloadRows.Children.OfType<Border>().SelectMany(b => ((DockPanel)b.Child).Children.OfType<StackPanel>())
+                     .SelectMany(p => p.Children.OfType<Button>()))
+            button.IsEnabled = !busy;
         CloseButton.IsEnabled = !busy;
         BackupButton.IsEnabled = !busy;
         foreach (var box in optionBoxes) box.IsEnabled = !busy;

@@ -11,7 +11,8 @@ static class Program
 
 Usage:
   AppRecipes [recipe.json] [--payload <folder>] [--set Name=Value]...
-              [--option <id>]... [--no-options] [--dry-run] [--yes]
+              [--option <id>]... [--no-options] [--file <name>=<path>]...
+              [--dry-run] [--yes]
   AppRecipes uninstall [recipe.json] [--set Name=Value]... [--dry-run] [--yes]
   AppRecipes backup-saves [recipe.json] [--set Name=Value]... [--to <folder>]
   AppRecipes pack [recipe.json] [--payload <folder>] --out <setup.exe>
@@ -30,6 +31,9 @@ install recorded, and only those that are still as we left them.
 backup-saves copies the save and settings folders that the recipe lists
 into a new folder named after the date and time, and checks every copy.
 Without --to, we use the recipe's saveBackupFolder.
+
+--file gives a file that you downloaded yourself, for the download step
+with that file name. We check its SHA-256, and then do not download it.
 
 pack writes one setup file with this program, the recipe folder and the
 payload, without the recipe's private folder. Started without a recipe
@@ -143,7 +147,7 @@ to the private folder, not into the recipe.";
         using (var planLog = new Log(null, Log.ToConsole))
         {
             packed?.ExtractPayload(planLog, null);
-            Runner.Install(recipe, payload, arguments.Variables, options, dryRun: true, planLog);
+            Runner.Install(recipe, payload, arguments.Variables, options, dryRun: true, planLog, chosenFiles: arguments.ChosenFiles);
             Runner.WriteNotes(recipe, planLog, "Notes for this install:");
         }
 
@@ -154,14 +158,14 @@ to the private folder, not into the recipe.";
         {
             Console.WriteLine();
             Console.WriteLine("This recipe writes machine-wide registry keys, so the install continues with administrator rights in a new window.");
-            return Elevation.RunElevated(uninstall: false, recipePath, payload, arguments.Variables, options);
+            return Elevation.RunElevated(uninstall: false, recipePath, payload, arguments.Variables, options, arguments.ChosenFiles);
         }
 
         Console.WriteLine();
         Console.WriteLine("Installing:");
         var logPath = Runner.NewLogPath(recipe, "install");
         using var log = new Log(logPath, Log.ToConsole);
-        Runner.Install(recipe, payload, arguments.Variables, options, dryRun: false, log);
+        Runner.Install(recipe, payload, arguments.Variables, options, dryRun: false, log, chosenFiles: arguments.ChosenFiles);
         log.Info("");
         log.Info($"Done. Log: {logPath}");
         Runner.WriteNotes(recipe, log, "Remember:");
@@ -238,6 +242,7 @@ sealed class Arguments
     public string? Modded { get; private set; }
     public string? Name { get; private set; }
     public List<string> RegistryKeys { get; } = new();
+    public Dictionary<string, string> ChosenFiles { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Use the recipe and payload of a packed setup, unless the arguments name others.</summary>
     public void UsePackedSetup(PackedSetup packed)
@@ -282,6 +287,12 @@ sealed class Arguments
                 case "--modded": result.Modded = Next(); break;
                 case "--name": result.Name = Next(); break;
                 case "--registry": result.RegistryKeys.Add(Next()); break;
+                case "--file":
+                    var file = Next();
+                    var separator = file.IndexOf('=');
+                    if (separator <= 0) throw new RecipeException($"--file needs name=path, not {file}.");
+                    result.ChosenFiles[file.Substring(0, separator)] = file.Substring(separator + 1);
+                    break;
                 case "--option": result.Options.Add(Next()); break;
                 case "--no-options": result.NoOptions = true; break;
                 case "--dry-run": result.DryRun = true; break;
