@@ -434,10 +434,25 @@ try {
     $moveRecipe | ConvertTo-Json -Depth 5 | Set-Content "$root\move-conflict.json"
     $output = & $Engine "$root\move-conflict.json" --set "Root=$root" --yes 2>&1 | Out-String
     Check "moving onto an existing real folder is refused" ($LASTEXITCODE -ne 0 -and $output -match 'both real folders' -and (Test-Path "$moveRoot\other\Game"))
+    # Make Base read-only, then check that the uninstall clears only what we set.
+    Set-ItemProperty "$moveRoot\Builds\Base\data\level.dat" -Name IsReadOnly -Value $true
+    $moveRecipe.name = 'Sample move'
+    $moveRecipe.steps = @(
+        @{ kind = 'moveFolder'; from = '{Root}\move\store\Game'; to = '{Root}\move\Builds\Base' },
+        @{ kind = 'readOnly'; path = '{Root}\move\Builds\Base' },
+        @{ kind = 'files'; from = '{Root}\move\Builds\Base'; to = '{Root}\move\Builds\Build'; mode = 'link' },
+        @{ kind = 'junction'; path = '{Root}\move\store\Game'; target = '{Root}\move\Builds\Build'; keepExisting = $true })
+    $moveRecipe | ConvertTo-Json -Depth 5 | Set-Content $movePath
+    $output = & $Engine $movePath --set "Root=$root" --yes 2>&1 | Out-String
+    Check "the readOnly step makes every file read-only" ($LASTEXITCODE -eq 0 -and (Get-Item "$moveRoot\Builds\Base\game.exe").IsReadOnly)
+    $output = & $Engine $movePath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "the readOnly step is in place the second time" ($output -match 'already read-only' -and $output -notmatch 'would')
     $output = & $Engine uninstall $movePath --set "Root=$root" --yes 2>&1 | Out-String
     Check "the uninstall moves the store folder back" (
         $LASTEXITCODE -eq 0 -and (Test-Path "$moveRoot\store\Game\data\level.dat") -and
         -not (Get-Item "$moveRoot\store\Game").LinkType -and -not (Test-Path "$moveRoot\Builds"))
+    Check "the uninstall clears only the read-only flags that we set" (
+        -not (Get-Item "$moveRoot\store\Game\game.exe").IsReadOnly -and (Get-Item "$moveRoot\store\Game\data\level.dat").IsReadOnly)
 
     # Contents: the plan lists what the install contains, for the selected options only.
     $contentsRecipe = Get-Content $recipe -Raw | ConvertFrom-Json

@@ -73,8 +73,6 @@ foreach ($build in 'Faithful', 'RTX') {
 Copy-Tree "$Builds\Faithful\Savefiles" "$payload\faithful-settings"
 Copy-Tree "$Builds\Profile-RTX" "$payload\rtx-settings"
 Copy-Tree "$Builds\Addons" "$payload\addons" -Link
-New-Item -ItemType Directory "$payload\launcher" | Out-Null
-Copy-Item "$Builds\Start-GTAIV.ps1" "$payload\launcher\Start-GTAIV.ps1"
 
 foreach ($part in Get-ChildItem $payload -Directory) {
     "{0,-18} {1,7} files" -f $part.Name, @(Get-RealFiles $part.FullName).Count

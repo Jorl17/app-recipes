@@ -23,6 +23,8 @@ enum ChangeKind
     FolderCreated,
     /// <summary>A real folder that we moved from Target to Path.</summary>
     FolderMoved,
+    /// <summary>Files in the folder Path that we made read-only. Backup is the list of those files.</summary>
+    FilesMadeReadOnly,
     /// <summary>A junction to Target. PreviousTarget is set when we pointed an existing junction elsewhere.</summary>
     JunctionCreated,
     /// <summary>A registry value. Previous* describe the value before, KeyCreated says whether the key existed.</summary>

@@ -96,6 +96,7 @@ sealed class Uninstaller
         ChangeKind.FileEdited => UndoEdit(change, index),
         ChangeKind.FolderCreated => UndoFolder(change),
         ChangeKind.FolderMoved => UndoMove(change),
+        ChangeKind.FilesMadeReadOnly => UndoReadOnly(change),
         ChangeKind.JunctionCreated => UndoJunction(change),
         ChangeKind.RegistrySet => UndoRegistry(change),
         ChangeKind.ShortcutCreated => UndoShortcut(change),
@@ -182,6 +183,25 @@ sealed class Uninstaller
         if (Directory.GetFileSystemEntries(path).Any(Exists)) return Report(change, "it is not empty");
         PlanRemoval(path);
         Act(change, "remove the empty folder we created", () => NativeFiles.RemoveEmptyFolder(path));
+        return true;
+    }
+
+    /// <summary>Clear the read-only flag on the files that we made read-only, when they are still in that folder.</summary>
+    bool UndoReadOnly(Change change)
+    {
+        var folder = context.WritablePath(change.Path);
+        if (change.Backup == null || !File.Exists(change.Backup)) return Report(change, "the list of files we changed is missing");
+        var files = File.ReadAllLines(change.Backup)
+            .Where(f => PathSafety.IsInside(f, folder) && File.Exists(f) && !NativeFiles.IsReparsePoint(f))
+            .ToList();
+        Act(change, $"clear the read-only flag on {files.Count:N0} files", () =>
+        {
+            foreach (var file in files)
+            {
+                context.WritablePath(file);
+                File.SetAttributes(file, File.GetAttributes(file) & ~FileAttributes.ReadOnly);
+            }
+        });
         return true;
     }
 

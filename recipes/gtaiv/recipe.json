@@ -48,6 +48,7 @@
   "steps": [
     { "kind": "requireSteamApp", "title": "GTA IV in Steam", "appId": "12210", "saveAs": "SteamGame" },
     { "kind": "moveFolder", "title": "Move the Steam game folder to Base", "from": "{SteamGame}\\GTAIV", "to": "{Base}" },
+    { "kind": "readOnly", "title": "Make Base read-only", "path": "{Base}" },
 
     { "kind": "files", "title": "Faithful: mod files", "when": "faithful", "from": "{Payload}\\faithful", "to": "{Faithful}", "mode": "link" },
     { "kind": "files", "title": "Faithful: game files from Base", "when": "faithful", "from": "{Base}", "to": "{Faithful}", "mode": "link", "existing": "keep" },
@@ -63,10 +64,10 @@
     { "kind": "junction", "title": "RTX: turn on the 4K textures", "when": "textures", "path": "{Rtx}\\rtx-remix\\mods\\A_WarcacoRTX", "target": "{Addons}\\Warcaco-1.5\\A_WARCACORTX" },
     { "kind": "junction", "title": "RTX: turn on AutoPBR", "when": "textures", "path": "{Rtx}\\rtx-remix\\mods\\z_gta4rtx_autopbr", "target": "{Addons}\\AutoPBR-1.1.0\\rtx-remix\\mods\\z_gta4rtx_autopbr" },
 
-    { "kind": "files", "title": "Launch script", "from": "{Payload}\\launcher", "to": "{Builds}", "mode": "copy" },
+    { "kind": "files", "title": "Launch script", "from": "{RecipeDir}\\launcher", "to": "{Builds}", "mode": "copy", "existing": "replace" },
     { "kind": "junction", "title": "Steam game folder: Faithful", "when": "faithful", "path": "{SteamGame}\\GTAIV", "target": "{Faithful}", "keepExisting": true },
     { "kind": "junction", "title": "Steam game folder: RTX", "when": "rtx", "path": "{SteamGame}\\GTAIV", "target": "{Rtx}", "keepExisting": true },
-    { "kind": "shortcut", "title": "Desktop shortcut: Faithful", "when": "faithful", "path": "{Desktop}\\GTA IV Faithful.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build Faithful", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" },
-    { "kind": "shortcut", "title": "Desktop shortcut: RTX", "when": "rtx", "path": "{Desktop}\\GTA IV RTX.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build RTX", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" }
+    { "kind": "shortcut", "title": "Desktop shortcut: Faithful", "when": "faithful", "path": "{Desktop}\\GTA IV Faithful.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build Faithful -Builds \"{Builds}\" -SteamGameFolder \"{SteamGame}\\GTAIV\"", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" },
+    { "kind": "shortcut", "title": "Desktop shortcut: RTX", "when": "rtx", "path": "{Desktop}\\GTA IV RTX.lnk", "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "arguments": "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{Builds}\\Start-GTAIV.ps1\" -Build RTX -Builds \"{Builds}\" -SteamGameFolder \"{SteamGame}\\GTAIV\"", "workingDirectory": "{Builds}", "icon": "{Base}\\GTAIV.exe,0" }
   ]
 }
