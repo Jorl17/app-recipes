@@ -348,6 +348,18 @@ try {
     $packRecipe.name = 'Sample packed'
     $packRecipe.steps = @($packRecipe.steps | Where-Object { $_.kind -ne 'registry' }) + @(
         @{ kind = 'maintenanceTool'; folder = '{Root}\Tool'; shortcut = '{Root}\Saves and uninstall.lnk' })
+    # The icon of the recipe, taken from a program file.
+    $output = & $Engine icon $Engine --out "$packRecipeDir\icon.png" 2>&1 | Out-String
+    Add-Type -AssemblyName System.Drawing
+    $iconImage = if (Test-Path "$packRecipeDir\icon.png") { [Drawing.Image]::FromFile("$packRecipeDir\icon.png") }
+    Check "the icon command saves the icon of a program as a PNG file" ($LASTEXITCODE -eq 0 -and $iconImage -and $iconImage.Width -ge 48)
+    if ($iconImage) { $iconImage.Dispose() }
+    $packRecipe | Add-Member icon 'icon.png' -Force
+    $packRecipe | Add-Member icon 'missing.png' -Force
+    $packRecipe | ConvertTo-Json -Depth 5 | Set-Content "$packRecipeDir\recipe.json"
+    $output = & $Engine "$packRecipeDir\recipe.json" --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "a recipe whose icon file is missing is refused" ($LASTEXITCODE -ne 0 -and $output -match 'missing\.png')
+    $packRecipe.icon = 'icon.png'
     $packRecipe | ConvertTo-Json -Depth 5 | Set-Content "$packRecipeDir\recipe.json"
     Set-Content "$packRecipeDir\readme.txt" "notes"
     $setup = "$root\setup.exe"
@@ -450,6 +462,7 @@ try {
     Check "the maintenance tool is the plain program" ((Test-Path $tool) -and (Get-Item $tool).Length -eq (Get-Item $Engine).Length)
     Check "the maintenance tool knows the install location" ((Get-Content "$packRoot\Tool\installed.json" -Raw) -match [regex]::Escape(($packRoot -replace '\\', '\\')))
     Check "the maintenance tool has a shortcut" (Test-Path "$packRoot\Saves and uninstall.lnk")
+    Check "the maintenance tool has the icon of the recipe" (Test-Path "$packRoot\Tool\icon.png")
     $output = & $tool --yes 2>&1 | Out-String
     Check "the maintenance tool refuses to install" ($LASTEXITCODE -ne 0 -and $output -match 'maintenance tool')
     $output = & $tool backup-saves --to "$root\tool-backup" 2>&1 | Out-String
