@@ -124,6 +124,8 @@ sealed class InstallRecord
     /// while writing it, is ignored. Any other unreadable line is an error,
     /// because then we cannot trust the record.
     /// </summary>
+    public static IReadOnlyList<Change> ReadFile(string file) => Read(file);
+
     static List<Change> Read(string file)
     {
         var lines = File.ReadAllLines(file).Where(l => l.Trim().Length > 0).ToList();

@@ -32,8 +32,7 @@ sealed class ShortcutStep : Step
         var wantedDirectory = workingDirectory == null ? "" : context.Expand(workingDirectory);
         var wantedIcon = icon == null ? "" : context.Expand(icon);
 
-        var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        dynamic shortcut = ((dynamic)shell).CreateShortcut(link);
+        var shortcut = Shortcuts.Open(link);
         if (File.Exists(link)
             && string.Equals((string)shortcut.TargetPath, wantedTarget, StringComparison.OrdinalIgnoreCase)
             && (string)shortcut.Arguments == wantedArguments

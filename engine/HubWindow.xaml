@@ -1,0 +1,133 @@
+<Window x:Class="AppRecipes.HubWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        MinWidth="640" MinHeight="560"
+        WindowStartupLocation="Manual" Icon="logo.ico"
+        Background="#F3F3F3" Foreground="#1A1A1A"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <ResourceDictionary Source="Styles.xaml"/>
+    </Window.Resources>
+
+    <Grid Margin="32,24,32,20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock x:Name="TitleText" FontSize="28" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+            <TextBlock x:Name="SubtitleText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{StaticResource Subtle}"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <!-- Home: the two things a person comes here for. -->
+            <StackPanel x:Name="HomePage">
+                <Border Style="{StaticResource CardBorder}" Padding="20,16">
+                    <DockPanel>
+                        <Button x:Name="OpenAppsButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="My apps" Style="{StaticResource PrimaryButton}"/>
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="My apps" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}" Margin="0,4,0,0"
+                                       Text="The apps you installed with App Recipes. Back up their saves and settings to a folder you choose."/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}" Padding="20,16">
+                    <DockPanel>
+                        <Button x:Name="OpenSetupButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Install or make" Style="{StaticResource BaseButton}"/>
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="Install or make a setup" FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}" Margin="0,4,0,0"
+                                       Text="Install an app from a setup file, or make a setup of an app on this PC with an AI agent."/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <TextBlock Margin="0,12,0,0" FontSize="13">
+                    <Hyperlink x:Name="MoreOptionsLink" Foreground="{StaticResource Accent}">More options</Hyperlink>
+                </TextBlock>
+                <StackPanel x:Name="MoreOptionsPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                    <TextBlock FontSize="13" Margin="0,0,0,6">
+                        <Hyperlink x:Name="AgentInstallLink" Foreground="{StaticResource Accent}">Install an app with an AI agent</Hyperlink>
+                    </TextBlock>
+                    <TextBlock FontSize="13">
+                        <Hyperlink x:Name="LogsLink" Foreground="{StaticResource Accent}">Open the folder with the logs</Hyperlink>
+                    </TextBlock>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- My apps: one row for each installed app. -->
+            <ScrollViewer x:Name="AppsPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel>
+                    <StackPanel x:Name="AppRows"/>
+                    <TextBlock x:Name="NoAppsText" TextWrapping="Wrap" Foreground="{StaticResource Subtle}"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Backing up the saves of one app. -->
+            <DockPanel x:Name="BackupPage" Visibility="Collapsed">
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="Back up to" Style="{StaticResource Heading}"/>
+                    <DockPanel>
+                        <Button x:Name="BrowseBackupButton" DockPanel.Dock="Right" Content="Browse" Style="{StaticResource BaseButton}"/>
+                        <Border Background="White" BorderBrush="{StaticResource ControlStroke}" BorderThickness="1" CornerRadius="4" Height="32" Padding="10,0">
+                            <TextBlock x:Name="BackupFolderText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock x:Name="BackupHint" Margin="0,6,0,0" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource Subtle}"/>
+                    <TextBlock x:Name="BackupResult" Margin="0,16,0,0" TextWrapping="Wrap" FontWeight="SemiBold" Visibility="Collapsed"/>
+                </StackPanel>
+                <Border x:Name="BackupLogBorder" Margin="0,16,0,0" Background="#1C1C1C" CornerRadius="6" Padding="2" Visibility="Collapsed">
+                    <TextBox x:Name="BackupLog" IsReadOnly="True" Background="Transparent" Foreground="#D8D8D8" BorderThickness="0"
+                             FontFamily="Cascadia Mono, Cascadia Code, Consolas" FontSize="12.5" Padding="10,8"
+                             TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" SelectionBrush="#264F78"/>
+                </Border>
+            </DockPanel>
+
+            <!-- Install or make a setup. -->
+            <StackPanel x:Name="SetupPage" Visibility="Collapsed">
+                <Border Style="{StaticResource CardBorder}" Padding="20,16">
+                    <DockPanel>
+                        <Button x:Name="ChooseSetupButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Choose a setup file" Style="{StaticResource PrimaryButton}"/>
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="Install an app" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}"
+                                       Text="Choose a setup file, such as Sonic Origins setup.exe. Its window shows what the install would change, and nothing changes until you press Install there."/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}" Padding="20,16">
+                    <DockPanel>
+                        <Button x:Name="MakeSetupButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Make a setup" Style="{StaticResource BaseButton}"/>
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="Make a setup" FontWeight="SemiBold"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}"
+                                       Text="An AI agent, such as Claude Code, turns an app on this PC into a setup file. You copy a prompt for it."/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,24,0"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button x:Name="BackButton" Content="Back" Style="{StaticResource BaseButton}" Visibility="Collapsed"/>
+                <Button x:Name="StartBackupButton" Content="Back up" Style="{StaticResource PrimaryButton}" Visibility="Collapsed"/>
+                <Button x:Name="CloseButton" Content="Close" Style="{StaticResource BaseButton}" IsCancel="True"/>
+            </StackPanel>
+        </Grid>
+
+        <DockPanel Grid.Row="3" Margin="0,14,0,0">
+            <TextBlock x:Name="MadeWithText" FontSize="12" Foreground="#8A8A8A" Margin="0,0,10,0" VerticalAlignment="Center"/>
+            <Border Height="1" Background="#E0E0E0" VerticalAlignment="Center"/>
+        </DockPanel>
+    </Grid>
+</Window>

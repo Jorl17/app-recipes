@@ -20,10 +20,15 @@ Usage:
               [--name <name>] [--registry <key>]...
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
   AppRecipes agent [install|make] [--print]
+  AppRecipes apps
+  AppRecipes install-hub
 
 Without arguments, or with --gui, we open the setup window. Without a
 recipe path, we use recipe.json next to this program. When there is
-none, we open the window for AI agents, as agent does.
+none, we open the window of App Recipes itself: the apps installed with
+App Recipes, with backups of their saves, and installing or making a
+setup. apps lists the installed apps. install-hub copies this program to
+%LOCALAPPDATA%\Programs\App Recipes and adds it to the Start menu.
 
 agent opens a window with a prompt for an AI agent such as Claude Code,
 for installing an app or for making a setup. Without a task, the window
@@ -74,6 +79,8 @@ to the private folder, not into the recipe.";
                 if (gui) return SetupWindow.Run(args, null, tool);
                 return RunCommandLine(args, null, tool);
             }
+            if (args.Length > 0 && args[0].Equals("apps", StringComparison.OrdinalIgnoreCase)) return ListApps();
+            if (args.Length > 0 && args[0].Equals("install-hub", StringComparison.OrdinalIgnoreCase)) return InstallHub();
             packed = Pack.OpenSelf();
             if (args.Length > 0 && args[0].Equals("agent", StringComparison.OrdinalIgnoreCase))
             {
@@ -89,7 +96,7 @@ to the private folder, not into the recipe.";
             // Started without a recipe, for example by a double-click on the
             // program: we help the person make a setup.
             var recipeBeside = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "recipe.json"));
-            if (gui && packed == null && !recipeBeside && args.All(a => a == "--gui")) return AgentWindow.Run(null, null);
+            if (gui && packed == null && !recipeBeside && args.All(a => a == "--gui")) return HubWindow.Run();
             if (gui) return SetupWindow.Run(args, packed, null);
             return RunCommandLine(args, packed, null);
         }
@@ -153,6 +160,43 @@ to the private folder, not into the recipe.";
     }
 
     /// <summary>Load the recipe named in the arguments, or recipe.json next to this program.</summary>
+    /// <summary>Print the apps installed with App Recipes, for the apps command.</summary>
+    static int ListApps()
+    {
+        foreach (var app in InstalledApps.Find())
+        {
+            Console.WriteLine(app.Recipe.Name);
+            foreach (var folder in app.Folders) Console.WriteLine($"  folder: {folder}");
+            Console.WriteLine($"  maintenance tool: {app.ToolProgram}");
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// Install this program as the App Recipes hub for the current user, in
+    /// %LOCALAPPDATA%\Programs\App Recipes, with an entry in the Start menu.
+    /// Run again from a newer program, it replaces the program file.
+    /// </summary>
+    static int InstallHub()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", ProductInfo.Name);
+        var program = Path.Combine(folder, MaintenanceToolStep.ProgramName);
+        Directory.CreateDirectory(folder);
+        if (!string.Equals(Path.GetFullPath(ThisProgram.FilePath()), program, StringComparison.OrdinalIgnoreCase))
+        {
+            if (File.Exists(program)) NativeFiles.DeleteLink(program);
+            File.Copy(ThisProgram.FilePath(), program);
+        }
+        var menuFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), ProductInfo.Name);
+        Directory.CreateDirectory(menuFolder);
+        var shortcut = Shortcuts.Open(Path.Combine(menuFolder, ProductInfo.Name + ".lnk"));
+        shortcut.TargetPath = program;
+        shortcut.WorkingDirectory = folder;
+        shortcut.Save();
+        Console.WriteLine($"{ProductInfo.Name} is in {folder}, with an entry in the Start menu.");
+        return 0;
+    }
+
     public static (Recipe Recipe, string RecipePath) LoadRecipe(Arguments arguments)
     {
         var recipePath = Path.GetFullPath(arguments.RecipePath

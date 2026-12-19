@@ -367,8 +367,7 @@ sealed class Uninstaller
         if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return Report(change, "it is not a .lnk file");
         if (File.Exists(path))
         {
-            var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-            dynamic shortcut = ((dynamic)shell).CreateShortcut(path);
+            var shortcut = Shortcuts.Open(path);
             if (!SamePath((string)shortcut.TargetPath, change.Target!))
                 return Report(change, $"it points to {(string)shortcut.TargetPath} now");
         }

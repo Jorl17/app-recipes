@@ -437,11 +437,14 @@ try {
     Check "the maintenance tool refuses to install" ($LASTEXITCODE -ne 0 -and $output -match 'maintenance tool')
     $output = & $tool backup-saves --to "$root\tool-backup" 2>&1 | Out-String
     Check "the maintenance tool backs up the saves" ($LASTEXITCODE -eq 0 -and @(Get-ChildItem "$root\tool-backup" -Recurse -Filter settings.ini).Count -eq 1)
+    $apps = & $Engine apps 2>&1 | Out-String
+    Check "the list of installed apps shows an install with a maintenance tool" ($LASTEXITCODE -eq 0 -and $apps.Contains($packRoot))
     $output = & $tool uninstall --yes 2>&1 | Out-String
     Check "the uninstall from the maintenance tool removes everything, the tool too" (
         $LASTEXITCODE -eq 0 -and -not (Test-Path "$packRoot\Build") -and -not (Test-Path "$packRoot\Base") -and
         -not (Test-Path "$packRoot\Tool") -and -not (Test-Path "$packRoot\Saves and uninstall.lnk") -and (Test-Path "$packRoot\Original\game.exe"))
     Check "the uninstall moves the running tool to the backups" ($output -match 'move this running program')
+    Check "the list of installed apps no longer shows an uninstalled app" (-not (& $Engine apps 2>&1 | Out-String).Contains($packRoot))
 
     # Capture: draft a recipe from a clean and a modded folder and a registry key.
     $clean = "$root\capture\clean"; $modded = "$root\capture\modded"; $captured = "$root\capture\draft"

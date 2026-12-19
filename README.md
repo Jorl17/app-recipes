@@ -136,11 +136,22 @@ The setup hard-links from the unpacked folder, so the install location must be o
 
 A setup is about as large as its payload after compression. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB, so a large `.zip` needs NTFS or exFAT.
 
+## The App Recipes hub
+
+Started without a recipe, for example from the Start menu entry App Recipes or after a double-click on `AppRecipes.exe`, App Recipes opens its own window with two choices:
+
+- **My apps** lists every app installed with App Recipes on this PC, with its folders and its last backup. "Back up saves" asks for the folder to back up to, suggests the folder used last, and makes a new folder there with a checked copy of every save and settings file. "More" has "Open the install folder" and "Uninstall", which opens the maintenance tool of the app.
+- **Install or make a setup** opens a setup file, or the prompt for an AI agent that makes a setup.
+
+"More options" on the home screen holds the prompt for installing with an AI agent and the folder with the logs. The hub finds the apps through the install records in `%LOCALAPPDATA%\AppRecipes\installs`: every record with a maintenance tool is one app, and the tool holds its recipe and variables. The hub remembers the backup folder and the last backups in `%LOCALAPPDATA%\AppRecipes\hub.json`.
+
+`AppRecipes install-hub` copies the program to `%LOCALAPPDATA%\Programs\App Recipes` and adds the Start menu entry App Recipes. `AppRecipes apps` lists the installed apps on the command line.
+
 ## Using an AI agent
 
 An AI agent such as Claude Code can install an app from a setup file or a recipe, or make a recipe and a setup file from an app on this PC. App Recipes gives the agent a prompt in a window with a button that copies it.
 
-- When App Recipes starts without a recipe, for example after a double-click on `AppRecipes.exe`, or with `AppRecipes agent`, the window asks which of the two the person wants.
+- `AppRecipes agent` opens a window that asks which of the two the person wants. The hub has "Make a setup" and, under "More options", installing with an agent.
 - The home screen of a setup window has the link "Install with an AI agent", which shows the prompt for installing that setup.
 - `AppRecipes agent install` and `AppRecipes agent make` open the prompt for one task, and `--print` prints it instead.
 
