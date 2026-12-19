@@ -253,6 +253,23 @@ try {
     Check "the uninstall leaves no backup copies of files it restored" (
         @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-clean-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
 
+    # The install record belongs to the recipe and its install location. Other
+    # write folders, such as a Start menu folder, can change without losing it.
+    $identityRecipe = Get-Content $recipe -Raw | ConvertFrom-Json
+    $identityRecipe.name = 'Sample identity'
+    $identityRecipe.writeRoots = @('{Root}\Identity')
+    $identityRecipe.registryRoots = @()
+    $identityRecipe.options = @()
+    $identityRecipe.steps = @(@{ kind = 'folder'; path = '{Root}\Identity\Made' })
+    $identityPath = "$root\identity-recipe.json"; $identityRecipe | ConvertTo-Json -Depth 5 | Set-Content $identityPath
+    New-Item -ItemType Directory "$root\Identity" | Out-Null
+    $result = Install $identityPath $root
+    $identityRecipe.writeRoots = @('{Root}\Identity', '{Root}\IdentityShortcuts')
+    $identityRecipe | ConvertTo-Json -Depth 5 | Set-Content $identityPath
+    $plan = & $Engine uninstall $identityPath --set "Root=$root" --dry-run 2>&1 | Out-String
+    Check "the install record is found after the recipe gets another write folder" ($result.Code -eq 0 -and $plan -match '\(1 changes\)' -and $plan -match 'would undo 1 changes')
+    $output = & $Engine uninstall $identityPath --set "Root=$root" --yes 2>&1 | Out-String
+
     # A program that keeps its settings directly in HKCU\Software\<Name>:
     # the recipe lists that exact key in "registryKeys" and may set values in
     # it, but no subkeys. A link handler for a custom scheme goes through the
