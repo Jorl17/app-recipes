@@ -324,6 +324,9 @@
     "description": "People doing things in fixed places all over the map, and about 20,000 decorative objects.",
     "usage": [
       "No menu. Settings: CLEO\\Urbanize\\Urbanize.ini (amount of people and cars). Single places can be turned off in the files of CLEO\\Urbanize."
+    ],
+    "changes": [
+      "Urbanize.dat: every GANGM radius is 90 m larger (130 m becomes 220 m), so gang groups are created out of sight."
     ]
   },
   {
