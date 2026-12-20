@@ -18,7 +18,8 @@
     "changes": [
       "Downgraded to version 1.0 US with the Jetpack Downgrader (see below). It changed 17 files: gta_sa.exe and gta-sa.exe, anim.img, gta3.img, gta_int.img, main.scm, script.img and the 10 radio stations in audio\\streams, which brings back the songs Rockstar removed.",
       "gta_sa.exe and gta-sa.exe in each build are the Essentials Pack's game file: 1.0 US with the 4 GB (large address aware) flag set, one byte at file offset 150. RoSA and Proper Streaming need the extra memory.",
-      "Windows compatibility option \"High DPI scaling override: Application\" for gta_sa.exe and gta-sa.exe of each build (HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers, ~ HIGHDPIAWARE)."
+      "Windows compatibility option \"High DPI scaling override: Application\" for gta_sa.exe and gta-sa.exe of each build (HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers, ~ HIGHDPIAWARE).",
+      "data\\popcycle.dat, the game's table of how many pedestrians each kind of area may have every two hours, is written by build.py with fewer pedestrians at night: 50 % of the area's daytime peak at 10 pm, 30 % at midnight, 15 % at 2 am, 10 % at 4 am and 40 % at 6 am. In areas with bars, clubs and casinos it stays at 80 % at midnight and 50 % at 2 am. With Urbanize's 3x, the game's own table kept most areas nearly as full at night as by day."
     ]
   },
   {
@@ -124,11 +125,20 @@
   },
   {
     "name": "App Recipes Scene Traffic",
+    "version": "1.1",
+    "date": "2026-12-20",
+    "author": "App Recipes",
+    "source": "our own add-on, repository scene-traffic, commit be24e85",
+    "description": "Our add-on for SA-TrafficEnhanced. The traffic mod writes its own density over the game's traffic density, so the 0 the game sets for every cutscene and the values mission scripts set were lost, and traffic drove into cutscenes. The add-on keeps the density the game asks for in a variable of its own and makes the traffic mod's generator follow it: no new cars at 0, the mod's traffic times the game's density otherwise. While the game asks for 0 it also holds back the traffic mod's tow trucks and its pair-of-cars event, skips the mod's distant traffic, which the mod draws itself and which has no collision, and removes random cars at the original game's distances instead of the mod's larger ones. It removes no car the original game would keep.",
+    "changes": []
+  },
+  {
+    "name": "App Recipes Anim Watch",
     "version": "1.0",
     "date": "2026-12-20",
     "author": "App Recipes",
-    "source": "our own add-on, repository scene-traffic, commit 863fcc6",
-    "description": "Our add-on for SA-TrafficEnhanced. The traffic mod writes its own density over the game's traffic density, so the 0 the game sets for every cutscene and the values mission scripts set were lost, and traffic drove into cutscenes. The add-on keeps the density the game asks for in a variable of its own and makes the traffic mod's generator follow it: no new cars at 0, the mod's traffic times the game's density otherwise. It also holds back the traffic mod's tow trucks and its pair-of-cars event while the game asks for 0. It never removes a car.",
+    "source": "our own add-on, repository anim-watch, commit 882c016",
+    "description": "A diagnostic for a crash in the game's animation update. It logs every animation file the game loads and unloads, and every pedestrian or vehicle that still plays an animation from a file being unloaded, with its model, to AppRecipes.AnimWatch.log next to it. It changes no behaviour, and every pointer it follows is checked before it reads it.",
     "changes": []
   },
   {
@@ -193,8 +203,8 @@
     ]
   },
   {
-    "name": "Alek's DualSense SA",
-    "version": "2.2.1 with HD haptics over Bluetooth and vehicle button layouts (our build)",
+    "name": "Alek's DualSense SA, App Recipes build",
+    "version": "2.2.1.1, our build of 2.2.1",
     "date": "2026-11-03",
     "author": "Alexgg1014",
     "license": "MIT",
@@ -204,17 +214,27 @@
     "description": "Adaptive triggers per weapon and vehicle, HD haptics, light bar and player LEDs for the DualSense, over USB and Bluetooth.",
     "usage": [
       "Menu: Mute + D-Pad Right (F11 in the Proper Shaders build).",
-      "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right)."
+      "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right).",
+      "Drive-by with Modern: hold Square or Circle to look left or right and press L1 to shoot to that side, as in the original game. Turning the camera to a side with the right stick does the same while L1 is held. The touchpad turns the free-aim drive-by of Manual DriveBy Remake on and off: the reticle stays up, the right stick aims and L1 shoots.",
+      "On a BMX, L1 is the bunny hop; hold it to jump higher.",
+      "Options > Aim not inverted: up and down are normal while aiming, and the camera stays inverted (GInput's InvertLook)."
     ],
     "changes": [
-      "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics, built with llvm-mingw 20261215: HD haptics over Bluetooth (output report 0x32 at 3 kHz, commit b66dae1) and the Definitive Edition's vehicle button layouts (commit 0cc7cfa).",
+      "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics (commit 55d3774), built with llvm-mingw 20261215. Its version information and log say 2.2.1.1, App Recipes build.",
+      "HD haptics over Bluetooth: output report 0x32 at 3 kHz (commit b66dae1).",
+      "The Definitive Edition's vehicle button layouts Modern and Modern Alt (commit 0cc7cfa).",
+      "BMX bunny hop on L1 (commit 9ff561c): GInput's GTA IV controls read L1 as look left on a bicycle, so L1 sends nothing there, and the add-on puts the DualSense's L1 into the two buttons the bunny hop code reads (L1, and Square with GInput) only while CBmx::ProcessBunnyHop runs.",
+      "Drive-by with the Modern layout (commits c6bef4d, 2b124e5, 8fb7e21, 9f5de43): the add-on answers the game's look checks (CPad::GetLookLeft, GetLookRight, GetLookBehindForCar) in vehicles from Square, Circle and R3, so they no longer send the LB and RB that start Manual DriveBy Remake's free aim. The touchpad switches a free-aim mode in which LB, the mod's aim, is held and L1 sends RB, its shoot; the two camera changes the mod makes at start are applied only in that mode. While L1 is held with an SMG, the side the camera looks to (beyond 10 degrees in a car, 25 on a bike) is the side of the game's own drive-by (CVehicle::DoDriveByShootings).",
+      "Aim not inverted (commit b84613b), a setting in the menu: while the camera is an aiming camera, the right stick's up and down are flipped before GInput sees them, so GInput's InvertLook inverts only the camera.",
+      "The game's own menu gets the pad unchanged, also after pausing in a vehicle or while aiming (commit bba6a63).",
+      "Pointers above 2 GB are accepted, as gta_sa.exe is large-address aware (commit 9f5de43).",
       "Original and SA_DirectX builds: [Menu] Key = 0, because F11 also reloads SkyGfx. The pad combination Mute + Right still opens the menu.",
-      "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern)."
+      "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern), and AimNotInverted = 1."
     ]
   },
   {
-    "name": "GTA V HUD",
-    "version": "0.925 Next-gen",
+    "name": "GTA V HUD, App Recipes build",
+    "version": "0.925 Next-gen, patched by App Recipes",
     "date": "2021-05-18",
     "author": "DK22Pac",
     "source": "https://www.mixmods.com.br/2019/04/gta-v-hud-by-dk22pac-next-gen-old-gen/",
@@ -276,16 +296,48 @@
     ]
   },
   {
-    "name": "Manual DriveBy Remake (fixed)",
-    "version": "build of 2022-03-07",
+    "name": "Void Ultimate Aim System",
+    "version": "1.0",
+    "date": "2026-10-01",
+    "author": "VoidTheMage",
+    "source": "https://libertycity.net/files/gta-san-andreas/243919-void-ultimate-aim-system.html",
+    "file": "void-ultimate-aim-system_1790872372_299041.zip",
+    "sha256": "da8281af49d5459a1595dfb4be9514be910f990b2b5dbb8de3e3d573bf278c0b",
+    "description": "Better aiming with a controller: a half-pressed L2 aims freely and a full press locks on, shoulder switching, adjustable zoom and camera, and fixes for controller sensitivity.",
+    "usage": [
+      "Press L2 half way to aim freely, fully to lock on. L1 and R1 switch targets while locked on. Settings: modloader\\Void Ultimate Aim System\\VoidUltimateAimSystem.ini."
+    ],
+    "changes": [
+      "VoidUltimateAimSystem.ini: SwitchTargetsWithRightStick = 0, so L1 and R1 switch targets as in the game, and the right stick is free for App Recipes Lock-On Aim."
+    ]
+  },
+  {
+    "name": "App Recipes Lock-On Aim",
+    "version": "1.0",
+    "date": "2026-12-20",
+    "author": "App Recipes",
+    "source": "our own add-on, repository lock-on-aim, commit f6bc919",
+    "description": "Assisted aiming as in GTA V. While the player is locked on to a pedestrian, the right stick slowly moves the aim anywhere around the target, slower over the body and faster the longer it is pushed, and the aim moves with the target. The game's free-aim crosshair is drawn at the aim point next to the lock-on marker, and the bullets, the gun arm and the lock-on camera follow that point. Pushing outward at the edge of a body-shaped range around the target drops the lock, and free aim continues from the same view, starting near the speed the aim had. Shots fired while locked on count as free-aim shots, so a headshot kills at once. L1 and R1 still switch targets.",
+    "usage": [
+      "Settings in modloader\\App Recipes Lock-On Aim\\AppRecipes.LockOnAim.ini: MaxSpeed, ResponseExponent, RampSeconds, StartShare, OnBodyShare, EdgeSide, EdgeUp, EdgeDown, BreakSeconds, FreeAimStartShare, FreeAimRampSeconds, Deadzone and Crosshair. If another mod changed a call it needs, it stays off and AppRecipes.LockOnAim.log in that folder says why."
+    ],
+    "changes": []
+  },
+  {
+    "name": "Manual DriveBy Remake (fixed), App Recipes build",
+    "version": "build of 2022-03-07, script changed by App Recipes",
     "date": "2022-03-07",
     "author": "ThirteenAG, fixes by Junior_Djjr",
     "source": "https://www.mixmods.com.br/2021/10/manual-driveby-remake-fixed-mirar-de-dentro-do-carro/",
     "file": "Manual_Driveby_Remake.7z",
     "sha256": "60993da10a35149aa98fc5a72b86621b5363eb5c073541367080b81d3b73248e",
-    "description": "Aim freely from a vehicle.",
+    "description": "Aim freely from a vehicle. In our builds only in the free-aim mode that the DualSense's touchpad switches; the rest of the time the game's own drive-by works as in the original game.",
     "usage": [
-      "In a vehicle, aim with the drive-by button and shoot. Settings: modloader\\Manual DriveBy Remake\\ (DrivebyControlType)."
+      "In a vehicle, press the touchpad to turn the free-aim mode on or off. In the mode the reticle stays up, the right stick aims and L1 shoots, with a pistol, shotgun, SMG or rifle."
+    ],
+    "changes": [
+      "SA.ManualDrivebyRemake.cs is changed by build.py (DRIVEBY_SCRIPT_PATCHES), after checking every byte it replaces: at start the script writes the game's own bytes at 0x64BC9F (9 bytes in the drive-by task) and 0x522423 (2 bytes in the aim camera) instead of removing that code, and every frame it writes back the test after the camera's look-left and look-right checks (0x527862, 0x527894) instead of removing it. Without these, any gun selected in a vehicle switched off looking left and right, and with it the game's own drive-by. The DualSense add-on applies the two aim camera changes only while its free-aim mode is on.",
+      "SA.ManualDrivebyRemake.ini: DrivebyControlType = 1 (LB to aim, RB to shoot). The DualSense add-on holds LB in the free-aim mode and sends RB with L1."
     ]
   },
   {
@@ -297,6 +349,19 @@
     "file": "WeaponRecoilAuto.7z",
     "sha256": "f9215f3e4559eae70e9bc0295bc4c3ebd948d922a1e33456a8aa4093523e0f3a",
     "description": "Weapons kick back when fired."
+  },
+  {
+    "name": "Combat improvement and Melee overhaul",
+    "version": "author's version of 2021-08-24",
+    "date": "2021-08-24",
+    "author": "thalilmythos, combo animations by deltaCJ",
+    "source": "https://libertycity.net/files/gta-san-andreas/125559-improved-combat-system-combat-improvement-4.5.html",
+    "file": "uluchshennaja-boevaja-sistema-combat_1663086047_48444.7z",
+    "sha256": "ded46bd640911e8b8d3f54fb3d27072ee583c254faad9cb76dcbf9d2eaf4166e",
+    "description": "Fist fights with tougher opponents: they block until their health is low, back away, push the player out of a combo, break his block and get up faster. It replaces melee.dat and the fighting animations fight_b to fight_e.ifp, which no other mod here replaces, and needs CLEO+.",
+    "changes": [
+      "The optional scripts in its (old) folder are not installed."
+    ]
   },
   {
     "name": "Proper Ragdoll",
