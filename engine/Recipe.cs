@@ -283,6 +283,8 @@ sealed class RecipeContent
     public string? Sha256 { get; private set; }
     public string? License { get; private set; }
     public string? Description { get; private set; }
+    /// <summary>What we changed in the add-on ourselves, such as a patched file or edited settings.</summary>
+    public IReadOnlyList<string> Changes { get; private set; } = Array.Empty<string>();
     public string? When { get; private set; }
 
     /// <summary>
@@ -303,6 +305,7 @@ sealed class RecipeContent
             Sha256 = node.OptionalString("sha256")?.ToLowerInvariant(),
             License = node.OptionalString("license"),
             Description = node.OptionalString("description"),
+            Changes = node.OptionalStringArray("changes")?.ToList() ?? new List<string>(),
             When = node.OptionalString("when"),
         };
         if (content.Sha256 != null && !System.Text.RegularExpressions.Regex.IsMatch(content.Sha256, "^[0-9a-f]{64}$"))
@@ -338,6 +341,11 @@ sealed class RecipeContent
             text.AppendLine($"## {content.Name}").AppendLine();
             if (content.Description != null) text.AppendLine(content.Description).AppendLine();
             foreach (var (label, value) in content.Facts()) text.AppendLine($"- {label}: {value}");
+            if (content.Changes.Count > 0)
+            {
+                text.AppendLine().AppendLine("Our changes:").AppendLine();
+                foreach (var change in content.Changes) text.AppendLine($"- {change}");
+            }
             text.AppendLine();
         }
         return text.ToString();

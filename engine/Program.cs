@@ -342,6 +342,7 @@ to the private folder, not into the recipe.";
                 Console.WriteLine($"  - {content.Heading}{(content.Description == null ? "" : ": " + content.Description)}");
                 foreach (var (label, value) in content.Facts().Where(f => f.Label is not ("Version" or "Author")))
                     Console.WriteLine($"      {label}: {value}");
+                foreach (var change in content.Changes) Console.WriteLine($"      Our change: {change}");
             }
         }
         Console.WriteLine();

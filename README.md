@@ -216,6 +216,7 @@ A recipe can also list what the install contains under `contents`, for the perso
 | `source` | The page about the add-on. |
 | `download`, `file`, `sha256` | Where the file was downloaded from, its name, and its SHA-256. |
 | `description` | What it does, in plain words. |
+| `changes` | What we changed in it ourselves, one entry per change: a patched file, edited settings, our own build. |
 | `when` | The option it belongs to. |
 
 The window shows the list under "What's included", and the plan on the command line prints it. The maintenance tool writes it to `CONTENTS.md` in its folder, with only the parts of the options that were installed, and the hub opens that file from "More", "What's inside". `notes` are for what the person must do by hand after the install.

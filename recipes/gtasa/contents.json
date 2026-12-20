@@ -1,0 +1,335 @@
+[
+  {
+    "name": "Grand Theft Auto: San Andreas",
+    "version": "Steam build 459558",
+    "source": "https://store.steampowered.com/app/12120/",
+    "description": "The Steam game, which the person installs through Steam. Every build is a folder of hard links to a downgraded copy of it.",
+    "changes": [
+      "Downgraded to version 1.0 US with the Jetpack Downgrader (see below). It changed 17 files: gta_sa.exe and gta-sa.exe, anim.img, gta3.img, gta_int.img, main.scm, script.img and the 10 radio stations in audio\\streams, which brings back the songs Rockstar removed.",
+      "gta_sa.exe and gta-sa.exe in each build are the Essentials Pack's game file: 1.0 US with the 4 GB (large address aware) flag set, one byte at file offset 150. RoSA and Proper Streaming need the extra memory.",
+      "Windows compatibility option \"High DPI scaling override: Application\" for gta_sa.exe and gta-sa.exe of each build (HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers, ~ HIGHDPIAWARE)."
+    ]
+  },
+  {
+    "name": "Jetpack Downgrader",
+    "version": "2.3.0.1",
+    "date": "2021-10-06",
+    "author": "Zalexanninev15",
+    "license": "MIT",
+    "source": "https://github.com/Zalexanninev15/Jetpack-Downgrader",
+    "download": "https://github.com/Zalexanninev15/Jetpack-Downgrader/releases/download/2.3.0.1/JPD.zip",
+    "file": "JPD.zip",
+    "sha256": "f7400527b1a311683a526dafe17fb76f94e1ca8a7b560a2d9531e438fd46649f",
+    "description": "Used once to downgrade the Steam game to 1.0 US, with its patches downloaded from its own source. It is not part of the install.",
+    "changes": [
+      "Settings used: no desktop shortcut, no moving of the game folder, no DirectPlay, no modifications, no backup."
+    ]
+  },
+  {
+    "name": "SA Essentials Pack",
+    "version": "01/10/26",
+    "date": "2026-10-01",
+    "author": "Junior_Djjr (MixMods)",
+    "source": "https://www.mixmods.com.br/2019/06/sa-essentials-pack/",
+    "file": "SA_-_Essentials_Pack.zip",
+    "sha256": "7df84875fa815ae6febcf3fabfb6d09ea7df9a0861f418d4eb4ac28cd9b36bda",
+    "description": "Silent's ASI Loader, CLEO 4.4.4, CLEO+ 1.2.0, ModLoader 0.3.10, SilentPatch Build 34.1, Windowed Mode, Framerate Vigilante, CrashInfo, RepairGTA, RunDLL32 Fix and NoDEP: the base that the other mods load through.",
+    "changes": [
+      "The pack's unofficial Widescreen Fix (modloader\\_ESSENTIALS\\Widescreen Fix by ThirteenAG) is removed. We use the official one (below).",
+      "Windowed Mode (III.VC.SA.WindowedMode.ini): resolutionX = 3840 and resolutionY = 2160, because on a screen with display scaling the game's own resolution list stops at the scaled size. This is for a 4K screen."
+    ]
+  },
+  {
+    "name": "SilentPatch",
+    "version": "Build 34.1",
+    "date": "2026-08-15",
+    "author": "Silent (CookiePLMonster)",
+    "license": "MIT",
+    "source": "https://github.com/CookiePLMonster/SilentPatch",
+    "file": "SilentPatchSA.zip",
+    "sha256": "0837bbdc0548a4a952f924adefd2bb6eacc866407f153844fe1f56995668c42c",
+    "description": "More than 100 fixes for bugs and crashes. The copy in the Essentials Pack is the same file.",
+    "changes": [
+      "SilentPatchSA.ini: maverick and skimmer removed from [RotorFixExceptions], because Proper Fixes repairs their rotor textures.",
+      "SA_DirectX build: SunSizeHack = 0, because SA_DirectX brings its own time cycle."
+    ]
+  },
+  {
+    "name": "Open Limit Adjuster",
+    "version": "2.0.9",
+    "date": "2026-12-03",
+    "author": "GTAmodding",
+    "license": "MIT",
+    "source": "https://github.com/GTAmodding/III.VC.SA.LimitAdjuster",
+    "file": "III.VC.SA.LimitAdjuster.zip",
+    "sha256": "4e0e21ef0eb9e9c9059d2ed03635f68c3461881faf2416d7b69342080bdd6b5f",
+    "description": "Raises the game's internal limits. Proper Fixes and Urbanize need it."
+  },
+  {
+    "name": "Widescreen Fix",
+    "version": "gtasa release of 2026-10-04",
+    "date": "2026-10-04",
+    "author": "ThirteenAG",
+    "license": "MIT",
+    "source": "https://github.com/ThirteenAG/WidescreenFixesPack",
+    "file": "GTASA.WidescreenFix.zip",
+    "sha256": "563078bfae5ad93be548d9378d4a97809762fb3a8dfdf0ef65e6023beadeb3ae",
+    "description": "Correct picture and HUD on wide screens.",
+    "changes": [
+      "Only GTASA.WidescreenFix.asi and .ini, in modloader\\Widescreen Fix. Its own ASI loader (vorbisFile.dll) is left out, because the Essentials Pack has one.",
+      "Proper Shaders and SA_DirectX builds: SMAA = 0, because the graphics mod smooths edges itself."
+    ]
+  },
+  {
+    "name": "MixSets",
+    "version": "4.3.7",
+    "date": "2022-05-03",
+    "author": "Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2022/03/sa-mixsets/",
+    "file": "SA_-_MixSets_-_password_mixmods.com.br.zip",
+    "sha256": "91fd803dae7a4d529b89df5b6c5e710681a1edc17f63778915f179f37b1a6fd5",
+    "description": "Many small fixes and settings, each switchable in its ini file.",
+    "changes": [
+      "MixSets.ini from the \"Fixes (DEFAULT)\" preset, not the one next to the asi, whose RandWheelDettach = 1 is incompatible with SilentPatch.",
+      "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because the graphics mod sets anisotropic filtering."
+    ]
+  },
+  {
+    "name": "Project2DFX",
+    "version": "gtasa release of 2026-12-17",
+    "date": "2026-12-17",
+    "author": "ThirteenAG",
+    "license": "MIT",
+    "source": "https://github.com/ThirteenAG/III.VC.SA.IV.Project2DFX",
+    "file": "SA.Project2DFX.zip",
+    "sha256": "b42c2122839b60cb1894a85800e27107cff0a790d22fa5cce4ea61fe20bbed49",
+    "description": "Distant lights, longer draw distance and distant traffic.",
+    "changes": [
+      "Without its copy of Open Limit Adjuster, which is installed once (above)."
+    ]
+  },
+  {
+    "name": "Proper Fixes",
+    "version": "2.1.1",
+    "date": "2026-07-16",
+    "author": "Junior_Djjr, Jéssica Natália and others",
+    "source": "https://www.mixmods.com.br/2026/06/sa-proper-fixes/",
+    "file": "Proper_Fixes.7z (Original) and Proper_Fixes_-_for_RoSA_Evolved.7z (the RoSA builds)",
+    "description": "A large pack of fixes for models, textures and map. Proper Shaders requires it.",
+    "changes": [
+      "The Original build uses the standard version (SHA-256 036c02cb5c80f504ed2130f568d743915a64dd55b77f799f07055b152fccd0fb), the two RoSA builds the version for RoSA Evolved (SHA-256 f3e41a483743a0752e9b4ddae524132b3d65a2192474103a3d3d9c68047987ed).",
+      "RoSA builds: ModLoader priority Proper Fixes = 60 in modloader.ini, above RoSA's 50, as the mod page asks."
+    ]
+  },
+  {
+    "name": "Proper Streaming",
+    "version": "1.3.1",
+    "date": "2026-12-01",
+    "author": "Jéssica Natália, Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2026/12/proper-streaming/",
+    "file": "Proper_Streaming.zip",
+    "sha256": "9dd4ff40acb88fd7fbd6931c0d6ff3d07aa3eaf320ca3cd565bce00e757298d2",
+    "description": "Smoother streaming of the world, and more memory for it through ProperStreaming64.exe. It replaces Improved Streaming.",
+    "changes": [
+      "Settings preset \"A - without HD mods\" in the Original build, and \"Z - for RoSA Evolved\" in the two RoSA builds."
+    ]
+  },
+  {
+    "name": "GInput",
+    "version": "build of 2016-02-09",
+    "date": "2016-02-09",
+    "author": "Silent",
+    "source": "https://silentsblog.com/mods/gta-sa/#ginput",
+    "download": "https://silent.rockstarvision.com/uploads/GInputSA.zip",
+    "file": "GInputSA.zip",
+    "sha256": "b6d03e3322c61eda3c582dda062f3547dd06b73c3ff8298ee4aaf0d81a9ec201",
+    "description": "Proper controller support. The DualSense mod needs it.",
+    "changes": [
+      "GInputSA.ini: ControlsSet = 2 (GTA IV layout, driving on R2 and L2) and PlayStationButtons = 1."
+    ]
+  },
+  {
+    "name": "Alek's DualSense SA",
+    "version": "2.2.1 with HD haptics over Bluetooth (our build)",
+    "date": "2026-11-03",
+    "author": "Alexgg1014",
+    "license": "MIT",
+    "source": "https://github.com/Alexgg1014/aleks-dualsense-sa",
+    "file": "Aleks-DualSense-SA-v2.2.1.zip",
+    "sha256": "824bc3a76b0c859d5cab85edcdcd9a3131f29a98bc78ceeae35904ec1e601f86",
+    "description": "Adaptive triggers per weapon and vehicle, HD haptics, light bar and player LEDs for the DualSense, over USB and Bluetooth.",
+    "changes": [
+      "Aleks.DualSense.SA.asi is our build of version 2.2.1 with HD haptics over Bluetooth (output report 0x32 at 3 kHz instead of classic rumble), from our branch bluetooth-haptics, commit b66dae1, built with llvm-mingw 20261215. The release only had classic rumble over Bluetooth.",
+      "Original and SA_DirectX builds: [Menu] Key = 0, because F11 also reloads SkyGfx. The pad combination Mute + Right still opens the menu."
+    ]
+  },
+  {
+    "name": "GTA V HUD",
+    "version": "0.925 Next-gen",
+    "date": "2021-05-18",
+    "author": "DK22Pac",
+    "source": "https://www.mixmods.com.br/2019/04/gta-v-hud-by-dk22pac-next-gen-old-gen/",
+    "file": "GTA_5_HUD_by_DK22Pac_-_Next-gen.7z",
+    "sha256": "c9c8dd40cffff24f855d2679a87d4bbbec19a7c5dc07709ce33da6424da711ae",
+    "description": "The whole interface in the GTA V style: minimap with GPS, money, wanted stars, phone and crosshairs. Its weapon wheel is replaced by the Void Weapon Wheel.",
+    "changes": [
+      "V_HUD_by_DK22Pac.asi is patched: four instructions in its weapon selector setup are replaced by NOP, at file offsets 0x2065D (c6 01 90), 0x20683 (88 1a), 0x206A6 (c6 00 90) and 0x206CA (88 19). They wrote 0x90 0xE9 at 0x0060D8C6 and 0x0060DA85 in the game (CPlayerPed::ProcessWeaponSwitch), where the Void Weapon Wheel writes its own jump. With both, the game crashed when the campaign started. Original SHA-256 202977ef97eb8314a51753e6127add090a3ac69b47ac8ff61d227e62a0eedc35, patched 72706932a36c4b1e8cc1ae3237df6e3e9208b5991c6aa6099e26d05d18f4ae88.",
+      "controls.dat: the three WEAPON_WHEEL_DISPLAY lines are removed, so its own wheel never opens."
+    ]
+  },
+  {
+    "name": "Void Weapon Wheel",
+    "version": "1.5",
+    "date": "2026-06-23",
+    "author": "void (VoidTheMage)",
+    "source": "https://libertycity.net/files/gta-san-andreas/211490-void-weapon-wheel.html",
+    "file": "void-weapon-wheel_1782193618_527119.zip",
+    "sha256": "9eac49d9e20dcd22543816096a917a1f05eb0054238c650c1aff10ff633f4330",
+    "description": "A weapon wheel for the controller: hold a shoulder button and choose with the stick."
+  },
+  {
+    "name": "Void Radio Wheel",
+    "version": "0.7 beta",
+    "date": "2025-10-18",
+    "author": "void (VoidTheMage)",
+    "source": "https://libertycity.net/files/gta-san-andreas/212112-void-radio-wheel.html",
+    "file": "void-radio-wheel_1760801428_949046.zip",
+    "sha256": "87bd6c04542b2d5655d341a64cb5edd02b751daaa1251332059796442ca136f2",
+    "description": "A radio station wheel."
+  },
+  {
+    "name": "Manual DriveBy Remake (fixed)",
+    "version": "build of 2022-03-07",
+    "date": "2022-03-07",
+    "author": "ThirteenAG, fixes by Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2021/10/manual-driveby-remake-fixed-mirar-de-dentro-do-carro/",
+    "file": "Manual_Driveby_Remake.7z",
+    "sha256": "60993da10a35149aa98fc5a72b86621b5363eb5c073541367080b81d3b73248e",
+    "description": "Aim freely from a vehicle."
+  },
+  {
+    "name": "WeaponRecoilAuto",
+    "version": "2.6",
+    "date": "2021-02-05",
+    "author": "HzanRsxa2959",
+    "source": "https://www.mixmods.com.br/2020/12/weaponrecoilauto-v2-6-recuo-de-arma-ao-atirar/",
+    "file": "WeaponRecoilAuto.7z",
+    "sha256": "f9215f3e4559eae70e9bc0295bc4c3ebd948d922a1e33456a8aa4093523e0f3a",
+    "description": "Weapons kick back when fired."
+  },
+  {
+    "name": "Proper Ragdoll",
+    "version": "17 December 2026, update 2",
+    "date": "2026-12-17",
+    "author": "Jéssica Natália",
+    "source": "https://www.patreon.com/jessica_natalia",
+    "file": "Proper Ragdoll-17-december-update2.zip",
+    "sha256": "392ac4077b6bae03a18b09ad079fc6b64b8ff9bf01c0c4b341a57018406b2f6e",
+    "description": "Ragdoll physics guided by more than 1000 animations. Editor in the game on the 4 key."
+  },
+  {
+    "name": "Proper Vehicle Damage",
+    "version": "0.4",
+    "date": "2026-11-28",
+    "author": "Jéssica Natália",
+    "source": "https://www.patreon.com/jessica_natalia",
+    "file": "Proper Vehicle Damage 0.4.7z",
+    "sha256": "fe4eb5acccfa2639b29cf63f5c0721a21f611413491cee2d86c451aeba16c538",
+    "description": "Soft-body crash damage. Menu in the game on the 5 key."
+  },
+  {
+    "name": "Urbanize",
+    "version": "12-25 Final 1",
+    "date": "2026-02-01",
+    "author": "Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2026/02/urbanize/",
+    "file": "SA_-_Urbanize_12-25_Final_1.zip",
+    "sha256": "21217a20e768565376048f331a4965fb6d9723df91458f8d2d759b156b3f3008",
+    "description": "People doing things in fixed places all over the map, and about 20,000 decorative objects."
+  },
+  {
+    "name": "Soundize",
+    "version": "06-26 with the hotfix of 10-26",
+    "date": "2026-10",
+    "author": "Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2026/06/soundize/",
+    "file": "SA - Soundize 06-26 (hotfix 10-26).zip",
+    "sha256": "a82239c1777149759795bdec7bb68f7247a4649d0a6b98e870e759ac36a84bfa",
+    "description": "A new sound system on FMOD: 3D engine sounds, ambient sounds, rain and thunder. It runs its sounds in SoundizeServer.exe."
+  },
+  {
+    "name": "SkyGfx Extended",
+    "version": "1.7",
+    "date": "2024-03-25",
+    "author": "aap, Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2024/03/sa-skygfx/",
+    "file": "SA_-_SkyGfx_Extended.zip",
+    "sha256": "a8b19761defe6d80d2569c1bd796df877b8cab71f7eb5799df5c2baa3f3bace5",
+    "description": "The PS2 look in the Original build. In the SA_DirectX build it is there because Proper Fixes requires it.",
+    "changes": [
+      "Original build: skygfx2.ini (PS2 without blur, with fixes) is copied over skygfx1.ini, and the game's own PS2 time cycle (data\\timecycp.dat) is used as timecyc.dat through modloader\\SkyGfx PS2 timecyc.",
+      "SA_DirectX build: the \"enb series compatible\" skygfx1.ini."
+    ]
+  },
+  {
+    "name": "SA Proper Shaders",
+    "version": "12-26 (alpha)",
+    "date": "2026-12-01",
+    "author": "Junior_Djjr, Jéssica Natália",
+    "source": "https://www.patreon.com/djjr",
+    "when": "propershaders",
+    "file": "SA - Proper Shaders 12-26.zip",
+    "sha256": "d914a1bd75709bdafc406b664ada41d98f6f4bbb76fbad63563db127c8e312e3",
+    "description": "A new renderer: deferred lighting, soft shadows, global illumination, volumetric clouds, PBR materials, optional ray tracing, DLSS, FSR and XeSS. Editor in the game on F4. Patreon alpha; public from 1 February 2027.",
+    "changes": [
+      "Settings preset \"(Neutral - DEFAULT)\\(4a- high)\"."
+    ]
+  },
+  {
+    "name": "Proper Shaders upscaling support library",
+    "version": "12-26",
+    "author": "Junior_Djjr",
+    "source": "https://www.patreon.com/djjr",
+    "when": "propershaders",
+    "file": "Proper Shaders upscaling support library.zip",
+    "sha256": "ad13c65d0758eb1f2db9732b323372a6878c6f6b75b9cd7a4100530ef37a5007",
+    "description": "DLSS, FSR and XeSS files for upscaling and frame generation."
+  },
+  {
+    "name": "Proper Shaders shader maps for RoSA Evolved",
+    "version": "11-26",
+    "author": "Jéssica Natália",
+    "source": "https://www.patreon.com/jessica_natalia",
+    "when": "propershaders",
+    "file": "SA - Proper Shaders shadermaps 11-26 - For RoSA Evolved.7z",
+    "sha256": "d85a817f0243b59144e83caa6a6e2b9b6a8749fcc2c120b7451488cea92425fa",
+    "description": "Normal, roughness and other maps that give the RoSA textures depth and material under Proper Shaders."
+  },
+  {
+    "name": "RoSA Project Evolved",
+    "version": "December 2026, lower resolution",
+    "date": "2026-12",
+    "author": "Jéssica Natália",
+    "source": "https://www.patreon.com/jessica_natalia",
+    "file": "RoSA Evolved - LOW RES - December 2026.7z",
+    "sha256": "f41722f3ef7a769a4bd6f38ce34c70a8eca4be1ca5735c181bf9c7c6cecd5aa6",
+    "description": "Hand-made HD textures for the whole game, in the Proper Shaders and SA_DirectX builds.",
+    "changes": [
+      "Without the folders for SA-MP and MTA."
+    ]
+  },
+  {
+    "name": "SA_DirectX 3.0",
+    "version": "3.0 beta",
+    "author": "Makarus",
+    "source": "https://www.patreon.com/cw/sadx3",
+    "when": "sadirectx",
+    "file": "SA_DirectX 3.0 Beta.rar",
+    "sha256": "a029e148f367dd420899799e5a55084ab5b822c1eef5c65a7cfa7d8b3b44270c",
+    "description": "An ENB look towards GTA V: reflections, volumetric clouds, ambient occlusion, god rays. Shift+F12 switches the effects off and on.",
+    "changes": [
+      "Only the ENB files (enbseries.asi, enbseries.ini, enblocal.ini, enbseries\\), modloader\\Data_sadx3, modloader\\Particle_sadx3 and two CLEO scripts from the \"Samp\\0 - Ultra\" variant. Its older copies of ModLoader, SilentPatch and a widescreen fix are left out, as is its \"+ Optimiser\" game file.",
+      "enblocal.ini: KeyShowFPS = 145 (Scroll Lock), because numpad * also opens the GTA V HUD phone."
+    ]
+  }
+]
