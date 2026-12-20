@@ -179,12 +179,14 @@
     "description": "Adaptive triggers per weapon and vehicle, HD haptics, light bar and player LEDs for the DualSense, over USB and Bluetooth.",
     "usage": [
       "Menu: Mute + D-Pad Right (F11 in the Proper Shaders build).",
-      "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right)."
+      "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right).",
+      "On foot: hold L1 for the weapon wheel, tap L1 to switch between fist and the last weapon. D-pad right answers the phone and picks things up. Switch in the menu under Options > Weapon wheel on L1."
     ],
     "changes": [
-      "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics, built with llvm-mingw 20261215: HD haptics over Bluetooth (output report 0x32 at 3 kHz instead of classic rumble, commit b66dae1), and the Definitive Edition's vehicle button layouts Modern and Modern Alt (commit 0cc7cfa).",
+      "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics, built with llvm-mingw 20261215: HD haptics over Bluetooth (output report 0x32 at 3 kHz, commit b66dae1), the Definitive Edition's vehicle button layouts (commit 0cc7cfa) and the weapon wheel on L1 on foot (commit 08a69ad).",
       "Original and SA_DirectX builds: [Menu] Key = 0, because F11 also reloads SkyGfx. The pad combination Mute + Right still opens the menu.",
-      "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern)."
+      "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern).",
+      "Aleks.DualSense.SA.ini: [Controls] WeaponWheelOnL1 = 1: on foot, holding L1 opens the weapon wheel as in GTA V, and D-pad right takes L1's jobs (phone, pick-ups, stats)."
     ]
   },
   {
@@ -332,13 +334,13 @@
     "sha256": "d914a1bd75709bdafc406b664ada41d98f6f4bbb76fbad63563db127c8e312e3",
     "description": "A new renderer: deferred lighting, soft shadows, global illumination, volumetric clouds, PBR materials, optional ray tracing, DLSS, FSR and XeSS. Editor in the game on F4. Patreon alpha; public from 1 February 2027.",
     "usage": [
-      "F4 opens its editor in the game, with a description for every setting. It saves into modloader\\Proper Shaders\\settings.",
-      "DLSS: in the editor under Upscaler, turn it on and choose DLSS as the backend. Worth it in 4K, above all with ray tracing.",
-      "Ray tracing for shadows and reflections: in the editor. The author recommends both together.",
-      "The cheat PSRLD reloads the settings after editing the files by hand. Other presets: the (presets) folder of the download."
+      "F4 opens its menu. The colour style is in PostFX > Color filter (Neutral, PC/Xbox, PS2). SimulateHDR off and a higher Exposure_Day give a brighter, more faithful look.",
+      "DLSS: PostFX > Upscaler (on with DLAA; Quality 0 is native resolution). Ray tracing for shadows and reflections is in the menu too.",
+      "The cheat PSRLD reloads the settings after editing the files by hand."
     ],
     "changes": [
-      "Settings preset \"(Neutral - DEFAULT)\\(4a- high)\"."
+      "Settings preset \"(Neutral - DEFAULT)\\(4a- high)\". The four styles (Neutral, PC, PS2, PS2 Hardware) are in modloader\\Proper Shaders\\(presets); the styles differ only in the PostFX and Sky files.",
+      "DLAA: [Upscaler] Enabled = 1, Backend = 1 (DLSS), Quality = 0 (Native), so DLSS smooths edges at full resolution."
     ],
     "when": "propershaders"
   },
