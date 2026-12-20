@@ -382,6 +382,44 @@
     ]
   },
   {
+    "name": "Fair Police",
+    "version": "2.0.2",
+    "date": "2020-11-23",
+    "author": "Junior_Djjr",
+    "source": "https://libertycity.net/files/gta-san-andreas/134141-fair-police-v2.0.2-just-police-23.11.20.html",
+    "file": "1606138282_fair_police.7z",
+    "sha256": "b8cb18b7d82ff858ac65ee2f2e2a5cc36913592e089b599a6d14d73eaf8e7bec",
+    "description": "Police protect the player from pedestrians and gangs who attack him, weighing the attacker's weapon and distance. Off during cutscenes and missions. Needs CLEO+."
+  },
+  {
+    "name": "Enterable Hidden Interiors Repatched",
+    "version": "4.0",
+    "date": "2026-11-17",
+    "author": "artginPL, Adu$, Junior_Djjr, CatchyKetchup, rill_, ZAZ, Kaoru Tanamachi",
+    "source": "https://libertycity.net/files/gta-san-andreas/222241-enterable-hidden-interiors-repatched.html",
+    "file": "enterable-hidden-interiors-repatched_1794923198_104915.zip",
+    "sha256": "d75cd5f5f587f41968f1bba6d40ec4cf7d1e6a09be52c88a1dfb7a6754abe043",
+    "description": "267 extra doors into interiors, story-based access to mission interiors, new restaurants and shops with opening hours, furniture and sounds in empty interiors, and saving in the Doherty garage, the Angel Pine trailer, Toreno's ranch and the Four Dragons casino.",
+    "changes": [
+      "ModLoader priority 70, above Proper Fixes (60), as its author asks. Above Proper Fixes it replaces only the draw distance of the distant models inside the hidden Liberty City interior.",
+      "Needs MixSets EnexEntries = 2, which the MixSets preset already sets."
+    ]
+  },
+  {
+    "name": "Proper Vehicles Retex (1024)",
+    "version": "2.1",
+    "date": "2022-04-10",
+    "author": "Miguel Araújo, Jéssica Natália, Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2022/04/sa-sade-proper-vehicles-retex/",
+    "file": "Proper_Vehicles_Retex_v2.1_1024x_VERSION.7z",
+    "sha256": "2fb082c6c50dc532488de2abc1458fcf62b43ac15f72370d75ec1b34d920185e",
+    "description": "HD textures for the game's cars, the cars in cutscenes and the paint jobs.",
+    "changes": [
+      "The 1024 edition: MixMods recommends 2048 only for first-person play.",
+      "The optional \"ECG - VehicleTXD\" folder and the extra paint jobs stay out. That folder replaces vehicle.txd, the shared tyre and engine textures, which RoSA Evolved already replaces."
+    ]
+  },
+  {
     "name": "Soundize",
     "version": "06-26 with the hotfix of 10-26",
     "date": "2026-10",
