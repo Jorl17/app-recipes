@@ -26,6 +26,8 @@ We researched this in December 2026 with several research agents and by hand. Ne
 
 **Base:** the Steam version, downgraded to 1.0 US with the Jetpack Downgrader (decided) (github.com/Zalexanninev15/Jetpack-Downgrader), which supports Steam copies. If the game crashes after downgrading, the usual fix is to delete `gta_sa.set`.
 
+**Display scaling:** on a screen with Windows display scaling, for example 4K at 200 %, the game only offers the scaled size (1920x1080). The compatibility option "High DPI scaling override: Application" (`~ HIGHDPIAWARE` under `HKCU\...\AppCompatFlags\Layers` for the game file) fixes this. A setup must set it for each build.
+
 **Steam's install script** (`installscript.vdf` in the game folder, Steam build 459558) only writes two registry keys: `HKLM\SOFTWARE\Rockstar Games\GTA San Andreas\1.00.00001` (empty) and `HKLM\SOFTWARE\Rockstar Games\GTA San Andreas\Installation` with `exePath` (the game folder and `gta_sa.exe`) and `Installed` = 1. It runs no other installers. Steam writes these keys on the first launch on every PC, so a recipe does not need them. The Steam game file is `gta-sa.exe`, and the downgrade produces the 1.0 `gta_sa.exe`.
 
 **Planned builds,** set up like GTA IV with a read-only Base, hard links and one shared save folder:
