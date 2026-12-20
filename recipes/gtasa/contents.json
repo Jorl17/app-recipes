@@ -127,10 +127,10 @@
     "version": "1.0",
     "date": "2026-12-20",
     "author": "App Recipes",
-    "source": "our own add-on, repository scene-traffic, commit aac38eb",
-    "description": "Our add-on for SA-TrafficEnhanced. During cutscenes and scenes with the widescreen bars it hides the traffic mod's distant cars, which have no collision, and shows them again afterwards. During widescreen scenes it keeps new traffic below SceneMaxCars and skips the burst of cars after a cutscene. Without it, the police car in the opening cutscene drove through traffic.",
+    "source": "our own add-on, repository scene-traffic, commit 8658ea8",
+    "description": "Our add-on for SA-TrafficEnhanced. It never removes a car. While a mission runs it adds no random cars once there are MissionMaxCars or more, and during scenes with the widescreen bars none once there are SceneMaxCars or more, and it skips the burst of cars after a cutscene. Without it, double traffic drove through the collision-less car of the opening scene.",
     "changes": [
-      "AppRecipes.SceneTraffic.ini: HideGhostCars = 1, SceneMaxCars = 15."
+      "AppRecipes.SceneTraffic.ini: MissionMaxCars = 18, SceneMaxCars = 15."
     ]
   },
   {
