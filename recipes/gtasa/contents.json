@@ -333,6 +333,55 @@
     ]
   },
   {
+    "name": "Peds Extender",
+    "version": "1.1.5",
+    "date": "2024-12-21",
+    "author": "Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2022/08/peds-extender/",
+    "file": "SA_-_Peds_Extender.7z",
+    "sha256": "426c59cc4130aaa989f590ac4833f3c7cd2c735e64ced73879c6a6b56f90e693",
+    "description": "Gives gangs, taxis, trains, trucks, tractors and roadblocks their proper drivers instead of MALE01, restores the desert cop and puts soldiers in military zones."
+  },
+  {
+    "name": "PedFuncs",
+    "version": "0.5.1",
+    "date": "2022-09-15",
+    "author": "Junior_Djjr",
+    "source": "https://www.mixmods.com.br/2022/07/pedfuncs/",
+    "file": "PedFuncs.7z",
+    "sha256": "7ead17061eafc6fa693cc112babbf585e57083d1cefd7a00fa84ec5ffa1f2951",
+    "description": "Lets one pedestrian model use several textures, picked at random, and fixes the hand textures of gang members. Needed by Original Peds Vary."
+  },
+  {
+    "name": "Original Peds Vary (HD upscale)",
+    "version": "2020-06-13",
+    "date": "2021-03-05",
+    "author": "Thiago555aug and others, upscale by Jéssica Natália",
+    "source": "https://www.mixmods.com.br/2021/03/original-peds-vary-peds-originais-variando-pedfuncs/",
+    "file": "ESRGAN_Original_Peds_Vary.7z",
+    "sha256": "04445d116cb9d0c333d0f2e9d0478f25235ab3d41977f7a7265674b79063bdb2",
+    "description": "About three different textures (outfits and faces) for each of 149 pedestrians, upscaled to HD, so the streets have fewer clones.",
+    "changes": [
+      "The HD upscale edition rather than the original or the Extended one: MixMods says the Extended edition's quality is inconsistent."
+    ]
+  },
+  {
+    "name": "Busy Pedestrians: Peds Events Project",
+    "version": "2026-09-26",
+    "date": "2026-09-26",
+    "author": "Artem.1.9.9.6 (ArtemQa146)",
+    "source": "https://libertycity.net/files/gta-san-andreas/199982-busy-pedestrians-peds-events-project.html",
+    "file": "busy-pedestrians-peds-events-project_1790341815_116835.rar",
+    "sha256": "4886b15571fe46793fe118467f66f9a1999c60b61fe7f2d8d2a0a36f121b32a3",
+    "description": "Street life as CLEO scripts: workers, vendors you can buy from, street musicians people tip or dance to, a postman, cleaners, bandits in alleys, gangs playing music in their cars, random events with drivers, and a working drive-in cinema in Las Venturas.",
+    "usage": [
+      "R skips the song of a gang car playing music."
+    ],
+    "changes": [
+      "Its postman uses model IDs 208 and 265, which no other mod in the builds uses. Restored Unused Peds would clash with them."
+    ]
+  },
+  {
     "name": "Soundize",
     "version": "06-26 with the hotfix of 10-26",
     "date": "2026-10",
