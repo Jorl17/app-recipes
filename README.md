@@ -217,9 +217,10 @@ A recipe can also list what the install contains under `contents`, for the perso
 | `download`, `file`, `sha256` | Where the file was downloaded from, its name, and its SHA-256. |
 | `description` | What it does, in plain words. |
 | `changes` | What we changed in it ourselves, one entry per change: a patched file, edited settings, our own build. |
+| `usage` | How to use or set it up: its keys, menus and settings files, one entry each. |
 | `when` | The option it belongs to. |
 
-The window shows the list under "What's included", and the plan on the command line prints it. The maintenance tool writes it to `CONTENTS.md` in its folder, with only the parts of the options that were installed, and the hub opens that file from "More", "What's inside". `notes` are for what the person must do by hand after the install.
+The window shows the list under "What's included", and the plan on the command line prints it. The maintenance tool writes it to `CONTENTS.md` in its folder, with only the parts of the options that were installed, and the hub opens that file from "More", "Guide and contents". The file starts with the `usage` of every add-on, so the keys and menus are in one place. `notes` are for what the person must do by hand after the install.
 
 A recipe can list its `parts`, such as two builds of a game, each with an `id`, a `label`, a `folder` and optionally `when` with the option it belongs to. A save location can belong to a part with `"part"`. Without it, every part shares the save location. The hub shows the parts of each app under the app, each with its own backup. `backup-saves --part <id>` backs up the saves of that part and the shared ones, into a folder named after the part. A backup of everything has a folder for each part and the folder Shared.
 

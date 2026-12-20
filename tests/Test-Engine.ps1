@@ -438,7 +438,8 @@ try {
     $packRecipe | Add-Member contents @(
         @{ name = 'Sample Fix'; version = '2.1'; date = '2026-11-02'; author = 'Someone'; source = 'https://example.com/sample-fix'
            download = 'https://example.com/sample-fix/download'; file = 'sample-fix-2.1.zip'; sha256 = ('cd' * 32); license = 'MIT'
-           description = 'Fixes a sample.'; changes = @('Four instructions replaced by NOP so it leaves the weapon switch alone', 'ControlsSet = 2 in its settings') },
+           description = 'Fixes a sample.'; changes = @('Four instructions replaced by NOP so it leaves the weapon switch alone', 'ControlsSet = 2 in its settings')
+           usage = @('F4 opens its editor in the game') },
         @{ name = 'Sample User Data'; version = '1.0'; when = 'userData'; description = 'Only with the option.' }) -Force
     $packRecipe | ConvertTo-Json -Depth 5 | Set-Content "$packRecipeDir\recipe.json"
     Set-Content "$packRecipeDir\readme.txt" "notes"
@@ -553,6 +554,7 @@ try {
     Check "the maintenance tool lists the contents with version, source, file, SHA-256 and license" (
         $contentsFile -match 'Sample Fix' -and $contentsFile -match '2\.1' -and $contentsFile -match '2026-11-02' -and $contentsFile -match 'sample-fix-2\.1\.zip' -and
         $contentsFile -match ('cd' * 32) -and $contentsFile -match 'MIT' -and $contentsFile -match 'example\.com/sample-fix/download')
+    Check "the guide starts with how to use the add-ons" ($contentsFile -match '(?s)How to use.*F4 opens its editor in the game.*## Sample Fix')
     Check "the contents list names our own changes to an add-on" ($contentsFile -match 'Our changes' -and $contentsFile -match 'leaves the weapon switch alone' -and $contentsFile -match 'ControlsSet = 2')
     Check "the contents list leaves out what belongs to an option that is not installed" ($contentsFile -and $contentsFile -notmatch 'Sample User Data')
     Check "the maintenance tool has the icon of the recipe" (Test-Path "$packRoot\Tool\icon.png")

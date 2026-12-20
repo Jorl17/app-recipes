@@ -1012,6 +1012,11 @@ public partial class SetupWindow : Window
                 if (label is "Page" or "Download") details.Children.Add(Link($"{label}: {value}", () => OpenAddress(value)));
                 else details.Children.Add(Text($"{label}: {value}", small: true));
             }
+            if (content.Usage.Count > 0)
+            {
+                details.Children.Add(Text("How to use:", small: true));
+                foreach (var line in content.Usage) details.Children.Add(Text("• " + line, small: true));
+            }
             if (content.Changes.Count > 0)
             {
                 details.Children.Add(Text("Our changes:", small: true));

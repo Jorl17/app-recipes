@@ -285,6 +285,8 @@ sealed class RecipeContent
     public string? Description { get; private set; }
     /// <summary>What we changed in the add-on ourselves, such as a patched file or edited settings.</summary>
     public IReadOnlyList<string> Changes { get; private set; } = Array.Empty<string>();
+    /// <summary>How to use or set up the add-on: its keys, menus and settings files.</summary>
+    public IReadOnlyList<string> Usage { get; private set; } = Array.Empty<string>();
     public string? When { get; private set; }
 
     /// <summary>
@@ -306,6 +308,7 @@ sealed class RecipeContent
             License = node.OptionalString("license"),
             Description = node.OptionalString("description"),
             Changes = node.OptionalStringArray("changes")?.ToList() ?? new List<string>(),
+            Usage = node.OptionalStringArray("usage")?.ToList() ?? new List<string>(),
             When = node.OptionalString("when"),
         };
         if (content.Sha256 != null && !System.Text.RegularExpressions.Regex.IsMatch(content.Sha256, "^[0-9a-f]{64}$"))
@@ -331,14 +334,29 @@ sealed class RecipeContent
         if (Sha256 != null) yield return ("SHA-256", Sha256);
     }
 
-    /// <summary>The contents list as Markdown, for CONTENTS.md next to the maintenance tool.</summary>
+    /// <summary>
+    /// The guide as Markdown, for CONTENTS.md next to the maintenance tool: first how to use every add-on,
+    /// then each add-on with its release, source and our changes.
+    /// </summary>
     public static string Markdown(string recipeName, IEnumerable<RecipeContent> contents)
     {
+        var list = contents.ToList();
         var text = new System.Text.StringBuilder();
-        text.AppendLine($"# What {recipeName} contains").AppendLine();
-        foreach (var content in contents)
+        text.AppendLine($"# {recipeName}: guide and contents").AppendLine();
+        if (list.Any(c => c.Usage.Count > 0))
         {
-            text.AppendLine($"## {content.Name}").AppendLine();
+            text.AppendLine("## How to use").AppendLine();
+            foreach (var content in list.Where(c => c.Usage.Count > 0))
+            {
+                text.AppendLine($"**{content.Name}**").AppendLine();
+                foreach (var line in content.Usage) text.AppendLine($"- {line}");
+                text.AppendLine();
+            }
+            text.AppendLine("## What it contains").AppendLine();
+        }
+        foreach (var content in list)
+        {
+            text.AppendLine($"### {content.Name}").AppendLine();
             if (content.Description != null) text.AppendLine(content.Description).AppendLine();
             foreach (var (label, value) in content.Facts()) text.AppendLine($"- {label}: {value}");
             if (content.Changes.Count > 0)
