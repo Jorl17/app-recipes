@@ -371,10 +371,10 @@
     "version": "stage 2",
     "date": "2026-12-20",
     "author": "App Recipes",
-    "source": "our own add-on, repository hdr-output, commit 5791482",
+    "source": "our own add-on, repository hdr-output, commit ac1f0d6",
     "description": "Shows the game in real HDR. Direct3D 9 cannot show HDR on Windows, so the add-on takes the finished frame from the game's Direct3D 9 device, below Proper Shaders, and shows it in a 16-bit float scRGB swap chain through Direct3D 11. The highlights come from Proper Shaders' own 16-bit scene (HdrSceneTex), copied at the start of its SimulateHDR Composite pass: the add-on fits Proper Shaders' curve from scene to picture and continues it past white, so only what is really brighter than SDR can show rises above paper white, up to the peak. Up to white the picture stays exactly as Proper Shaders made it, with its colour filter, DLAA and HUD. The game's device is a plain Direct3D 9 device; the add-on reads from d3d9.dll's code which field lets it share textures, confirms it on a throwaway device, and sets it only around its own texture creation. Only in the Proper Shaders + RoSA build.",
     "usage": [
-      "F9 switches while playing: real HDR from the scene, stretched, and off; off shows the game exactly as without the add-on. The help box at the top left names the state.",
+      "F9 switches while playing: real HDR from the scene, stretched, and off. Off shows the finished SDR picture unchanged at paper white, with no scene copy and no measuring pass. For no cost at all, set Enabled = 0 in the ini and restart. The help box at the top left names the state.",
       "Settings in modloader\\App Recipes HDR Output\\AppRecipes.HdrOutput.ini: Enabled, Mode (1 = highlights from the scene, 0 = stretch the SDR picture), PaperWhiteNits (203), PeakNits (1000). Windows HDR must be on for the screen. If a step fails, the game shows its frames as before and AppRecipes.HdrOutput.log in that folder says why.",
       "Automated test: C:\\Path\\To\\GTASA-Builds\\test-hdr.sh starts the game, skips the videos and cutscenes, plays for the given seconds and saves pictures of the same frame drawn both ways; hdr-compare.py puts them side by side."
     ],
