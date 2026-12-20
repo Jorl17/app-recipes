@@ -127,11 +127,9 @@
     "version": "1.0",
     "date": "2026-12-20",
     "author": "App Recipes",
-    "source": "our own add-on, repository scene-traffic, commit fb68674",
-    "description": "Our add-on for SA-TrafficEnhanced. It never removes a car. While a cutscene runs or a script sets the traffic density to 0, it lets neither the game nor the traffic mod create random cars, as in the original game, which sets the density to 0 for every cutscene. During missions and widescreen scenes it keeps new traffic below MissionMaxCars and SceneMaxCars. Its log records cutscenes, missions, the script density and how many cars were not created.",
-    "changes": [
-      "AppRecipes.SceneTraffic.ini: MissionMaxCars = 18, SceneMaxCars = 15."
-    ]
+    "source": "our own add-on, repository scene-traffic, commit 8901863",
+    "description": "Our add-on for SA-TrafficEnhanced. The traffic mod writes its own density over the game's traffic density, so the 0 the game sets for every cutscene and the values mission scripts set were lost, and traffic drove into cutscenes. The add-on keeps the density the game asks for in a variable of its own and makes the traffic mod's generator follow it: no new cars at 0, the mod's traffic times the game's density otherwise. It never removes a car.",
+    "changes": []
   },
   {
     "name": "Project2DFX",
