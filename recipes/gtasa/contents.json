@@ -103,8 +103,21 @@
     "changes": [
       "MixSets.ini from the \"Fixes (DEFAULT)\" preset, not the one next to the asi, whose RandWheelDettach = 1 is incompatible with SilentPatch.",
       "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because the graphics mod sets anisotropic filtering.",
-      "VehDensity = 1.75 and VehPopulationMult = 1.75: more traffic. Pedestrians are left to Urbanize.",
-      "People and cars appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 110 (65), PedDespawnOffScr 70 (54.5), PedDrawDist 120 (60), VehDrawDist 300 (150), VehLodDist 150 (70), VehDespawnOnScr 320 (170), VehDespawnOffScr 100 (75); the game's values in brackets. Urbanize sets how many people there are, not these distances."
+      "People appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 110 (65), PedDespawnOffScr 70 (54.5), PedDrawDist 120 (60), VehDrawDist 300 (150), VehLodDist 150 (70); the game's values in brackets. Urbanize sets how many people there are, not these distances.",
+      "VehDensity, VehPopulationMult, VehDespawnOnScr and VehDespawnOffScr are commented out, because SA-TrafficEnhanced sets how many cars there are and how far away they appear and are deleted."
+    ]
+  },
+  {
+    "name": "SA-TrafficEnhanced",
+    "version": "1.0.8",
+    "date": "2026-12-11",
+    "author": "magentaturtle",
+    "source": "https://www.nexusmods.com/gtasanandreas/mods/3115",
+    "file": "SATrafficEnhanced 1.0.8 3115 1.0.8 2026-12-11T15-27Z FLZS0s5L0.zip",
+    "sha256": "2ac906bad0ca2add66e3efe4ea9b7704dc2895da2134835909a32b645f022967",
+    "description": "Busier traffic that appears farther away, distant cars and their lights on the roads to the horizon, and drivers who keep their distance, overtake, give way at junctions and pull over for sirens. Needs Project2DFX and Open Limit Adjuster.",
+    "changes": [
+      "SATrafficEnhanced.ini written by the build: Preset = 3 (cars appear three times as far away as in the original game, and twice as many cars), with the mod's other defaults."
     ]
   },
   {
