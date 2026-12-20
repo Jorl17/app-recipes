@@ -127,7 +127,7 @@
     "version": "1.0",
     "date": "2026-12-20",
     "author": "App Recipes",
-    "source": "repository scene-traffic",
+    "source": "our own add-on, repository scene-traffic, commit aac38eb",
     "description": "Our add-on for SA-TrafficEnhanced. During cutscenes and scenes with the widescreen bars it hides the traffic mod's distant cars, which have no collision, and shows them again afterwards. During widescreen scenes it keeps new traffic below SceneMaxCars and skips the burst of cars after a cutscene. Without it, the police car in the opening cutscene drove through traffic.",
     "changes": [
       "AppRecipes.SceneTraffic.ini: HideGhostCars = 1, SceneMaxCars = 15."
