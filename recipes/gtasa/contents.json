@@ -103,7 +103,7 @@
     "changes": [
       "MixSets.ini from the \"Fixes (DEFAULT)\" preset, not the one next to the asi, whose RandWheelDettach = 1 is incompatible with SilentPatch.",
       "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because the graphics mod sets anisotropic filtering.",
-      "VehDensity = 2.0 and VehPopulationMult = 2.0: twice the traffic. Pedestrians are left to Urbanize.",
+      "VehDensity = 1.75 and VehPopulationMult = 1.75: more traffic. Pedestrians are left to Urbanize.",
       "People and cars appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 110 (65), PedDespawnOffScr 70 (54.5), PedDrawDist 120 (60), VehDrawDist 300 (150), VehLodDist 150 (70), VehDespawnOnScr 320 (170), VehDespawnOffScr 100 (75); the game's values in brackets. Urbanize sets how many people there are, not these distances."
     ]
   },
