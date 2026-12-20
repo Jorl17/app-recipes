@@ -124,7 +124,17 @@ static class NativeFiles
         {
             Flags = FileDispositionFlagDelete | FileDispositionFlagPosixSemantics | FileDispositionFlagIgnoreReadonlyAttribute,
         };
-        if (!SetFileInformationByHandle(handle, FileDispositionInfoExClass, ref disposition, (uint)Marshal.SizeOf<FileDispositionInfoEx>()))
+        if (SetFileInformationByHandle(handle, FileDispositionInfoExClass, ref disposition, (uint)Marshal.SizeOf<FileDispositionInfoEx>()))
+            return;
+        // Only NTFS accepts these flags. Other file systems and network shares,
+        // of file servers, refuse them as an invalid parameter or
+        // as not supported. There we delete through the same handle with the
+        // plain delete flag, which Windows refuses for a read-only file.
+        var error = Marshal.GetLastWin32Error();
+        if (error != ErrorInvalidParameter && error != ErrorNotSupported)
+            throw new IOException($"Could not delete {full}: {ErrorMessage(error)}");
+        var plain = new FileDispositionInfo { DeleteFile = 1 };
+        if (!SetFileInformationByHandle(handle, FileDispositionInfoClass, ref plain, (uint)Marshal.SizeOf<FileDispositionInfo>()))
             throw new IOException($"Could not delete {full}: {LastError()}");
     }
 
@@ -252,7 +262,8 @@ static class NativeFiles
         return handle;
     }
 
-    static string LastError() => new Win32Exception(Marshal.GetLastWin32Error()).Message;
+    static string LastError() => ErrorMessage(Marshal.GetLastWin32Error());
+    static string ErrorMessage(int error) => new Win32Exception(error).Message;
 
     const uint Delete = 0x00010000;
     const uint ReadAttributes = 0x00000080;
@@ -260,6 +271,9 @@ static class NativeFiles
     const uint OpenExisting = 3;
     const uint FileFlagBackupSemantics = 0x02000000;
     const uint FileFlagOpenReparsePoint = 0x00200000 | FileFlagBackupSemantics;
+    const int ErrorNotSupported = 50;
+    const int ErrorInvalidParameter = 87;
+    const int FileDispositionInfoClass = 4;
     const int FileDispositionInfoExClass = 21;
     const uint FileDispositionFlagDelete = 0x1;
     const uint FileDispositionFlagPosixSemantics = 0x2;
@@ -286,6 +300,13 @@ static class NativeFiles
         public uint Flags;
     }
 
+    /// <summary>FILE_DISPOSITION_INFO, whose only field is a one-byte BOOLEAN.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    struct FileDispositionInfo
+    {
+        public byte DeleteFile;
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool CreateHardLinkW(string newFileName, string existingFileName, IntPtr securityAttributes);
 
@@ -298,6 +319,9 @@ static class NativeFiles
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool SetFileInformationByHandle(SafeFileHandle file, int informationClass, ref FileDispositionInfoEx information, uint size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool SetFileInformationByHandle(SafeFileHandle file, int informationClass, ref FileDispositionInfo information, uint size);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, StringBuilder path, uint size, uint flags);
