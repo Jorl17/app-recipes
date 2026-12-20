@@ -102,7 +102,8 @@
     "description": "Many small fixes and settings, each switchable in its ini file.",
     "changes": [
       "MixSets.ini from the \"Fixes (DEFAULT)\" preset, not the one next to the asi, whose RandWheelDettach = 1 is incompatible with SilentPatch.",
-      "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because the graphics mod sets anisotropic filtering."
+      "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because the graphics mod sets anisotropic filtering.",
+      "VehDensity = 1.25 and VehPopulationMult = 1.25: a little more traffic. Pedestrians are left to Urbanize."
     ]
   },
   {
@@ -119,7 +120,8 @@
     ],
     "changes": [
       "We use MixMods' build 4.4 instead of the official rolling build (gtasa release of 2026-12-17), which crashed in SALodLights when Proper Shaders drew the lights after the first cutscene.",
-      "Without its copy of Open Limit Adjuster, which is installed once (above)."
+      "Without its copy of Open Limit Adjuster, which is installed once (above).",
+      "SALodLights.ini: the \"high\" preset with 1.5 times its draw distances: MinDrawDistanceOnTheGround 1800, LODObjectsDrawDistance 3000, GenericObjectsDrawDistance 3.0, AllNormalObjectsDrawDistance 3.0, VegetationDrawDistance 3.75."
     ]
   },
   {
@@ -159,11 +161,10 @@
     "sha256": "b6d03e3322c61eda3c582dda062f3547dd06b73c3ff8298ee4aaf0d81a9ec201",
     "description": "Proper controller support. The DualSense mod needs it.",
     "usage": [
-      "Controls in the GTA IV layout: R2 accelerates and fires, L2 brakes and aims.",
-      "The right stick's vertical axis is inverted. InvertRightYAxis in [Pad1] of modloader\\GInput\\GInputSA.ini sets it back to 0."
+      "Controls in the GTA IV layout: R2 accelerates and fires, L2 brakes and aims. Looking up and down is inverted (InvertLook in [Pad1] of modloader\\GInput\\GInputSA.ini)."
     ],
     "changes": [
-      "GInputSA.ini: ControlsSet = 2 (GTA IV layout, driving on R2 and L2), PlayStationButtons = 1, and InvertRightYAxis = 1 for the first controller."
+      "GInputSA.ini: ControlsSet = 2 (GTA IV layout, driving on R2 and L2), PlayStationButtons = 1, and InvertLook = 1 for the first controller: looking and aiming up and down are inverted. InvertRightYAxis stays 0, because it would invert the stick for every mod, the weapon and radio wheels too."
     ]
   },
   {
