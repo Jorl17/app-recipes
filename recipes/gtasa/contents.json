@@ -103,9 +103,10 @@
     "changes": [
       "MixSets.ini from the \"Fixes (DEFAULT)\" preset, not the one next to the asi, whose RandWheelDettach = 1 is incompatible with SilentPatch.",
       "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because the graphics mod sets anisotropic filtering.",
-      "People appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 120 (65), PedDespawnOffScr 100 (54.5), PedDrawDist 120 (60), VehDrawDist 300 (150), VehLodDist 150 (70); the game's values in brackets. Urbanize sets how many people there are, not these distances.",
+      "People appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 120 (65), PedDespawnOffScr 100 (54.5), PedDrawDist 120 (60), VehDrawDist 1000 (150), VehLodDist 150 (70); the game's values in brackets. Urbanize sets how many people there are, not these distances.",
       "VehDensity, VehPopulationMult, VehDespawnOnScr and VehDespawnOffScr are commented out, because SA-TrafficEnhanced sets how many cars there are and how far away they appear and are deleted.",
-      "Both ped deletion distances must be larger than PedSpawnOnScr: in the game code an ordinary pedestrian is deleted beyond PedDespawnOffScr whether on screen or not, so people created farther out fade away at once."
+      "Both ped deletion distances must be larger than PedSpawnOnScr: in the game code an ordinary pedestrian is deleted beyond PedDespawnOffScr whether on screen or not, so people created farther out fade away at once.",
+      "VehDrawDist reaches well past 300 m because SA-TrafficEnhanced hands its distant cars over to real traffic at about 300 m, and the game draws no car beyond VehDrawDist."
     ]
   },
   {
