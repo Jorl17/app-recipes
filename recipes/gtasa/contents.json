@@ -159,10 +159,11 @@
     "sha256": "b6d03e3322c61eda3c582dda062f3547dd06b73c3ff8298ee4aaf0d81a9ec201",
     "description": "Proper controller support. The DualSense mod needs it.",
     "usage": [
-      "Controls in the GTA IV layout: R2 accelerates and fires, L2 brakes and aims."
+      "Controls in the GTA IV layout: R2 accelerates and fires, L2 brakes and aims.",
+      "The right stick's vertical axis is inverted. InvertRightYAxis in [Pad1] of modloader\\GInput\\GInputSA.ini sets it back to 0."
     ],
     "changes": [
-      "GInputSA.ini: ControlsSet = 2 (GTA IV layout, driving on R2 and L2) and PlayStationButtons = 1."
+      "GInputSA.ini: ControlsSet = 2 (GTA IV layout, driving on R2 and L2), PlayStationButtons = 1, and InvertRightYAxis = 1 for the first controller."
     ]
   },
   {
