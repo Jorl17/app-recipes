@@ -329,7 +329,7 @@
     ],
     "changes": [
       "Urbanize.dat: every GANGM radius is 90 m larger (130 m becomes 220 m), so gang groups are created out of sight.",
-      "Urbanize.ini: PedPopulationMult = 5.0 (2.3), because the game spreads its pedestrians over the larger circle our MixSets distances keep them in."
+      "Urbanize.ini: PedPopulationMult = 3.0 (2.3), because the game spreads its pedestrians over the larger circle our MixSets distances keep them in."
     ]
   },
   {
