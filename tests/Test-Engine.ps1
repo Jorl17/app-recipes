@@ -517,6 +517,19 @@ try {
     $output = & $splitSetup --dry-run 2>&1 | Out-String
     Check "without its zip file, the program does not act as a setup" ($LASTEXITCODE -ne 0 -and $output -match 'No recipe')
 
+    # Pack onto a network share. a file server and the Windows file server refuse the
+    # NTFS-only delete flags, so we reach our own test folder through the
+    # administrative share of its drive, which goes through the file server.
+    $shareFolder = "\\localhost\$($root.Substring(0, 1))$" + $root.Substring(2) + '\share-pack'
+    New-Item -ItemType Directory -Force "$root\share-pack" | Out-Null
+    if (Test-Path -LiteralPath $shareFolder) {
+        $output = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out "$shareFolder\setup.exe" 2>&1 | Out-String
+        Check "pack onto a network share finishes and removes its temporary files" (
+            $LASTEXITCODE -eq 0 -and (Test-Path "$root\share-pack\setup.exe") -and
+            @(Get-ChildItem "$root\share-pack" -Force | Where-Object Name -like '*.partial*').Count -eq 0)
+    }
+    else { Write-Host "SKIP  pack onto a network share: $shareFolder is not reachable" -ForegroundColor Yellow }
+
     # Unpack folders left by a setup that was killed: we delete exactly those whose lock nobody holds.
     $unpackRoot = Join-Path $stateDirectory 'unpack'
     $tag = [guid]::NewGuid().ToString('N').Substring(0, 8)
