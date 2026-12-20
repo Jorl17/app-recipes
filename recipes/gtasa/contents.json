@@ -168,7 +168,7 @@
   },
   {
     "name": "Alek's DualSense SA",
-    "version": "2.2.1 with HD haptics over Bluetooth (our build)",
+    "version": "2.2.1 with HD haptics over Bluetooth and vehicle button layouts (our build)",
     "date": "2026-11-03",
     "author": "Alexgg1014",
     "license": "MIT",
@@ -177,13 +177,13 @@
     "sha256": "824bc3a76b0c859d5cab85edcdcd9a3131f29a98bc78ceeae35904ec1e601f86",
     "description": "Adaptive triggers per weapon and vehicle, HD haptics, light bar and player LEDs for the DualSense, over USB and Bluetooth.",
     "usage": [
-      "Menu: Mute + D-Pad Right on the controller (F11 on the keyboard in the Proper Shaders build). Trigger strength, HD haptics, lights.",
-      "HD haptics work over USB and Bluetooth. Over Bluetooth they run at 3 kHz.",
-      "Settings: modloader\\Aleks DualSense SA\\Aleks.DualSense.SA.ini (each build has its own). Its log is next to it."
+      "Menu: Mute + D-Pad Right (F11 in the Proper Shaders build).",
+      "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right)."
     ],
     "changes": [
-      "Aleks.DualSense.SA.asi is our build of version 2.2.1 with HD haptics over Bluetooth (output report 0x32 at 3 kHz instead of classic rumble), from our branch bluetooth-haptics, commit b66dae1, built with llvm-mingw 20261215. The release only had classic rumble over Bluetooth.",
-      "Original and SA_DirectX builds: [Menu] Key = 0, because F11 also reloads SkyGfx. The pad combination Mute + Right still opens the menu."
+      "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics, built with llvm-mingw 20261215: HD haptics over Bluetooth (output report 0x32 at 3 kHz instead of classic rumble, commit b66dae1), and the Definitive Edition's vehicle button layouts Modern and Modern Alt (commit 0cc7cfa).",
+      "Original and SA_DirectX builds: [Menu] Key = 0, because F11 also reloads SkyGfx. The pad combination Mute + Right still opens the menu.",
+      "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern)."
     ]
   },
   {
