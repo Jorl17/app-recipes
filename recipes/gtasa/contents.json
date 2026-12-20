@@ -205,6 +205,22 @@
     ]
   },
   {
+    "name": "Toggle Hydraulics Extended",
+    "version": "1.2",
+    "date": "2026-10-26",
+    "author": "CJ_Strife, based on Toggle Hydraulics by CatchyKetchup",
+    "source": "https://libertycity.net/files/gta-san-andreas/245135-toggle-hydraulics-extended.html",
+    "file": "toggle-hydraulics-extended_1793055355_5814.7z",
+    "sha256": "099c74883b9472bc3bc2262eab55cb276998d38d8cf7898179039a89e76a4742",
+    "description": "A CLEO script that switches a car's hydraulics off and on. In a car with hydraulics the game gives the right stick to the hydraulics, so the camera cannot be moved.",
+    "usage": [
+      "In a car with hydraulics, press D-Pad Left or T to switch the hydraulics off and on. While they are off, the right stick moves the camera. During missions the toggle is disabled, so mission cars keep their hydraulics."
+    ],
+    "changes": [
+      "cleo\\ToggleHydraulics.ini: UseAlternateActivation = 1, so D-Pad Left (ControllerAlternate = 10) and T (KeyboardAlternate = 84) switch the hydraulics."
+    ]
+  },
+  {
     "name": "Void Weapon Wheel",
     "version": "1.5",
     "date": "2026-06-23",
