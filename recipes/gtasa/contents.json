@@ -127,8 +127,8 @@
     "version": "1.0",
     "date": "2026-12-20",
     "author": "App Recipes",
-    "source": "our own add-on, repository scene-traffic, commit 32b9aa5",
-    "description": "Our add-on for SA-TrafficEnhanced. It never removes a car. It follows the traffic density that mission scripts set, which the traffic mod ignores, so at density 0 no new cars arrive. While a mission runs it adds no random cars once there are MissionMaxCars or more, and during scenes with the widescreen bars none once there are SceneMaxCars or more. Its log records cutscenes, missions, the script density and the game's burst of cars after loading.",
+    "source": "our own add-on, repository scene-traffic, commit fb68674",
+    "description": "Our add-on for SA-TrafficEnhanced. It never removes a car. While a cutscene runs or a script sets the traffic density to 0, it lets neither the game nor the traffic mod create random cars, as in the original game, which sets the density to 0 for every cutscene. During missions and widescreen scenes it keeps new traffic below MissionMaxCars and SceneMaxCars. Its log records cutscenes, missions, the script density and how many cars were not created.",
     "changes": [
       "AppRecipes.SceneTraffic.ini: MissionMaxCars = 18, SceneMaxCars = 15."
     ]
