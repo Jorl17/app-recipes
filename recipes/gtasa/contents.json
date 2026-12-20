@@ -127,8 +127,8 @@
     "version": "1.0",
     "date": "2026-12-20",
     "author": "App Recipes",
-    "source": "our own add-on, repository scene-traffic, commit 8901863",
-    "description": "Our add-on for SA-TrafficEnhanced. The traffic mod writes its own density over the game's traffic density, so the 0 the game sets for every cutscene and the values mission scripts set were lost, and traffic drove into cutscenes. The add-on keeps the density the game asks for in a variable of its own and makes the traffic mod's generator follow it: no new cars at 0, the mod's traffic times the game's density otherwise. It never removes a car.",
+    "source": "our own add-on, repository scene-traffic, commit 863fcc6",
+    "description": "Our add-on for SA-TrafficEnhanced. The traffic mod writes its own density over the game's traffic density, so the 0 the game sets for every cutscene and the values mission scripts set were lost, and traffic drove into cutscenes. The add-on keeps the density the game asks for in a variable of its own and makes the traffic mod's generator follow it: no new cars at 0, the mod's traffic times the game's density otherwise. It also holds back the traffic mod's tow trucks and its pair-of-cars event while the game asks for 0. It never removes a car.",
     "changes": []
   },
   {
