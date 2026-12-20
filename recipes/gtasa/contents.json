@@ -103,8 +103,9 @@
     "changes": [
       "MixSets.ini from the \"Fixes (DEFAULT)\" preset, not the one next to the asi, whose RandWheelDettach = 1 is incompatible with SilentPatch.",
       "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because the graphics mod sets anisotropic filtering.",
-      "People appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 110 (65), PedDespawnOffScr 70 (54.5), PedDrawDist 120 (60), VehDrawDist 300 (150), VehLodDist 150 (70); the game's values in brackets. Urbanize sets how many people there are, not these distances.",
-      "VehDensity, VehPopulationMult, VehDespawnOnScr and VehDespawnOffScr are commented out, because SA-TrafficEnhanced sets how many cars there are and how far away they appear and are deleted."
+      "People appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 120 (65), PedDespawnOffScr 100 (54.5), PedDrawDist 120 (60), VehDrawDist 300 (150), VehLodDist 150 (70); the game's values in brackets. Urbanize sets how many people there are, not these distances.",
+      "VehDensity, VehPopulationMult, VehDespawnOnScr and VehDespawnOffScr are commented out, because SA-TrafficEnhanced sets how many cars there are and how far away they appear and are deleted.",
+      "Both ped deletion distances must be larger than PedSpawnOnScr: in the game code an ordinary pedestrian is deleted beyond PedDespawnOffScr whether on screen or not, so people created farther out fade away at once."
     ]
   },
   {
@@ -326,7 +327,8 @@
       "No menu. Settings: CLEO\\Urbanize\\Urbanize.ini (amount of people and cars). Single places can be turned off in the files of CLEO\\Urbanize."
     ],
     "changes": [
-      "Urbanize.dat: every GANGM radius is 90 m larger (130 m becomes 220 m), so gang groups are created out of sight."
+      "Urbanize.dat: every GANGM radius is 90 m larger (130 m becomes 220 m), so gang groups are created out of sight.",
+      "Urbanize.ini: PedPopulationMult = 5.0 (2.3), because the game spreads its pedestrians over the larger circle our MixSets distances keep them in."
     ]
   },
   {
