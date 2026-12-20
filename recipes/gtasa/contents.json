@@ -371,9 +371,10 @@
     "version": "stage 1 (test)",
     "date": "2026-12-20",
     "author": "App Recipes",
-    "source": "our own add-on, repository hdr-output, commit 8fbd71b",
+    "source": "our own add-on, repository hdr-output, commit e22ba6e",
     "description": "Shows the game in HDR. Direct3D 9 cannot show HDR on Windows, so the add-on takes the finished frame from the game's Direct3D 9Ex device, below Proper Shaders, and shows it in a 16-bit float scRGB swap chain through Direct3D 11. Stage 1 expands the SDR frame: midtones at the paper white, highlights up to the peak. The HUD is part of that frame. Only in the Proper Shaders + RoSA build.",
     "usage": [
+      "Needs Proper Shaders' upscaler on ([Upscaler] Enabled = 1, as with DLAA): its bridge turns on texture sharing for the game's device, about ten seconds after the first frame; until then the game shows its frames as before.",
       "Settings in modloader\\App Recipes HDR Output\\AppRecipes.HdrOutput.ini: Enabled, PaperWhiteNits (203), PeakNits (600), HighlightPower (4). Windows HDR must be on for the screen. If a step fails, the game shows its frames as before and AppRecipes.HdrOutput.log in that folder says why."
     ],
     "changes": []
