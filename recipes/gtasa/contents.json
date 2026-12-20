@@ -179,14 +179,12 @@
     "description": "Adaptive triggers per weapon and vehicle, HD haptics, light bar and player LEDs for the DualSense, over USB and Bluetooth.",
     "usage": [
       "Menu: Mute + D-Pad Right (F11 in the Proper Shaders build).",
-      "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right).",
-      "On foot: hold L1 for the weapon wheel, tap L1 to switch between fist and the last weapon. D-pad right answers the phone and picks things up. Switch in the menu under Options > Weapon wheel on L1."
+      "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right)."
     ],
     "changes": [
-      "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics, built with llvm-mingw 20261215: HD haptics over Bluetooth (output report 0x32 at 3 kHz, commit b66dae1), the Definitive Edition's vehicle button layouts (commit 0cc7cfa) and the weapon wheel on L1 on foot (commit 08a69ad).",
+      "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics, built with llvm-mingw 20261215: HD haptics over Bluetooth (output report 0x32 at 3 kHz, commit b66dae1) and the Definitive Edition's vehicle button layouts (commit 0cc7cfa).",
       "Original and SA_DirectX builds: [Menu] Key = 0, because F11 also reloads SkyGfx. The pad combination Mute + Right still opens the menu.",
-      "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern).",
-      "Aleks.DualSense.SA.ini: [Controls] WeaponWheelOnL1 = 1: on foot, holding L1 opens the weapon wheel as in GTA V, and D-pad right takes L1's jobs (phone, pick-ups, stats)."
+      "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern)."
     ]
   },
   {
@@ -216,7 +214,11 @@
     "sha256": "9eac49d9e20dcd22543816096a917a1f05eb0054238c650c1aff10ff633f4330",
     "description": "A weapon wheel for the controller: hold a shoulder button and choose with the stick.",
     "usage": [
-      "Hold the shoulder button and choose a weapon with the stick. Settings: modloader\\VoidWeaponWheel\\cleo\\VoidWeaponWheel.ini (InvertShoulderButtons swaps the button)."
+      "Hold the shoulder button and choose a weapon with the stick. Settings: modloader\\VoidWeaponWheel\\cleo\\VoidWeaponWheel.ini (InvertShoulderButtons swaps the button).",
+      "On foot, hold L1 to open the wheel and pick with the right stick. A short tap switches between fist and the last weapon."
+    ],
+    "changes": [
+      "VoidWeaponWheel.ini: InvertShoulderButtons = 1, so on a controller the wheel opens with L1, as in GTA V, instead of R1."
     ]
   },
   {
@@ -336,13 +338,15 @@
     "usage": [
       "F4 opens its menu. The colour style is in PostFX > Color filter (Neutral, PC/Xbox, PS2). SimulateHDR off and a higher Exposure_Day give a brighter, more faithful look.",
       "The cheat PSRLD reloads the settings after editing the files by hand.",
-      "DLSS: PostFX > Upscaler. DLAA is on (Quality 0, native resolution), and DLSS 5 Neural Rendering is on (Dlss5). Dlss5Passes and Dlss5Scale set its strength and cost."
+      "DLSS: PostFX > Upscaler. DLAA is on (Quality 0, native resolution), and DLSS 5 Neural Rendering is on (Dlss5). Dlss5Passes and Dlss5Scale set its strength and cost.",
+      "F4 > Graphics preset lists the styles, including our (PS2 Brighter - App Recipes). Picking a preset replaces all settings files, including the DLSS settings."
     ],
     "changes": [
       "Settings preset \"(Neutral - DEFAULT)\\(4a- high)\". The four styles (Neutral, PC, PS2, PS2 Hardware) are in modloader\\Proper Shaders\\(presets); the styles differ only in the PostFX and Sky files.",
       "DLAA: [Upscaler] Enabled = 1, Backend = 1 (DLSS), Quality = 0 (Native), so DLSS smooths edges at full resolution.",
       "DLSS 5 Neural Rendering: [Upscaler] Dlss5 = 1, with NVIDIA's signed nvngx_dlssnr.dll 310.9.16 in library\\DLSS5 (DLL SHA-256 2BC19BC09A7B89DD44F73E2AC0108FCC586E2154BDD0830F242F4F040E28789F, signed by NVIDIA Corporation).",
-      "library\\DLSS5\\nvngx.dll_dlssnr.dll is our own bridge DLL (proper-nr-bridge, commit 83ddf48), because no Proper Shaders download contains one. It passes the six ProperNr* calls of ProperUpscaler64.exe on to nvngx_dlssnr.dll."
+      "library\\DLSS5\\nvngx.dll_dlssnr.dll is our own bridge DLL (proper-nr-bridge, commit 83ddf48), because no Proper Shaders download contains one. It passes the six ProperNr* calls of ProperUpscaler64.exe on to nvngx_dlssnr.dll.",
+      "(presets)\\(PS2 Brighter - App Recipes) is our own style, not from the authors: a copy of the (PS2) style with ScreenExpOffset_Day -3.5 (PS2: -5.0), ScreenExpOffset_Night -1.0 (PS2: -2.0) and GammaOffset 0.0 (PS2: -0.15) in [RockstarFilters]. The (PS2) style is unchanged."
     ],
     "when": "propershaders"
   },
