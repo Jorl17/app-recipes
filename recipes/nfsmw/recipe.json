@@ -83,7 +83,7 @@
       "version": "1.0",
       "date": "2026-12-21",
       "author": "App Recipes",
-      "source": "our own add-on, repository mw-hdr-output, commit 13f974f",
+      "source": "our own add-on, repository mw-hdr-output, commit 5da8e74",
       "description": "Shows the game in real HDR. Direct3D 9 cannot show HDR on Windows, so the add-on copies each finished frame into a texture shared with Direct3D 11 and shows it in a 16-bit float scRGB swap chain. With Real HDR Rendering on, the add-on puts a 16-bit float target in place of the game's 8-bit screen image at startup, so the game draws its whole frame in 16-bit and keeps the light above white. Highlights rise above paper white up to the peak, and the picture below white stays as the game and Fusion Fix made it.",
       "usage": [
         "Settings in the game: Options > Plugins > HDR Output. Real HDR Rendering applies after a restart.",
