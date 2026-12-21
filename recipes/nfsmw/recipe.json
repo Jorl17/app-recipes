@@ -1,0 +1,478 @@
+{
+  "id": "nfsmw",
+  "icon": "icon.png",
+  "name": "Need for Speed Most Wanted (Fusion Fix, Xtended Input, HDR)",
+  "packagedBy": "João Ricardo Lourenço",
+  "writeRoots": [
+    "{Main}",
+    "{Documents}\\NFS Most Wanted",
+    "{Desktop}",
+    "{StartMenu}\\App Recipes"
+  ],
+  "registryRoots": [
+    "HKLM\\SOFTWARE\\WOW6432Node\\EA GAMES\\Need for Speed Most Wanted",
+    "HKCU\\Software\\EA Games\\Need for Speed Most Wanted"
+  ],
+  "variables": {
+    "Root": "C:\\Games",
+    "Main": "{Root}\\Need for Speed Most Wanted",
+    "EaKey": "HKLM\\SOFTWARE\\WOW6432Node\\EA GAMES\\Need for Speed Most Wanted",
+    "UserKey": "HKCU\\Software\\EA Games\\Need for Speed Most Wanted"
+  },
+  "options": [
+    {
+      "id": "userData",
+      "label": "Restore my saves (Maxi and GOATS)",
+      "default": true
+    }
+  ],
+  "contents": [
+    {
+      "name": "Need for Speed Most Wanted",
+      "version": "1.3, Black Edition",
+      "description": "The game from the Black Edition fan installer, made by a Spanish fan. It was installed with the save profile that has everything unlocked.",
+      "usage": [
+        "The desktop shortcut starts speed.exe. The game runs in borderless fullscreen at the desktop resolution, which Fusion Fix sets.",
+        "Saves are in Documents\\NFS Most Wanted, one folder per profile. The graphics settings from the game's options are in the registry under HKCU\\Software\\EA Games\\Need for Speed Most Wanted."
+      ],
+      "changes": [
+        "speed.exe has the large-address-aware flag set, one byte at file offset 0x11E, so it can use 4 GB of memory. The untouched file has SHA-256 80774c2e...",
+        "Removed from the installer's files: change_language.exe (a compiled batch script that VirusTotal flags 10 of 64 times), nfsmwres.exe and nfsmwres.ini, and their two Start menu shortcuts. Fusion Fix sets the resolution instead.",
+        "The installer's own uninstall.exe and Uninstall folder are left out, because App Recipes does the uninstall."
+      ]
+    },
+    {
+      "name": "Fusion Fix",
+      "version": "20.12.2026.1758-d2a35dc",
+      "date": "2026-12-20",
+      "author": "ThirteenAG",
+      "license": "MIT",
+      "source": "https://fusionfix.io/games/nfsmw/",
+      "file": "NFSMostWanted.FusionFix (Recommended).zip",
+      "sha256": "d33add69ffd11e14f993f4350d5244c65c84e773dcf4048018749e6bc893aed3",
+      "description": "Fixes for widescreen, high resolutions and high frame rates, better shadows, controller icons, and the ASI loader (dinput8.dll) that loads the other add-ons. It adds a Plugins entry to the game's Options, where the add-ons below have their settings pages.",
+      "usage": [
+        "Settings: scripts\\NFSMostWanted.FusionFix.cfg, and in the game under Options > Plugins."
+      ],
+      "changes": [
+        "Without Xidi.32.dll, Xidi.ini and FusionFixHub.exe. Xtended Input reads the controller instead of Xidi.",
+        "NFSMostWanted.FusionFix.cfg: GamepadIcons = 2 (PlayStation), ShadowResolution = 8192 (2048), WindowMode = 2 (borderless fullscreen, 0), which the HDR output needs, and FreeLook = 0 (1), because the right-stick camera of Xtended Input replaces it."
+      ]
+    },
+    {
+      "name": "NFS-XtendedInput-Rumble, App Recipes build",
+      "version": "our build of 0.0.2",
+      "date": "2026-12-20",
+      "author": "Mixomo, based on XtendedInput by xan1242",
+      "source": "https://github.com/Mixomo/NFS-XtendedInput-Rumble",
+      "file": "Release-MW.zip",
+      "sha256": "09097325ff985655161cb21118b992127a2595a4e9fb36e52b30ecd4329659c6",
+      "description": "Controller support through SDL3, with PlayStation button icons, rumble, and DualSense trigger effects for the brake and wheelspin.",
+      "usage": [
+        "Settings in the game: Options > Plugins > Xtended Input (trigger strength 0 to 10, and the right-stick camera: speed, invert, return delay and speed). The file is scripts\\NFS_XtendedInput.ini.",
+        "Buttons: R2 accelerates, L2 brakes, R1 shifts up and L1 down with manual gears, Triangle changes the camera, L3 looks back, and the right stick turns the camera around the car."
+      ],
+      "changes": [
+        "NFS_XtendedInput.asi is our build from branch app-recipes-mw (commit 07160af) of our fork in NFS-XtendedInput-Rumble: a right-stick chase camera with an in-game settings page (commit 137f1ef), the camera hook chained through Fusion Fix's hook of the same call (8a3a3d3), a log line for every shift (2c54edd), and a jump that hides only the game's Controls entry, so Fusion Fix's Plugins entry stays (07160af).",
+        "NFS_XtendedInput.ini: ControllerIconMode = 1 (PS4 icons), InvertLook = 1, rumble Log = 0.",
+        "Pad map in NFS_XtendedInput.default.ini and in the profile maps XtendedInputMaps\\GOATS and XtendedInputMaps\\Maxi: shift up R1 (right stick up), shift down L1 (right stick down), camera change Triangle (R1), look back L3 (L1). The game's values in brackets."
+      ]
+    },
+    {
+      "name": "App Recipes HDR Output for Most Wanted",
+      "version": "1.0",
+      "date": "2026-12-21",
+      "author": "App Recipes",
+      "source": "our own add-on, repository mw-hdr-output, commit c6328eb",
+      "description": "Shows the game in real HDR. Direct3D 9 cannot show HDR on Windows, so the add-on copies each finished frame into a texture shared with Direct3D 11 and shows it in a 16-bit float scRGB swap chain. With Real HDR Rendering on, the add-on puts a 16-bit float target in place of the game's 8-bit screen image at startup, so the game draws its whole frame in 16-bit and keeps the light above white. Highlights rise above paper white up to the peak, and the picture below white stays as the game and Fusion Fix made it.",
+      "usage": [
+        "Settings in the game: Options > Plugins > HDR Output. Real HDR Rendering applies after a restart.",
+        "F9 switches between Real, Stretched and Off. F10 steps the saturation (0, 10, 20, 30, 50 %), which leaves yellows, oranges and browns out. F11 steps the shadow depth, F8 switches the highlight colour from the game's light, and F7 steps how much of the stretched boost mixes into Real. A label at the top left shows each change.",
+        "File: scripts\\AppRecipes.HdrOutput.NFSMW.ini. PaperWhiteNits = 0 uses Windows' SDR content brightness, PeakNits = 1000 is the peak of an MSI MPG 272URX in its Peak 1000 mode. Windows HDR must be on.",
+        "If a step fails, the game shows its frames as before and scripts\\AppRecipes.HdrOutput.NFSMW.log says why. F6 writes every draw of the next frame to a capture log, for finding the cause of a wrong picture."
+      ],
+      "changes": [
+        "Settings: Mode = 1 (Real), UpgradeScene = 1, Saturation = 0.30, ShadowDepth = 0, PeakNits = 1000."
+      ]
+    }
+  ],
+  "notes": [
+    "Turn on HDR for the display in Windows before starting the game. Turn NVIDIA RTX HDR off for speed.exe, because the add-on shows HDR itself.",
+    "Set the monitor to its brightest HDR mode (Peak 1000 on the MSI MPG 272URX) for the highlights to reach 1000 nits."
+  ],
+  "saveBackupFolder": "{Root}\\_mods\\save_backups",
+  "parts": [
+    {
+      "id": "main",
+      "label": "Game",
+      "folder": "{Main}"
+    }
+  ],
+  "saves": [
+    {
+      "id": "saves",
+      "label": "Save profiles",
+      "path": "{Documents}\\NFS Most Wanted"
+    },
+    {
+      "id": "settings",
+      "label": "Mod settings",
+      "path": "{Main}",
+      "part": "main",
+      "include": [
+        "scripts\\*.ini",
+        "scripts\\*.cfg",
+        "scripts\\XtendedInputMaps\\*"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "kind": "files",
+      "title": "Game files and mods",
+      "from": "{Payload}\\game",
+      "to": "{Main}",
+      "mode": "link"
+    },
+    {
+      "kind": "files",
+      "title": "Mod settings",
+      "from": "{Payload}\\settings",
+      "to": "{Main}",
+      "mode": "copy",
+      "existing": "replace"
+    },
+    {
+      "kind": "files",
+      "title": "Restore the save profiles",
+      "when": "userData",
+      "from": "{Payload}\\saves",
+      "to": "{Documents}\\NFS Most Wanted",
+      "mode": "copy",
+      "existing": "keep"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "Install Dir",
+      "value": "{Main}",
+      "title": "The game's install folder and default settings"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "CD Drive",
+      "value": "{Main}"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "DisplayName",
+      "value": "Need for Speed Most Wanted"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "Language",
+      "value": "English US"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "Locale",
+      "value": "en_us"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "SwapSize",
+      "value": "73400320"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_CarEnvironmentMapEnable",
+      "value": "3",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_CarEnvironmentMapUpdateData",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_RoadReflectionEnable",
+      "value": "3",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_CarLodLevel",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_MotionBlurEnable",
+      "value": "0",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_ParticleSystemEnable",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_OverBrightEnable",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_FSAALevel",
+      "value": "2",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_WorldLodLevel",
+      "value": "3",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_RainEnable",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_TextureFiltering",
+      "value": "2",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_RacingResolution",
+      "value": "2",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_PerformanceLevel",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_ShadowDetail",
+      "value": "2",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_VisualTreatment",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "g_VSyncOn",
+      "value": "0",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}",
+      "name": "FirstTime",
+      "value": "0",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}\\1.0",
+      "name": "Language",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}\\1.0",
+      "name": "DisplayName",
+      "value": "Need for Speed Most Wanted"
+    },
+    {
+      "kind": "registry",
+      "key": "{EaKey}\\1.0",
+      "name": "LanguageName",
+      "value": "English US"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "VERSION",
+      "value": "0",
+      "type": "dWord",
+      "title": "The graphics settings chosen in the game"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "SIZE",
+      "value": "0",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_CarEnvironmentMapEnable",
+      "value": "3",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_CarEnvironmentMapUpdateData",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_RoadReflectionEnable",
+      "value": "3",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_MotionBlurEnable",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_ParticleSystemEnable",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_WorldLodLevel",
+      "value": "3",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_CarLodLevel",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_OverBrightEnable",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_FSAALevel",
+      "value": "3",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_RainEnable",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_TextureFiltering",
+      "value": "2",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_RacingResolution",
+      "value": "2399144048",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "FirstTime",
+      "value": "0",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_PerformanceLevel",
+      "value": "5",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_VSyncOn",
+      "value": "0",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_ShadowDetail",
+      "value": "2",
+      "type": "dWord"
+    },
+    {
+      "kind": "registry",
+      "key": "{UserKey}",
+      "name": "g_VisualTreatment",
+      "value": "1",
+      "type": "dWord"
+    },
+    {
+      "kind": "shortcut",
+      "title": "Desktop shortcut",
+      "path": "{Desktop}\\Need for Speed Most Wanted.lnk",
+      "target": "{Main}\\speed.exe",
+      "workingDirectory": "{Main}",
+      "icon": "{Main}\\speed.exe,0"
+    },
+    {
+      "kind": "maintenanceTool",
+      "title": "Maintenance tool for saves and uninstall",
+      "folder": "{Main}\\_AppRecipes",
+      "shortcut": "{StartMenu}\\App Recipes\\Need for Speed Most Wanted (saves and uninstall).lnk"
+    }
+  ]
+}
