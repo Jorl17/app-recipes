@@ -222,15 +222,18 @@ sealed class InstallContext
     /// <summary>
     /// Replace every {Name} in the text with the value of that variable.
     /// Variables can refer to other variables. An unknown name is an error,
-    /// so a typo in a recipe never turns into a wrong path.
+    /// so a typo in a recipe never turns into a wrong path. With
+    /// "escapeValue", each value is passed through it before it goes in,
+    /// for example to keep a $ in a path from acting in a regular expression
+    /// replacement.
     /// </summary>
-    public string Expand(string text)
+    public string Expand(string text, Func<string, string>? escapeValue = null)
     {
         for (var depth = 0; depth < 16; depth++)
         {
             var expanded = VariablePattern.Replace(text, match =>
                 variables.TryGetValue(match.Groups[1].Value, out var value)
-                    ? value
+                    ? escapeValue == null ? value : escapeValue(value)
                     : throw new RecipeException($"Unknown variable {{{match.Groups[1].Value}}} in \"{text}\"."));
             if (expanded == text) return text;
             text = expanded;

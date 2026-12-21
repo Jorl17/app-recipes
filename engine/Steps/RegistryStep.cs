@@ -5,6 +5,13 @@ using Microsoft.Win32;
 
 namespace AppRecipes;
 
+/// <summary>What a registry step does when the value is already there with another content.</summary>
+enum ExistingValue
+{
+    Replace,
+    Keep,
+}
+
 enum RegistryType
 {
     String,
@@ -19,7 +26,9 @@ enum RegistryType
 /// so a 32-bit game's key is written as HKLM\SOFTWARE\WOW6432Node\....
 /// The value comes from "value", or from the first line of the private file
 /// in "valueFromFile", such as a CD key that must not be in the recipe. We
-/// never write a value from a file to the log.
+/// never write a value from a file to the log. With "existing": "keep", a
+/// value that is already there stays as it is, for a value that the program
+/// itself writes, such as the last folder it opened.
 /// </summary>
 sealed class RegistryStep : Step
 {
@@ -28,6 +37,7 @@ sealed class RegistryStep : Step
     readonly string? value;
     readonly string? valueFromFile;
     readonly RegistryType type;
+    readonly ExistingValue existing;
 
     public RegistryStep(JsonObject node) : base(StepKind.Registry, node)
     {
@@ -36,6 +46,7 @@ sealed class RegistryStep : Step
         value = node.OptionalString("value");
         valueFromFile = node.OptionalString("valueFromFile");
         type = node.OptionalEnum<RegistryType>("type") ?? RegistryType.String;
+        existing = node.OptionalEnum<ExistingValue>("existing") ?? ExistingValue.Replace;
         if ((value == null) == (valueFromFile == null))
             throw new RecipeException($"A registry step for {key} needs exactly one of \"value\" and \"valueFromFile\".");
     }
@@ -65,14 +76,16 @@ sealed class RegistryStep : Step
             text = context.Expand(value!);
             shown = text;
         }
-        SetValue(context, fullKey, name, text, shown, type, secret: valueFromFile != null);
+        SetValue(context, fullKey, name, text, shown, type, secret: valueFromFile != null, keepExisting: existing == ExistingValue.Keep);
     }
 
     /// <summary>
-    /// Set one value and record it, unless it already has this value. When the
-    /// value is secret, the log shows only "shown" and the record only a hash.
+    /// Set one value and record it, unless it already has this value, or has
+    /// any value and "keepExisting" is set. When the value is secret, the log
+    /// shows only "shown" and the record only a hash.
     /// </summary>
-    public static void SetValue(InstallContext context, string fullKey, string name, string text, string shown, RegistryType type, bool secret)
+    public static void SetValue(InstallContext context, string fullKey, string name, string text, string shown, RegistryType type, bool secret,
+        bool keepExisting = false)
     {
         var (hive, subKey) = RegistryPaths.Split(fullKey);
         var label = name.Length == 0 ? $"{fullKey} (default)" : $"{fullKey}\\{name}";
@@ -90,6 +103,11 @@ sealed class RegistryStep : Step
             if (previous != null && Convert.ToString(previous) == Convert.ToString(wanted))
             {
                 context.Log.Skip($"registry {label}: already {shown}");
+                return;
+            }
+            if (previous != null && keepExisting)
+            {
+                context.Log.Skip($"registry {label}: kept as {(secret ? "it is" : Convert.ToString(previous))}");
                 return;
             }
         }

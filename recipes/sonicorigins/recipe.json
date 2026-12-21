@@ -58,7 +58,7 @@
     { "kind": "files", "title": "ReShade settings and presets", "when": "reshade", "from": "{Payload}\\reshade-config", "to": "{Exec}", "mode": "copy", "existing": "replace" },
     { "kind": "editText", "title": "ReShade settings: cache folder on this PC", "when": "reshade", "file": "{Exec}\\ReShade.ini", "find": "^IntermediateCachePath=[^\\r\\n]*", "replace": "IntermediateCachePath={LocalAppData}\\Temp\\ReShade" },
     { "kind": "registry", "title": "Hedge Mod Manager: program", "key": "HKCU\\Software\\HEDGEMM", "name": "ExecutablePath", "value": "{HedgeModManager}" },
-    { "kind": "registry", "title": "Hedge Mod Manager: game", "key": "HKCU\\Software\\HEDGEMM", "name": "LastGameInstall", "value": "{Exec}\\SonicOrigins.exe" },
+    { "kind": "registry", "title": "Hedge Mod Manager: game", "key": "HKCU\\Software\\HEDGEMM", "name": "LastGameInstall", "value": "{Exec}\\SonicOrigins.exe", "existing": "keep" },
     { "kind": "registry", "title": "Hedge Mod Manager: language", "key": "HKCU\\Software\\HEDGEMM", "name": "UILanguage", "value": "en-US" },
     { "kind": "registry", "title": "Hedge Mod Manager: theme", "key": "HKCU\\Software\\HEDGEMM", "name": "UITheme", "value": "LightTheme" },
     { "kind": "registry", "title": "Hedge Mod Manager: check for its own updates", "key": "HKCU\\Software\\HEDGEMM", "name": "CheckManagerUpdates", "value": "1", "type": "dWord" },

@@ -47,7 +47,7 @@ sealed class RequireSteamAppStep : Step
 
             var fields = QuotedPair.Matches(File.ReadAllText(manifest)).Cast<Match>()
                 .GroupBy(m => m.Groups[1].Value).ToDictionary(g => g.Key, g => g.First().Groups[2].Value);
-            var installDir = Path.Combine(library, "steamapps", "common", fields["installdir"]);
+            var installDir = OnDiskCase(Path.Combine(library, "steamapps", "common", fields["installdir"]));
             var installedBuild = fields.TryGetValue("buildid", out var build) ? build : "unknown";
 
             if (buildId != null && installedBuild != buildId)
@@ -60,6 +60,28 @@ sealed class RequireSteamAppStep : Step
 
         if (!context.DryRun) Process.Start(new ProcessStartInfo($"steam://install/{appId}") { UseShellExecute = true });
         throw new RecipeException($"Steam app {appId} is not installed. Install it in Steam, then run this again.");
+    }
+
+    /// <summary>
+    /// Return the path with each folder name in the letter case it has on
+    /// disk, and the drive letter in upper case. Steam stores its own folder
+    /// in lower case, and a path we write into a settings file must not
+    /// differ from the one already there only in case.
+    /// </summary>
+    static string OnDiskCase(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var root = Path.GetPathRoot(full)!;
+        if (root.Length >= 2 && root[1] == ':') root = char.ToUpperInvariant(root[0]) + root.Substring(1);
+        var current = root;
+        foreach (var name in full.Substring(root.Length).Split(new[] { '\\' }, System.StringSplitOptions.RemoveEmptyEntries))
+        {
+            var entry = Directory.Exists(current)
+                ? new DirectoryInfo(current).EnumerateFileSystemInfos(name).FirstOrDefault(e => e.Name.Equals(name, System.StringComparison.OrdinalIgnoreCase))
+                : null;
+            current = Path.Combine(current, entry?.Name ?? name);
+        }
+        return current;
     }
 
     static string[] LibraryFolders(string steamRoot)
