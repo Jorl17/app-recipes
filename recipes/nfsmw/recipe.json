@@ -465,8 +465,7 @@
       "title": "Desktop shortcut",
       "path": "{Desktop}\\Need for Speed Most Wanted.lnk",
       "target": "{Main}\\speed.exe",
-      "workingDirectory": "{Main}",
-      "icon": "{Main}\\speed.exe,0"
+      "workingDirectory": "{Main}"
     },
     {
       "kind": "maintenanceTool",
