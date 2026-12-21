@@ -266,6 +266,37 @@ try {
     Check "the uninstall leaves no backup copies of files it restored" (
         @(Get-ChildItem $stateBackups -Directory -Filter 'Sample-clean-*' -ErrorAction SilentlyContinue | Where-Object { $_.CreationTime -ge $testStart }).Count -eq 0)
 
+    # A text edit fills in the recipe's variables in its replacement, and
+    # keeps the groups of its regular expression. A registry value with
+    # "existing": "keep" stays as it is when it is there, and is set when not.
+    New-Item -ItemType Directory "$root\Edits" | Out-Null
+    Set-Content "$root\Edits\paths.ini" "Cache=old`r`nMods=`"D:\old\mods\a.ini`"`r`n"
+    New-Item -Force 'HKCU:\Software\AppRecipesKeepVendor\Product' | Out-Null
+    Set-ItemProperty 'HKCU:\Software\AppRecipesKeepVendor\Product' -Name Kept -Value 'set by the app'
+    $edits = Get-Content $recipe -Raw | ConvertFrom-Json
+    $edits.name = 'Sample edits'
+    $edits.writeRoots = @('{Root}\Edits')
+    $edits.registryRoots = @('HKCU\Software\AppRecipesKeepVendor\Product')
+    $edits.options = @()
+    $edits.steps = @(
+        @{ kind = 'editText'; file = '{Root}\Edits\paths.ini'; find = '^Cache=[^\r\n]*'; replace = 'Cache={Root}\Cache' },
+        @{ kind = 'editText'; file = '{Root}\Edits\paths.ini'; find = '^(Mods=")[^"\r\n]*\\mods\\'; replace = '$1{Root}\Mods\' },
+        @{ kind = 'registry'; key = 'HKCU\Software\AppRecipesKeepVendor\Product'; name = 'Kept'; value = '{Root}\Kept'; existing = 'keep' },
+        @{ kind = 'registry'; key = 'HKCU\Software\AppRecipesKeepVendor\Product'; name = 'New'; value = '{Root}\New'; existing = 'keep' })
+    $editsPath = "$root\edits-recipe.json"; $edits | ConvertTo-Json -Depth 5 | Set-Content $editsPath
+    $result = Install $editsPath $root
+    $edited = Get-Content "$root\Edits\paths.ini" -Raw
+    Check "a text edit fills in variables in its replacement" ($result.Code -eq 0 -and $edited -match [regex]::Escape("Cache=$root\Cache") -and $edited -notmatch '\{Root\}')
+    Check "a text edit keeps the groups of its expression" ($edited -match [regex]::Escape("Mods=`"$root\Mods\a.ini`""))
+    $product = Get-ItemProperty 'HKCU:\Software\AppRecipesKeepVendor\Product'
+    Check "a kept registry value stays as it is" ($product.Kept -eq 'set by the app')
+    Check "a kept registry value is set when it is missing" ($product.New -eq "$root\New")
+    $again = & $Engine $editsPath --set "Root=$root" --payload "$PSScriptRoot\sample\payload" --dry-run 2>&1 | Out-String
+    Check "a second run finds the edits already as wanted" ($again -match 'already as wanted' -and $again -notmatch 'would edit')
+    & $Engine uninstall $editsPath --set "Root=$root" --yes 2>&1 | Out-Null
+    Check "the uninstall leaves a kept registry value alone" ((Get-ItemProperty 'HKCU:\Software\AppRecipesKeepVendor\Product').Kept -eq 'set by the app')
+    Remove-Item 'HKCU:\Software\AppRecipesKeepVendor' -Recurse -Force
+
     # Parts: what an install contains, such as two builds of a game, each with
     # its own save locations. A backup of one part has its own saves and the
     # shared ones. A backup of everything has a folder for each part.
