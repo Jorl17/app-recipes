@@ -83,11 +83,11 @@
       "version": "1.0",
       "date": "2026-12-21",
       "author": "App Recipes",
-      "source": "our own add-on, repository mw-hdr-output, commit c6328eb",
+      "source": "our own add-on, repository mw-hdr-output, commit 13f974f",
       "description": "Shows the game in real HDR. Direct3D 9 cannot show HDR on Windows, so the add-on copies each finished frame into a texture shared with Direct3D 11 and shows it in a 16-bit float scRGB swap chain. With Real HDR Rendering on, the add-on puts a 16-bit float target in place of the game's 8-bit screen image at startup, so the game draws its whole frame in 16-bit and keeps the light above white. Highlights rise above paper white up to the peak, and the picture below white stays as the game and Fusion Fix made it.",
       "usage": [
         "Settings in the game: Options > Plugins > HDR Output. Real HDR Rendering applies after a restart.",
-        "F9 switches between Real, Stretched and Off. F10 steps the saturation (0, 10, 20, 30, 50 %), which leaves yellows, oranges and browns out. F11 steps the shadow depth, F8 switches the highlight colour from the game's light, and F7 steps how much of the stretched boost mixes into Real. A label at the top left shows each change.",
+        "F9 switches between Real, Stretched and Off. F10 steps the saturation (0, 10, 20, 30, 50 %), which leaves out yellows and browns. F11 steps the shadow depth, F8 switches the highlight colour from the game's light, and F7 steps how much of the stretched boost mixes into Real. A label at the top left shows each change.",
         "File: scripts\\AppRecipes.HdrOutput.NFSMW.ini. PaperWhiteNits = 0 uses Windows' SDR content brightness, PeakNits = 1000 is the peak of an MSI MPG 272URX in its Peak 1000 mode. Windows HDR must be on.",
         "If a step fails, the game shows its frames as before and scripts\\AppRecipes.HdrOutput.NFSMW.log says why. F6 writes every draw of the next frame to a capture log, for finding the cause of a wrong picture."
       ],
