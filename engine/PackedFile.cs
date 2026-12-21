@@ -6,12 +6,11 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using ICSharpCode.SharpZipLib.Checksum;
-using ICSharpCode.SharpZipLib.Zip;
 
 namespace AppRecipes;
 
 /// <summary>
-/// One file of a setup archive, prepared for SharpZipLib: compressed with
+/// One file of a setup archive, prepared for the ZipWriter: compressed with
 /// deflate, or stored as it is when compressing saves little, with its CRC-32
 /// for the zip format and its SHA-256 for our manifest. Large compressed data
 /// waits in a work folder next to the setup, small data in memory.
@@ -171,29 +170,16 @@ sealed class PackedFile : IDisposable
     }
 
     /// <summary>Write the entry into the archive: its header with the sizes and the CRC, then the prepared data.</summary>
-    public void WriteTo(ZipOutputStream zip)
-    {
-        var entry = new ZipEntry(Name)
+    public void WriteTo(ZipWriter zip) =>
+        zip.Add(Name, (uint)crc, Size, compressedSize, deflated: !stored, time, output =>
         {
-            DateTime = time,
-            Size = Size,
-            CompressedSize = compressedSize,
-            Crc = crc,
-            CompressionMethod = stored ? CompressionMethod.Stored : CompressionMethod.Deflated,
-            IsUnicodeText = true,
-        };
-        // SharpZipLib takes data that is already compressed only for deflated
-        // entries. It writes a stored entry itself, from the file.
-        if (stored) zip.PutNextEntry(entry);
-        else zip.PutNextPassthroughEntry(entry);
-        if (data != null) zip.Write(data, 0, data.Length);
-        else
-        {
-            using var input = File.OpenRead(stored ? source! : dataFile!);
-            input.CopyTo(zip, 1 << 20);
-        }
-        zip.CloseEntry();
-    }
+            if (data != null) output.Write(data, 0, data.Length);
+            else
+            {
+                using var input = File.OpenRead(stored ? source! : dataFile!);
+                input.CopyTo(output, 1 << 20);
+            }
+        });
 
     void DeleteDataFile()
     {

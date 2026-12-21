@@ -15,7 +15,8 @@ Usage:
               [--dry-run] [--yes]
   AppRecipes uninstall [recipe.json] [--set Name=Value]... [--dry-run] [--yes]
   AppRecipes backup-saves [recipe.json] [--set Name=Value]... [--to <folder>] [--part <id>]
-  AppRecipes pack [recipe.json] [--payload <folder>] --out <setup.exe> [--separate-archive]
+  AppRecipes pack [recipe.json] [--payload <folder>] --out <setup.exe> [--compact]
+  AppRecipes convert <old setup.exe> --out <setup.exe>
   AppRecipes capture --clean <folder> --modded <folder> --out <new folder>
               [--name <name>] [--registry <key>]...
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
@@ -53,14 +54,20 @@ Without --to, we use the recipe's saveBackupFolder.
 --file gives a file that you downloaded yourself, for the download step
 with that file name. We check its SHA-256, and then do not download it.
 
-pack writes one setup file with this program, the recipe folder and the
-payload, without the recipe's private folder. Windows does not start a
-program file larger than 4 GB, so a larger setup becomes setup.exe and
-setup.zip with the same name, side by side. --separate-archive always
-writes the two files. Started without a recipe
-path, the setup file uses the recipe inside it. setup.exe --extract
-<new folder> unpacks the recipe and all files and checks them, without
-installing anything. Zip tools such as 7-Zip also open a setup file.
+pack writes a setup as three files with the same name: setup.exe, this
+program; setup.zip, the payload files that the recipe places as links;
+and setup.user.zip, the recipe folder and the payload files that the
+recipe copies, such as settings and saves. The recipe's private folder
+stays out. Packing onto an existing setup updates it: only new and
+changed files are written into setup.zip, and when its unused space
+passes a quarter, or with --compact, we write it again without that
+space. Started without a recipe path, setup.exe uses the recipe in its
+archives. setup.exe --extract <new folder> unpacks the recipe and all
+files and checks them, without installing anything. Zip tools such as
+7-Zip also open both archives.
+
+convert writes a setup of an older version, one file or setup.exe with
+setup.zip, as the three files of this version, without unpacking it.
 
 capture drafts a recipe and payload in a new folder from a clean folder,
 the same folder with mods, and registry keys. Values that look secret go
@@ -89,6 +96,7 @@ to the private folder, not into the recipe.";
             if (args.Length > 0 && args[0].Equals("update-tool", StringComparison.OrdinalIgnoreCase)) return UpdateTool(args);
             if (args.Length > 0 && args[0].Equals("draft-recording", StringComparison.OrdinalIgnoreCase)) return DraftRecording(args);
             if (args.Length > 0 && args[0].Equals("record", StringComparison.OrdinalIgnoreCase)) return Record(args);
+            if (args.Length > 0 && args[0].Equals("convert", StringComparison.OrdinalIgnoreCase)) return ConvertSetup(args);
             packed = Pack.OpenSelf();
             if (args.Length > 0 && args[0].Equals("agent", StringComparison.OrdinalIgnoreCase))
             {
@@ -176,6 +184,22 @@ to the private folder, not into the recipe.";
             throw new RecipeException("Usage: AppRecipes icon <program.exe> --out <icon.png>");
         ProgramIcon.Save(args[1], args[outIndex + 1]);
         Console.WriteLine($"Saved the icon of {args[1]} to {args[outIndex + 1]}.");
+        return 0;
+    }
+
+    /// <summary>The convert command: AppRecipes convert old-setup.exe --out setup.exe.</summary>
+    static int ConvertSetup(string[] args)
+    {
+        var outIndex = Array.FindIndex(args, a => a.Equals("--out", StringComparison.OrdinalIgnoreCase));
+        if (args.Length < 2 || outIndex < 0 || outIndex + 1 >= args.Length || outIndex == 1)
+            throw new RecipeException("Usage: AppRecipes convert <old setup.exe> --out <setup.exe>");
+        if (Pack.OpenSelf() is { } packed)
+        {
+            packed.Dispose();
+            throw new RecipeException("Run convert with the plain AppRecipes.exe, not with a packed setup.");
+        }
+        using var log = new Log(null, Log.ToConsole);
+        Pack.Convert(args[1], args[outIndex + 1], log);
         return 0;
     }
 
@@ -317,7 +341,7 @@ to the private folder, not into the recipe.";
                 if (packed != null) throw new RecipeException("Run pack with the plain AppRecipes.exe, not with a packed setup.");
                 if (arguments.Output == null) throw new RecipeException("Give the setup file to write with --out.");
                 using (var packLog = new Log(null, Log.ToConsole))
-                    Pack.Create(recipe, recipePath, PayloadFor(recipe, arguments), arguments.Output, arguments.SeparateArchive, packLog);
+                    Pack.Create(recipe, recipePath, PayloadFor(recipe, arguments), arguments.Output, arguments.Compact, packLog);
                 return 0;
             case Command.BackupSaves:
                 using (var backupLog = new Log(null, Log.ToConsole))
@@ -445,7 +469,7 @@ sealed class Arguments
     public string? BackupPart { get; private set; }
     public string? Output { get; private set; }
     public string? ExtractFolder { get; private set; }
-    public bool SeparateArchive { get; private set; }
+    public bool Compact { get; private set; }
     public string? Clean { get; private set; }
     public string? Modded { get; private set; }
     public string? Name { get; private set; }
@@ -513,7 +537,7 @@ sealed class Arguments
                 case "--part": result.BackupPart = Next(); break;
                 case "--out": result.Output = Next(); break;
                 case "--extract": result.ExtractFolder = Next(); break;
-                case "--separate-archive": result.SeparateArchive = true; break;
+                case "--compact": result.Compact = true; break;
                 case "--clean": result.Clean = Next(); break;
                 case "--modded": result.Modded = Next(); break;
                 case "--name": result.Name = Next(); break;

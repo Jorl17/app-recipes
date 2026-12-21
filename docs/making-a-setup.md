@@ -48,7 +48,7 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
    AppRecipes <recipe folder>\recipe.json --payload <payload folder> --dry-run
    ```
 
-6. **Pack the setup.** Above 4 GB, `pack` writes the program and a `.zip` with the same name side by side, because Windows does not start larger program files. Keep both files together.
+6. **Pack the setup.** `pack` writes three files with the same name: the program, `.zip` with the files the install links, and `.user.zip` with the recipe and the files the install copies, such as settings and saves. Keep the three files together. Packing again onto the same setup updates it in place and writes only what changed.
 
    ```
    AppRecipes pack <recipe folder>\recipe.json --payload <payload folder> --out "<folder>\<Name> setup.exe"

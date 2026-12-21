@@ -6,74 +6,84 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
-using ICSharpCode.SharpZipLib.Zip;
 
 namespace AppRecipes;
 
 /// <summary>
-/// A packed setup is this program and a zip archive, in one of two forms.
+/// A packed setup is three files with the same name, next to each other:
 ///
-/// - One file: the program, then the archive. Windows loads only the
-///   program part when it starts the file. As in self-extracting archives,
-///   the positions inside the archive count from the start of the file, so
-///   zip tools such as 7-Zip, Windows tar and Python open the setup file as
-///   a zip archive without running it.
-/// - Two files: setup.exe, the plain program, and setup.zip next to it with
-///   the same name. Windows does not start a program file larger than 4 GB,
-///   so we use this form when one file could reach that size.
+/// - "Name setup.exe": this program, with the icon of the recipe.
+/// - "Name setup.zip": the data archive. It has the payload files that the
+///   recipe places as links, which an install never changes, such as game
+///   files and mods, with "manifest.txt" and "README.txt".
+/// - "Name setup.user.zip": the user archive. It has the recipe folder under
+///   "recipe/", the payload files that the recipe copies, such as settings
+///   and saves, and "user-manifest.txt".
 ///
-/// In both forms, the archive comment is 32 bytes: the offset and length of
-/// the archive in its file and a marker, so the program finds the archive.
+/// Each manifest has the SHA-256 of every other entry of its archive. Each
+/// archive ends with our 32 bytes as its zip comment: where the archive
+/// starts in its file, its length and a marker.
 ///
-/// The archive contains the recipe folder under "recipe/", with the recipe
-/// itself as "recipe/recipe.json", the payload under "payload/", and
-/// "manifest.txt" with the SHA-256 of every other entry. We leave out the
-/// recipe's "private" folder and log files.
+/// Packing onto an existing setup updates it. We write the program and the
+/// user archive again, because they are small, and update the data archive
+/// in place: new and changed files go after its end, followed by a new
+/// central directory that leaves out the files that are gone or replaced.
+/// Their bytes stay in the archive as unused space. When the unused space
+/// passes a quarter of the archive and 16 MB, or with --compact, we copy the
+/// entries in use into a new archive. An update only writes after the old end of the
+/// archive, and we keep the old length in "Name setup.zip.update" while it
+/// runs. When it fails, we cut the archive back to that length, and the next
+/// pack does the same after an update that was killed.
+///
+/// Setups packed before version 0.3 have one archive, with the marker
+/// APPRECIPES-PACK1: the program followed by the archive in one file, or the
+/// program and the archive as "Name setup.zip". We still read them, and the
+/// convert command writes them as three files.
 /// </summary>
 static class Pack
 {
-    const string Marker = "APPRECIPES-PACK1";
-
-    /// <summary>Windows does not start a program file of 4 GiB or more. We stay well below it, counting the files before compression.</summary>
-    const long SingleFileLimit = 4_000_000_000;
+    const string OldMarker = "APPRECIPES-PACK1";
+    const string Marker = "APPRECIPES-PACK2";
     const int TrailerLength = 32;
-    const int EndRecordLength = 22;
-    const uint EndRecordSignature = 0x06054b50;
+    const double CompactShare = 0.25;
+    const long CompactMinimum = 16L << 20;
     public const string ManifestName = "manifest.txt";
+    public const string UserManifestName = "user-manifest.txt";
     public const string ReadmeName = "README.txt";
 
     /// <summary>
-    /// The text file at the top of every setup archive. Anyone who opens the
-    /// setup file with a zip tool sees it first, so the setup explains how to
-    /// get its files out, even without this program or its repository.
+    /// The text file at the top of the data archive. Anyone who opens the
+    /// setup with a zip tool sees it first, so the setup explains how to get
+    /// its files out, even without this program or its repository.
     /// </summary>
     static string Readme(Recipe recipe) => $@"{recipe.Name}
 
-This is the archive of an {ProductInfo.Name} setup. A small setup is one
-Windows program file that contains this archive. A large setup is a
-program file, setup.exe, next to a .zip file with the same name, which
-is this archive. Running the program installs the files with the steps
-in recipe\recipe.json. You can also get the files out without
-installing anything.
+This is the data archive of an {ProductInfo.Name} setup. A setup is three
+files with the same name: the program (setup.exe), this archive
+(setup.zip) with the files that the install places and never changes,
+and the user archive (setup.user.zip) with the recipe and the files that
+the install copies, such as settings and saves. Running the program
+installs the files with the steps in recipe\recipe.json. You can also
+get the files out without installing anything.
 
 Getting the files out
 - With the setup: run  setup.exe --extract <new folder>  in a command
-  prompt. It unpacks everything into the new folder and checks every
-  file against manifest.txt. It installs nothing.
-- Without running the setup: open the .zip file, or the single setup
-  file, with any zip tool. For example, open it in 7-Zip (rename a
-  single setup file to .zip first), or run
-  tar -xf <file> -C <folder>  with the tar.exe that comes with
-  Windows 10 and later.
+  prompt. It unpacks both archives into the new folder and checks every
+  file against manifest.txt and user-manifest.txt. It installs nothing.
+- Without running the setup: open both .zip files with any zip tool,
+  for example 7-Zip, or run  tar -xf <file> -C <folder>  for each with
+  the tar.exe that comes with Windows 10 and later.
 
 What is inside
-- recipe\recipe.json: the recipe, in plain text (JSON). Its ""steps"" say
-  where each folder of the payload goes. {{Payload}} means the payload
-  folder of this archive, and the ""variables"" give the other folders.
+- recipe\recipe.json, in the user archive: the recipe, in plain text
+  (JSON). Its ""steps"" say where each folder of the payload goes.
+  {{Payload}} means the payload folder, and the ""variables"" give the
+  other folders.
 - recipe\: other files of the recipe, such as scripts.
-- payload\: the files that the install places.
-- manifest.txt: the SHA-256 of every file, one per line. Check a file
-  with  certutil -hashfile <file> SHA256  in a command prompt.
+- payload\: the files that the install places, in both archives.
+- manifest.txt and user-manifest.txt: the SHA-256 of every file of each
+  archive, one per line. Check a file with
+  certutil -hashfile <file> SHA256  in a command prompt.
 - README.txt: this file.
 
 Installing by hand
@@ -85,24 +95,88 @@ install.
 Packed on {DateTime.Now:yyyy-MM-dd}.
 ";
 
-    /// <summary>Files that are compressed already. Compressing them again takes time and saves almost nothing.</summary>
+    public static string DataArchive(string program) => Path.ChangeExtension(program, ".zip");
+    public static string UserArchive(string program) => Path.ChangeExtension(program, ".user.zip");
+
     /// <summary>
     /// Write a packed setup for the recipe and its payload to the output
-    /// path, which must end in .exe. When one file could reach 4 GB, or when
-    /// separateArchive is true, we write the archive next to it as a .zip
-    /// file with the same name.
+    /// path, which must end in .exe, with its two archives next to it. When
+    /// the setup exists, we update it.
     /// </summary>
-    public static void Create(Recipe recipe, string recipePath, string payload, string output, bool separateArchive, Log log)
+    public static void Create(Recipe recipe, string recipePath, string payload, string output, bool compact, Log log)
     {
         output = Path.GetFullPath(output);
         if (!output.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw new RecipeException($"The setup file must end in .exe: {output}");
-        var archivePath = SiblingArchive(output);
-        if (File.Exists(output) || Directory.Exists(output)) throw new RecipeException($"{output} already exists.");
-        if (File.Exists(archivePath) || Directory.Exists(archivePath)) throw new RecipeException($"{archivePath} already exists.");
         if (!Directory.Exists(payload)) throw new RecipeException($"The payload folder {payload} does not exist.");
         if (PathSafety.IsInside(output, recipe.RecipeDirectory) || PathSafety.IsInside(output, payload))
             throw new RecipeException("The packed setup must not be inside the recipe or the payload folder.");
+        var dataPath = DataArchive(output);
+        var userPath = UserArchive(output);
+        if (File.Exists(dataPath)) RecoverUpdate(dataPath, log);
+        var update = File.Exists(dataPath);
+        if (update ? ReadTrailer(dataPath)?.Marker != Marker : File.Exists(output) || File.Exists(userPath))
+            throw new RecipeException($"{output} or an archive next to it already exists, and it is not a setup that we can update. " +
+                "Convert a setup of an older version with the convert command, or choose another name.");
+        foreach (var path in new[] { output, dataPath, userPath })
+            if (Directory.Exists(path)) throw new RecipeException($"{path} is a folder.");
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
 
+        var plainProgram = ThisProgram.FilePath();
+        if (ReadTrailer(plainProgram) != null) throw new RecipeException("Run pack with the plain AppRecipes.exe, not with a packed setup.");
+        var entries = Entries(recipe, recipePath, payload);
+        var copied = CopiedFolders(recipe);
+        var userEntries = entries.Where(e => IsUserEntry(e.Name, copied)).ToList();
+        var dataEntries = entries.Where(e => !IsUserEntry(e.Name, copied)).ToList();
+        log.Info($"Packing {entries.Count:N0} files ({entries.Sum(e => new FileInfo(e.File).Length) / 1048576.0:N0} MB): " +
+            $"{dataEntries.Count:N0} into {dataPath} and {userEntries.Count:N0} into {userPath}");
+
+        if (update) UpdateDataArchive(dataPath, dataEntries, recipe, compact, log);
+        else WriteNewFile(dataPath, stream => WriteArchive(stream, dataEntries, Readme(recipe), ManifestName, log));
+        ReplaceFile(userPath, stream => WriteArchive(stream, userEntries, null, UserManifestName, log));
+        WriteProgram(recipe.IconPath, output);
+        log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1024:N0} KB), {dataPath} ({new FileInfo(dataPath).Length / 1048576.0:N0} MB) " +
+            $"and {userPath} ({new FileInfo(userPath).Length / 1048576.0:N1} MB)");
+    }
+
+    /// <summary>
+    /// Write a setup of an older version, with one archive, as the three files
+    /// of a setup of this version. We copy the compressed data of each entry
+    /// as it is, and the program is this one, with the icon of the recipe.
+    /// </summary>
+    public static void Convert(string oldSetup, string output, Log log)
+    {
+        oldSetup = Path.GetFullPath(oldSetup);
+        output = Path.GetFullPath(output);
+        if (!output.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw new RecipeException($"The setup file must end in .exe: {output}");
+        var dataPath = DataArchive(output);
+        var userPath = UserArchive(output);
+        foreach (var path in new[] { output, dataPath, userPath })
+            if (File.Exists(path) || Directory.Exists(path)) throw new RecipeException($"{path} already exists.");
+        var (archiveFile, start) = OldArchive(oldSetup)
+            ?? throw new RecipeException($"{oldSetup} is not a setup of an older version, with one archive.");
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+
+        using var packed = new PackedSetup(new[] { new SetupArchive(archiveFile, ManifestName) });
+        var recipe = Recipe.Load(packed.RecipePath);
+        var copied = CopiedFolders(recipe);
+        using var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var zip = new ArchiveWindow(file, start, leaveOpen: true);
+        var (entries, _) = ZipDirectory.Read(zip);
+        var hashes = ReadManifest(zip, entries, ManifestName);
+        var files = entries.Where(e => e.Name != ManifestName && e.Name != ReadmeName && !e.Name.EndsWith("/", StringComparison.Ordinal)).ToList();
+        var userEntries = files.Where(e => IsUserEntry(e.Name, copied)).ToList();
+        var dataEntries = files.Where(e => !IsUserEntry(e.Name, copied)).ToList();
+        log.Info($"Converting {files.Count:N0} files: {dataEntries.Count:N0} into {dataPath} and {userEntries.Count:N0} into {userPath}");
+
+        WriteNewFile(dataPath, stream => CopyArchive(zip, dataEntries, hashes, stream, Readme(recipe), ManifestName, log));
+        WriteNewFile(userPath, stream => CopyArchive(zip, userEntries, hashes, stream, null, UserManifestName, log));
+        WriteProgram(recipe.IconPath, output);
+        log.Change($"Converted setup: {output}, {dataPath} ({new FileInfo(dataPath).Length / 1048576.0:N0} MB) and {userPath}");
+    }
+
+    /// <summary>The recipe folder and the payload, as archive entry names with their files.</summary>
+    static List<(string Name, string File)> Entries(Recipe recipe, string recipePath, string payload)
+    {
         var entries = new List<(string Name, string File)> { ("recipe/recipe.json", recipePath) };
         foreach (var file in PathSafety.FilesWithoutFollowingLinks(recipe.RecipeDirectory))
         {
@@ -117,54 +191,49 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         }
         foreach (var file in PathSafety.FilesWithoutFollowingLinks(payload))
             entries.Add(("payload/" + file.Substring(payload.TrimEnd('\\').Length + 1).Replace('\\', '/'), file));
+        return entries;
+    }
 
-        var plainProgram = ThisProgram.FilePath();
-        if (ReadTrailer(plainProgram) != null) throw new RecipeException("Run pack with the plain AppRecipes.exe, not with a packed setup.");
-        // A setup shows the icon of its recipe in Explorer, so we change the
-        // icon in a copy of the program.
-        var program = plainProgram;
-        if (recipe.IconPath != null)
-        {
-            program = output + ".program.partial";
-            File.Copy(plainProgram, program, overwrite: true);
-            ProgramIcon.Replace(program, recipe.IconPath);
-        }
+    /// <summary>
+    /// The payload folders whose files the recipe copies, such as "saves/":
+    /// the folders of the files steps with "mode": "copy". Their files change
+    /// often, so they go into the user archive.
+    /// </summary>
+    static List<string> CopiedFolders(Recipe recipe)
+    {
+        const string PayloadVariable = "{Payload}";
+        return recipe.Steps.OfType<FilesStep>()
+            .Where(step => step.Mode == PlaceMode.Copy && step.From.StartsWith(PayloadVariable, StringComparison.OrdinalIgnoreCase))
+            .Select(step => step.From.Substring(PayloadVariable.Length).Trim('\\').Replace('\\', '/'))
+            .Select(folder => folder.Length == 0 ? "" : folder + "/")
+            .ToList();
+    }
+
+    static bool IsUserEntry(string name, List<string> copiedFolders) =>
+        name.StartsWith("recipe/", StringComparison.Ordinal)
+        || (name.StartsWith("payload/", StringComparison.Ordinal)
+            && copiedFolders.Any(folder => name.Substring("payload/".Length).StartsWith(folder, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Write this program to the output path, with the icon of the recipe when it has one.</summary>
+    static void WriteProgram(string? iconPath, string output)
+    {
+        var temporary = output + ".program.partial";
+        if (File.Exists(temporary)) NativeFiles.DeleteLink(temporary);
+        File.Copy(ThisProgram.FilePath(), temporary);
         try
         {
-            var totalBytes = entries.Sum(e => new FileInfo(e.File).Length);
-            var separate = separateArchive || new FileInfo(program).Length + totalBytes >= SingleFileLimit;
-            log.Info($"Packing {entries.Count:N0} files ({totalBytes / 1048576.0:N0} MB) into {(separate ? archivePath : output)}");
-            if (separate)
-            {
-                WriteFile(archivePath, stream => WriteArchive(stream, entries, recipe, log));
-                WriteFile(output, stream =>
-                {
-                    using var programStream = File.OpenRead(program);
-                    programStream.CopyTo(stream);
-                });
-                log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1024:N0} KB) and {archivePath} ({new FileInfo(archivePath).Length / 1048576.0:N0} MB)");
-            }
-            else
-            {
-                WriteFile(output, stream =>
-                {
-                    using (var programStream = File.OpenRead(program)) programStream.CopyTo(stream);
-                    WriteArchive(stream, entries, recipe, log);
-                });
-                log.Change($"Packed setup: {output} ({new FileInfo(output).Length / 1048576.0:N0} MB)");
-            }
+            if (iconPath != null) ProgramIcon.Replace(temporary, iconPath);
+            if (File.Exists(output)) NativeFiles.DeleteLink(output);
+            File.Move(temporary, output);
         }
         finally
         {
-            if (program != plainProgram && File.Exists(program)) NativeFiles.DeleteLink(program);
+            if (File.Exists(temporary)) NativeFiles.DeleteLink(temporary);
         }
     }
 
-    /// <summary>Return the path of the archive that belongs next to a setup program: the same name with .zip.</summary>
-    public static string SiblingArchive(string program) => Path.ChangeExtension(program, ".zip");
-
-    /// <summary>Write a file through a temporary .partial file, which we delete when writing fails.</summary>
-    static void WriteFile(string path, Action<FileStream> write)
+    /// <summary>Write a new file through a temporary .partial file, which we delete when writing fails.</summary>
+    static void WriteNewFile(string path, Action<FileStream> write)
     {
         var temporary = path + ".partial";
         if (File.Exists(temporary)) throw new RecipeException($"{temporary} already exists, probably from a pack that stopped. Delete it first.");
@@ -180,77 +249,241 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         }
     }
 
-    /// <summary>
-    /// Write the zip archive from the current position of the stream, and our
-    /// 32 bytes as its comment. We compress the files in parallel, on every
-    /// processor core, and SharpZipLib writes the compressed data in order.
-    /// The offsets in the archive count from its start.
-    /// </summary>
-    static void WriteArchive(FileStream stream, List<(string Name, string File)> entries, Recipe recipe, Log log)
+    /// <summary>Write a file through a temporary .partial file, then put it in place of the old one.</summary>
+    static void ReplaceFile(string path, Action<FileStream> write)
     {
-        var zipStart = stream.Position;
-        var manifest = new StringBuilder();
-        var workFolder = stream.Name + ".work";
-        var progress = new DataProgress(entries.Sum(e => new FileInfo(e.File).Length), log);
-        using (var window = new ArchiveWindow(stream, zipStart, leaveOpen: true))
-        using (var zip = new ZipOutputStream(window) { IsStreamOwner = false, UseZip64 = UseZip64.Dynamic })
+        var temporary = path + ".partial";
+        if (File.Exists(temporary)) NativeFiles.DeleteLink(temporary);
+        try
         {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.ReadWrite)) write(stream);
+            if (File.Exists(path)) NativeFiles.DeleteLink(path);
+            File.Move(temporary, path);
+        }
+        catch
+        {
+            if (File.Exists(temporary)) NativeFiles.DeleteLink(temporary);
+            throw;
+        }
+    }
+
+    /// <summary>A folder on this PC for compressed data that waits to be written, also when the setup goes to a network share.</summary>
+    static string NewWorkFolder() => Path.Combine(Path.GetTempPath(), "AppRecipes-pack-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+
+    /// <summary>
+    /// Write a new archive from the start of the stream: the files, README.txt
+    /// when given, the manifest and our comment. We compress the files in
+    /// parallel, on every processor core, and write them in order.
+    /// </summary>
+    static void WriteArchive(FileStream stream, List<(string Name, string File)> entries, string? readme, string manifestName, Log log)
+    {
+        var manifest = new StringBuilder();
+        var zip = new ZipWriter(stream);
+        WriteFiles(zip, entries, manifest, log);
+        Finish(zip, stream, manifest, readme, manifestName);
+    }
+
+    static void WriteFiles(ZipWriter zip, List<(string Name, string File)> entries, StringBuilder manifest, Log log)
+    {
+        var workFolder = NewWorkFolder();
+        var progress = new DataProgress(entries.Sum(e => new FileInfo(e.File).Length), log);
+        try
+        {
+            foreach (var packed in PackedFile.InParallel(entries, workFolder))
+            {
+                using (packed) packed.WriteTo(zip);
+                manifest.AppendLine($"{packed.Sha256}  {packed.Name}");
+                progress.Add(packed.Size);
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(workFolder)) NativeFiles.DeleteOwnFolder(workFolder);
+        }
+    }
+
+    /// <summary>Write README.txt when given, the manifest, the central directory and our comment.</summary>
+    static void Finish(ZipWriter zip, Stream stream, StringBuilder manifest, string? readme, string manifestName)
+    {
+        if (readme != null)
+        {
+            var readmeEntry = PackedFile.FromBytes(ReadmeName, Encoding.UTF8.GetBytes(readme.Replace("\n", "\r\n")));
+            readmeEntry.WriteTo(zip);
+            manifest.AppendLine($"{readmeEntry.Sha256}  {ReadmeName}");
+        }
+        PackedFile.FromBytes(manifestName, new UTF8Encoding(false).GetBytes(manifest.ToString())).WriteTo(zip);
+        zip.Finish(TrailerLength, length => Trailer(0, length - TrailerLength, Marker));
+    }
+
+    /// <summary>Copy entries of an archive, with their compressed data as it is, into a new archive with its manifest.</summary>
+    static void CopyArchive(Stream source, List<ZipDirectoryEntry> entries, Dictionary<string, string> hashes, FileStream stream,
+        string? readme, string manifestName, Log log)
+    {
+        var manifest = new StringBuilder();
+        var zip = new ZipWriter(stream);
+        var progress = new DataProgress(entries.Sum(e => e.CompressedSize), log);
+        foreach (var entry in entries)
+        {
+            if (!hashes.TryGetValue(entry.Name, out var hash)) throw new RecipeException($"{entry.Name} is not in the manifest. The setup file is damaged.");
+            zip.Add(entry.Name, entry.Crc, entry.Size, entry.CompressedSize, entry.Deflated, entry.Time, output => entry.CopyDataTo(source, output));
+            manifest.AppendLine($"{hash}  {entry.Name}");
+            progress.Add(entry.CompressedSize);
+        }
+        Finish(zip, stream, manifest, readme, manifestName);
+    }
+
+    /// <summary>
+    /// Update the data archive in place: keep the entries whose file is
+    /// unchanged, add the new and changed files after the end of the archive,
+    /// then write a new central directory and our comment.
+    /// </summary>
+    static void UpdateDataArchive(string path, List<(string Name, string File)> entries, Recipe recipe, bool compact, Log log)
+    {
+        var kept = new List<ZipDirectoryEntry>();
+        var added = new List<(string Name, string File)>();
+        var manifest = new StringBuilder();
+        int removed;
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+        {
+            var (old, _) = ZipDirectory.Read(stream);
+            var hashes = ReadManifest(stream, old, ManifestName);
+            var byName = old.ToDictionary(e => e.Name, StringComparer.Ordinal);
+            foreach (var (name, file) in entries)
+            {
+                if (byName.TryGetValue(name, out var entry) && hashes.TryGetValue(name, out var hash)
+                    && entry.Size == new FileInfo(file).Length && HashFile(file) == hash)
+                {
+                    kept.Add(entry);
+                    manifest.AppendLine($"{hash}  {name}");
+                }
+                else added.Add((name, file));
+            }
+            var wanted = new HashSet<string>(entries.Select(e => e.Name), StringComparer.Ordinal);
+            removed = old.Count(e => e.Name != ManifestName && e.Name != ReadmeName && !wanted.Contains(e.Name));
+            if (added.Count == 0 && removed == 0 && !compact)
+            {
+                log.Skip($"{path}: every file is unchanged");
+                return;
+            }
+
+            log.Info($"Updating {path} in place: {kept.Count:N0} files unchanged, {added.Count:N0} new or changed, {removed:N0} removed");
+            var oldLength = stream.Length;
+            File.WriteAllText(UpdateMarkerPath(path), oldLength.ToString(System.Globalization.CultureInfo.InvariantCulture));
             try
             {
-                foreach (var packed in PackedFile.InParallel(entries, workFolder))
-                {
-                    using (packed) packed.WriteTo(zip);
-                    manifest.AppendLine($"{packed.Sha256}  {packed.Name}");
-                    progress.Add(packed.Size);
-                }
-                var readme = Encoding.UTF8.GetBytes(Readme(recipe).Replace("\n", "\r\n"));
-                var readmeEntry = PackedFile.FromBytes(ReadmeName, readme);
-                readmeEntry.WriteTo(zip);
-                manifest.AppendLine($"{readmeEntry.Sha256}  {ReadmeName}");
-                PackedFile.FromBytes(ManifestName, new UTF8Encoding(false).GetBytes(manifest.ToString())).WriteTo(zip);
-                zip.Finish();
+                stream.Position = oldLength;
+                var zip = new ZipWriter(stream);
+                foreach (var entry in kept) zip.Keep(entry);
+                WriteFiles(zip, added, manifest, log);
+                Finish(zip, stream, manifest, Readme(recipe), ManifestName);
+            }
+            catch
+            {
+                stream.SetLength(oldLength);
+                stream.Flush();
+                throw;
             }
             finally
             {
-                if (Directory.Exists(workFolder)) NativeFiles.DeleteOwnFolder(workFolder);
+                File.Delete(UpdateMarkerPath(path));
             }
         }
-        var zipLength = stream.Length - zipStart;
-        // The end of central directory record is the last 22 bytes of an
-        // archive without a comment. Its last two bytes are the length of the
-        // comment, which becomes our 32 bytes.
-        stream.Seek(-EndRecordLength, SeekOrigin.End);
-        var reader = new BinaryReader(stream);
-        if (reader.ReadUInt32() != EndRecordSignature) throw new RecipeException("The zip archive does not end as expected.");
-        stream.Seek(-2, SeekOrigin.End);
-        var trailer = new BinaryWriter(stream);
-        trailer.Write((ushort)TrailerLength);
-        trailer.Write(zipStart);
-        trailer.Write(zipLength);
-        trailer.Write(Encoding.ASCII.GetBytes(Marker));
-        trailer.Flush();
+
+        var (now, directoryStart) = ReadDirectory(path);
+        var unused = directoryStart - now.Sum(e => e.StoredLength);
+        if (compact || (unused > directoryStart * CompactShare && unused > CompactMinimum))
+        {
+            log.Info($"{path} has {unused / 1048576.0:N0} MB of unused space; copying the entries in use into a new archive");
+            ReplaceFile(path, stream =>
+            {
+                using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var hashes = ReadManifest(source, now, ManifestName);
+                CopyArchive(source, now.Where(e => e.Name != ManifestName && e.Name != ReadmeName).ToList(), hashes, stream, Readme(recipe), ManifestName, log);
+            });
+        }
     }
 
-    /// <summary>Return where the archive starts in a setup file or in the .zip file next to it.</summary>
+    static (List<ZipDirectoryEntry> Entries, long DirectoryStart) ReadDirectory(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return ZipDirectory.Read(stream);
+    }
+
+    static string UpdateMarkerPath(string archive) => archive + ".update";
+
+    /// <summary>After an update that was killed, cut the archive back to the length it had before the update.</summary>
+    static void RecoverUpdate(string path, Log log)
+    {
+        var marker = UpdateMarkerPath(path);
+        if (!File.Exists(marker)) return;
+        var length = long.Parse(File.ReadAllText(marker).Trim(), System.Globalization.CultureInfo.InvariantCulture);
+        using (var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            if (stream.Length > length) stream.SetLength(length);
+        File.Delete(marker);
+        log.Info($"{path}: an earlier update did not finish, so we cut the archive back to its {length:N0} bytes from before it");
+    }
+
+    /// <summary>Read a manifest of an archive: the SHA-256 of each entry, by entry name.</summary>
+    static Dictionary<string, string> ReadManifest(Stream zip, List<ZipDirectoryEntry> entries, string manifestName)
+    {
+        var entry = entries.FirstOrDefault(e => e.Name == manifestName)
+            ?? throw new RecipeException($"The setup has no {manifestName}. The setup file is damaged.");
+        var compressed = new MemoryStream();
+        entry.CopyDataTo(zip, compressed);
+        compressed.Position = 0;
+        using var data = entry.Deflated ? (Stream)new DeflateStream(compressed, CompressionMode.Decompress) : compressed;
+        return PackedSetup.ParseManifest(new StreamReader(data, Encoding.UTF8));
+    }
+
+    static string HashFile(string file)
+    {
+        using var input = File.OpenRead(file);
+        return CopyAndHash(input, Stream.Null);
+    }
+
+    static byte[] Trailer(long start, long length, string marker)
+    {
+        var bytes = new byte[TrailerLength];
+        BitConverter.GetBytes(start).CopyTo(bytes, 0);
+        BitConverter.GetBytes(length).CopyTo(bytes, 8);
+        Encoding.ASCII.GetBytes(marker).CopyTo(bytes, 16);
+        return bytes;
+    }
+
+    /// <summary>Return where the archive starts in a setup file or in an archive file.</summary>
     public static long ArchiveStart(string path) => ReadTrailer(path)?.Start ?? throw new RecipeException($"{path} is not a setup archive.");
 
-    /// <summary>Return the length of the program part of a file: all of a plain program, or the part before the archive of a packed setup.</summary>
-    public static long ProgramLength(string path) => ReadTrailer(path)?.Start ?? new FileInfo(path).Length;
+    /// <summary>Return the length of the program part of a file: all of a plain program, or the part before the archive of a one-file setup of an older version.</summary>
+    public static long ProgramLength(string path) => ReadTrailer(path) is { Marker: OldMarker } trailer ? trailer.Start : new FileInfo(path).Length;
+
+    /// <summary>Return the packed setup of this program, or null when it is a plain program.</summary>
+    public static PackedSetup? OpenSelf() => Open(ThisProgram.FilePath());
 
     /// <summary>
-    /// Return the packed setup of this program: the archive in its own file,
-    /// or the .zip file with the same name next to it. Returns null when
-    /// there is neither.
+    /// Return the packed setup of a setup program: its two archives next to
+    /// it, or the one archive of a setup of an older version. Returns null when
+    /// there is none.
     /// </summary>
-    public static PackedSetup? OpenSelf()
+    public static PackedSetup? Open(string program)
     {
-        var program = ThisProgram.FilePath();
-        if (ReadTrailer(program) != null) return new PackedSetup(program);
-        var sibling = SiblingArchive(program);
-        return File.Exists(sibling) && ReadTrailer(sibling) != null ? new PackedSetup(sibling) : null;
+        if (OldArchive(program) is { } old) return new PackedSetup(new[] { new SetupArchive(old.File, ManifestName) });
+        var data = DataArchive(program);
+        var user = UserArchive(program);
+        if (File.Exists(data) && ReadTrailer(data)?.Marker == Marker && File.Exists(user) && ReadTrailer(user)?.Marker == Marker)
+            return new PackedSetup(new[] { new SetupArchive(user, UserManifestName), new SetupArchive(data, ManifestName) });
+        return null;
     }
 
-    static (long Start, long Length)? ReadTrailer(string path)
+    /// <summary>The archive of a setup of an older version: in the program file itself, or in the .zip file next to it.</summary>
+    static (string File, long Start)? OldArchive(string program)
+    {
+        if (ReadTrailer(program) is { Marker: OldMarker } inside) return (program, inside.Start);
+        var sibling = DataArchive(program);
+        if (File.Exists(sibling) && ReadTrailer(sibling) is { Marker: OldMarker } beside) return (sibling, beside.Start);
+        return null;
+    }
+
+    static (long Start, long Length, string Marker)? ReadTrailer(string path)
     {
         using var stream = File.OpenRead(path);
         if (stream.Length < TrailerLength) return null;
@@ -259,10 +492,10 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
         var start = reader.ReadInt64();
         var length = reader.ReadInt64();
         var marker = Encoding.ASCII.GetString(reader.ReadBytes(16));
-        if (marker != Marker) return null;
+        if (marker != Marker && marker != OldMarker) return null;
         if (start < 0 || length <= 0 || start + length + TrailerLength != stream.Length)
             throw new RecipeException($"{path} has a damaged setup trailer.");
-        return (start, length);
+        return (start, length, marker);
     }
 
     /// <summary>Copy a stream and return the SHA-256 of what we copied, as upper-case hex.</summary>
@@ -281,6 +514,19 @@ Packed on {DateTime.Now:yyyy-MM-dd}.
     }
 }
 
+/// <summary>One archive of a packed setup, with the name of its manifest.</summary>
+sealed class SetupArchive
+{
+    public SetupArchive(string file, string manifestName)
+    {
+        File = file;
+        ManifestName = manifestName;
+    }
+
+    public string File { get; }
+    public string ManifestName { get; }
+}
+
 /// <summary>
 /// The contents of a packed setup, unpacked into a folder of its own in
 /// %LOCALAPPDATA%\AppRecipes\unpack. We first unpack only the recipe, so
@@ -297,8 +543,8 @@ sealed class PackedSetup : IDisposable
 {
     const string LockName = ".lock";
 
-    /// <summary>The file with the archive: the setup program itself, or the .zip file next to it.</summary>
-    readonly string archiveFile;
+    /// <summary>The archives of the setup: the user archive and the data archive, or the one archive of an older version.</summary>
+    readonly IReadOnlyList<SetupArchive> archives;
     readonly FileStream folderLock;
     bool payloadReady;
 
@@ -343,9 +589,9 @@ sealed class PackedSetup : IDisposable
         }
     }
 
-    public PackedSetup(string archiveFile)
+    public PackedSetup(IReadOnlyList<SetupArchive> archives)
     {
-        this.archiveFile = archiveFile;
+        this.archives = archives;
         Folder = Path.Combine(InstallRecord.StateDirectory, "unpack", $"{DateTime.Now:yyyyMMdd_HHmmss}_{System.Diagnostics.Process.GetCurrentProcess().Id}");
         if (Directory.Exists(Folder)) throw new RecipeException($"{Folder} already exists.");
         if (PathSafety.HasLinkInAncestors(Path.GetDirectoryName(Folder)!))
@@ -368,18 +614,18 @@ sealed class PackedSetup : IDisposable
     public string PayloadDirectory => Path.Combine(Folder, "payload");
 
     /// <summary>Return the size of the payload before compression, read from the archive without unpacking it.</summary>
-    public long PayloadBytes()
+    public long PayloadBytes() => archives.Sum(setupArchive =>
     {
-        using var archive = OpenArchive();
+        using var archive = OpenArchive(setupArchive);
         return archive.Entries.Where(e => e.FullName.StartsWith("payload/", StringComparison.Ordinal)).Sum(e => e.Length);
-    }
+    });
 
-    /// <summary>Open the archive for reading, through a view that starts where the archive starts in its file.</summary>
-    System.IO.Compression.ZipArchive OpenArchive()
+    /// <summary>Open an archive for reading, through a view that starts where the archive starts in its file.</summary>
+    static ZipArchive OpenArchive(SetupArchive setupArchive)
     {
-        var start = Pack.ArchiveStart(archiveFile);
-        var file = new FileStream(archiveFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return new System.IO.Compression.ZipArchive(new ArchiveWindow(file, start), System.IO.Compression.ZipArchiveMode.Read);
+        var start = Pack.ArchiveStart(setupArchive.File);
+        var file = new FileStream(setupArchive.File, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return new ZipArchive(new ArchiveWindow(file, start), ZipArchiveMode.Read);
     }
 
     public bool PayloadReady => payloadReady;
@@ -413,8 +659,11 @@ sealed class PackedSetup : IDisposable
         Directory.CreateDirectory(folder);
         log.Info($"Extracting to {folder}");
         var count = Extract("", folder, log, null, CancellationToken.None);
-        using (var archive = OpenArchive())
-            archive.GetEntry(Pack.ManifestName)!.ExtractToFile(Path.Combine(folder, Pack.ManifestName));
+        foreach (var setupArchive in archives)
+        {
+            using var archive = OpenArchive(setupArchive);
+            archive.GetEntry(setupArchive.ManifestName)!.ExtractToFile(Path.Combine(folder, setupArchive.ManifestName));
+        }
         log.Change($"Extracted and checked {count:N0} files. Nothing was installed.");
     }
 
@@ -433,19 +682,39 @@ sealed class PackedSetup : IDisposable
 
     int ExtractUnchecked(string prefix, string root, Log? log, Action<int, int>? progress, CancellationToken cancel)
     {
-        using var archive = OpenArchive();
-        var expected = ReadManifest(archive);
-        var entries = archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal)
-            && !e.FullName.EndsWith("/", StringComparison.Ordinal) && e.FullName != Pack.ManifestName).ToList();
-        var missing = expected.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).Except(entries.Select(e => e.FullName)).FirstOrDefault();
-        if (missing != null) throw new RecipeException($"{missing} is in the manifest but not in the setup. The setup file is damaged.");
+        var opened = archives.Select(OpenArchive).ToList();
+        try
+        {
+            var work = new List<(ZipArchiveEntry Entry, string Hash)>();
+            foreach (var (setupArchive, archive) in archives.Zip(opened, (a, b) => (a, b)))
+            {
+                var expected = ReadManifest(archive, setupArchive.ManifestName);
+                var entries = archive.Entries.Where(e => e.FullName.StartsWith(prefix, StringComparison.Ordinal)
+                    && !e.FullName.EndsWith("/", StringComparison.Ordinal) && e.FullName != setupArchive.ManifestName).ToList();
+                var missing = expected.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).Except(entries.Select(e => e.FullName)).FirstOrDefault();
+                if (missing != null) throw new RecipeException($"{missing} is in the manifest but not in the setup. The setup file is damaged.");
+                foreach (var entry in entries)
+                {
+                    if (!expected.TryGetValue(entry.FullName, out var hash))
+                        throw new RecipeException($"{entry.FullName} is in the setup but not in its manifest. The setup file is damaged.");
+                    work.Add((entry, hash));
+                }
+            }
+            return ExtractEntries(work, root, log, progress, cancel);
+        }
+        finally
+        {
+            foreach (var archive in opened) archive.Dispose();
+        }
+    }
+
+    static int ExtractEntries(List<(ZipArchiveEntry Entry, string Hash)> work, string root, Log? log, Action<int, int>? progress, CancellationToken cancel)
+    {
         var done = 0;
-        var data = new DataProgress(entries.Sum(e => e.Length), log);
-        foreach (var entry in entries)
+        var data = new DataProgress(work.Sum(w => w.Entry.Length), log);
+        foreach (var (entry, hash) in work)
         {
             cancel.ThrowIfCancellationRequested();
-            if (!expected.TryGetValue(entry.FullName, out var hash))
-                throw new RecipeException($"{entry.FullName} is in the setup but not in its manifest. The setup file is damaged.");
             var target = PathSafety.ArchiveEntryPath(root, entry.FullName);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             string actual;
@@ -455,16 +724,22 @@ sealed class PackedSetup : IDisposable
             if (actual != hash) throw new RecipeException($"{entry.FullName} does not match its hash in the manifest. The setup file is damaged.");
             File.SetLastWriteTime(target, entry.LastWriteTime.DateTime);
             done++;
-            progress?.Invoke(done, entries.Count);
+            progress?.Invoke(done, work.Count);
             data.Add(entry.Length);
         }
         return done;
     }
 
-    static Dictionary<string, string> ReadManifest(ZipArchive archive)
+    static Dictionary<string, string> ReadManifest(ZipArchive archive, string manifestName)
     {
-        var entry = archive.GetEntry(Pack.ManifestName) ?? throw new RecipeException("The setup has no manifest. The setup file is damaged.");
+        var entry = archive.GetEntry(manifestName) ?? throw new RecipeException($"The setup has no {manifestName}. The setup file is damaged.");
         using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
+        return ParseManifest(reader);
+    }
+
+    /// <summary>Read the lines of a manifest, "SHA-256  name", into the SHA-256 of each name.</summary>
+    public static Dictionary<string, string> ParseManifest(TextReader reader)
+    {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         string? line;
         while ((line = reader.ReadLine()) != null)

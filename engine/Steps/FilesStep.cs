@@ -37,6 +37,11 @@ sealed class FilesStep : Step
     readonly bool readOnly;
     readonly ExistingFiles existing;
 
+    /// <summary>The folder the files come from, as the recipe writes it, such as {Payload}\saves.</summary>
+    public string From => from;
+
+    public PlaceMode Mode => mode;
+
     public FilesStep(JsonObject node) : base(StepKind.Files, node)
     {
         from = node.RequiredString("from");

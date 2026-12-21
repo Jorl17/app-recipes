@@ -2,7 +2,7 @@
 
 This guide is for an AI agent that helps a person install an app from an App Recipes setup file or recipe. An example is a game with its mods. The person can also install it alone: a double-click on the setup file opens a window that goes through the same steps.
 
-A setup file is a program named like `<Name> setup.exe`. Above 4 GB, a `.zip` file with the same name sits next to it, and the two files must stay together. A recipe is a folder with a `recipe.json` file, and its files are in a payload folder.
+A setup file is a program named like `<Name> setup.exe`, with two archives of the same name next to it, `<Name> setup.zip` and `<Name> setup.user.zip`. The three files must stay together. A setup made before version 0.3 is one file, or the program with one `.zip` file. A recipe is a folder with a `recipe.json` file, and its files are in a payload folder.
 
 In the commands below, `<setup>` stands for the full path of the setup file. For a recipe, use the App Recipes program with the path of `recipe.json` and `--payload <payload folder>` instead. `<setup> --help` lists every command. Follow the rules in [agent-rules.md](agent-rules.md).
 

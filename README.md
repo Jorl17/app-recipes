@@ -120,23 +120,34 @@ Logs of installs, uninstalls and backups go to `%LOCALAPPDATA%\AppRecipes\logs`.
 
 When the selected components need downloads that are not in the download cache yet, the Install button in the window becomes Next. It leads to a Downloads page with one card per file: the step title, the file name, how it stands, a link to the download page, and a "Choose file…" button. Install stays disabled until every file that the person must provide is chosen and matches its SHA-256. On the command line, give a chosen file with `--file <file name>=<path>`. A real install checks all chosen files before it changes anything.
 
-## Packing one setup file
+## Packing a setup
 
 ```
-AppRecipes pack recipe.json [--payload <folder>] --out <setup.exe>
+AppRecipes pack recipe.json [--payload <folder>] --out <setup.exe> [--compact]
+AppRecipes convert <old setup.exe> --out <setup.exe>
 ```
 
-This writes AppRecipes.exe and a zip archive with the recipe folder and the payload. When everything fits well below 4 GB, both go into one file: the program, then the archive. The positions inside the archive count from the start of the archive, and the archive comment, 32 bytes with the start and length of the archive and the marker `APPRECIPES-PACK1`, says where it starts. Zip tools that handle self-extracting archives, such as 7-Zip, open such a setup file. Windows does not start a program file larger than 4 GB, so a larger setup becomes two files side by side: `setup.exe`, the program, and `setup.zip` with the same name, an ordinary zip file. `--separate-archive` always writes two files. When the recipe has an icon, the setup program shows it in Explorer.
+A setup is three files with the same name, side by side. Keep them together, and rename all three when you rename one.
 
-We compress the files in parallel, on every processor core, with the deflate of .NET, and SharpZipLib writes the compressed data into the archive. A file that shrinks by less than a tenth in a test of its first megabyte, such as music or video, is stored without compression. The libraries that App Recipes uses, SharpZipLib and SharpCompress, are inside `AppRecipes.exe`, embedded at build time by Costura.Fody, so the program, every setup and every maintenance tool stay one file. We leave out the recipe's `private` folder and log files. The archive also contains `manifest.txt` with the SHA-256 of every file. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the licence of SharpZipLib.
+- `Name setup.exe` is this program, with the icon of the recipe when it has one.
+- `Name setup.zip` is the data archive. It has the payload files that the recipe places with `"mode": "link"`, which an install never changes, such as game files and mods, with `manifest.txt` and `README.txt`.
+- `Name setup.user.zip` is the user archive. It has the recipe folder under `recipe/` and the payload files that the recipe places with `"mode": "copy"`, such as settings and saves, with `user-manifest.txt`.
 
-Started without a recipe path, the setup file uses the recipe inside it. It works like AppRecipes.exe, with the window, `--set`, `uninstall` and `backup-saves`. It first unpacks the recipe into a new folder in `%LOCALAPPDATA%\AppRecipes\unpack`, and then the payload, when the window or the plan needs it. We check every unpacked file against the manifest. A file that does not match stops the setup with the message that the setup file is damaged. When the setup closes, we delete the unpacked folder, one file and one empty folder at a time.
+Each manifest has the SHA-256 of every other file of its archive. Both archives are ordinary zip files whose comment is 32 bytes: the start of the archive in its file, its length and the marker `APPRECIPES-PACK2`.
+
+**Updating a setup.** Packing onto an existing setup updates it. We write the program and the user archive again, because they are small. We compare the payload with `manifest.txt` and update the data archive in place: the new and changed files go after its end, followed by a new central directory that leaves out the files that are gone or replaced. The bytes of those files stay in the archive as unused space, so an update writes only the changed files, also on a network share. When the unused space passes a quarter of the archive and 16 MB, or with `--compact`, we copy the entries in use into a new archive. An update writes only after the old end of the archive, and while it runs, `Name setup.zip.update` holds the old length. When an update fails, we cut the archive back to that length, and the next pack does the same after an update that was killed.
+
+**Setups of an older version.** Before version 0.3, a setup was one file, the program followed by one archive, or the program and one `.zip` file, with the marker `APPRECIPES-PACK1`. Setups of this version still read them. `convert` writes such a setup as the three files of this version. It copies the compressed data of each file as it is, without unpacking it, and uses this program with the icon of the recipe.
+
+We compress the files in parallel, on every processor core, with the deflate of .NET, and write the zip entries ourselves, with zip64 sizes and offsets. A file that shrinks by less than a tenth in a test of its first megabyte, such as music or video, is stored without compression. The compressed data waits in a work folder in `%TEMP%`, also when the setup goes to a network share. The libraries that App Recipes uses, SharpZipLib (for CRC-32) and SharpCompress, are inside `AppRecipes.exe`, embedded at build time by Costura.Fody, so the program, every setup and every maintenance tool stay one file. We leave out the recipe's `private` folder and log files. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the licence of SharpZipLib.
+
+Started without a recipe path, the setup program uses the recipe in its user archive. It works like AppRecipes.exe, with the window, `--set`, `uninstall` and `backup-saves`. It first unpacks the recipe into a new folder in `%LOCALAPPDATA%\AppRecipes\unpack`, and then the payload, when the window or the plan needs it. We check every unpacked file against the manifest of its archive. A file that does not match stops the setup with the message that the setup file is damaged. When the setup closes, we delete the unpacked folder, one file and one empty folder at a time.
 
 The setup hard-links from the unpacked folder, so the install location must be on the same drive as `%LOCALAPPDATA%`. The plan stops with a message when it is not. After the unpacked folder is deleted, the installed files keep their contents, and each has one name fewer.
 
-**Getting the files out without installing.** `setup.exe --extract <new folder>` unpacks and checks everything without installing, and any zip tool opens a setup file. Every setup file also contains a `README.txt` that explains this. The full description is in [Getting the files out of a setup file](docs/getting-files-out-of-a-setup.md).
+**Getting the files out without installing.** `setup.exe --extract <new folder>` unpacks and checks everything without installing, and any zip tool opens both archives. Every data archive also contains a `README.txt` that explains this. The full description is in [Getting the files out of a setup file](docs/getting-files-out-of-a-setup.md).
 
-A setup is about as large as its payload after compression. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB, so a large `.zip` needs NTFS or exFAT.
+A setup is about as large as its payload after compression, plus the unused space of updates. On a FAT32 drive, such as some USB sticks, a file cannot be larger than 4 GB, so a large `.zip` needs NTFS or exFAT.
 
 ## The App Recipes hub
 

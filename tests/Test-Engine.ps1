@@ -435,8 +435,10 @@ try {
         $LASTEXITCODE -eq 0 -and
         (Get-FileHash "$root\big-extracted\payload\mods\random.bin").Hash -eq (Get-FileHash "$bigPayload\mods\random.bin").Hash -and
         (Get-FileHash "$root\big-extracted\payload\mods\text.txt").Hash -eq (Get-FileHash "$bigPayload\mods\text.txt").Hash)
-    Check "the setup with large files compresses what shrinks" ((Get-Item "$root\big\setup.exe").Length -lt 50MB)
-    Check "pack leaves no work folder" (-not (Test-Path "$root\big\setup.exe.partial.work"))
+    Check "the setup with large files compresses what shrinks" ((Get-Item "$root\big\setup.zip").Length -lt 50MB)
+    Check "pack leaves no work folder" (
+        -not (Get-ChildItem "$root\big" -Force | Where-Object Name -like '*.work') -and
+        -not (Get-ChildItem $env:TEMP -Directory -Filter 'AppRecipes-pack-*' | Where-Object { $_.CreationTime -ge $testStart }))
 
     # Pack: one setup file with the engine, the recipe folder and the payload.
     # We pack a copy of the sample recipe without its registry steps, with a
@@ -476,77 +478,182 @@ try {
     Set-Content "$packRecipeDir\readme.txt" "notes"
     $setup = "$root\setup.exe"
     $output = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
-    Check "pack writes a setup file" ($LASTEXITCODE -eq 0 -and (Test-Path $setup))
+    Check "pack writes the program, the data archive and the user archive" (
+        $LASTEXITCODE -eq 0 -and (Test-Path $setup) -and (Test-Path "$root\setup.zip") -and (Test-Path "$root\setup.user.zip"))
     $output = & $Engine icon $setup --out "$root\setup-icon.png" 2>&1 | Out-String
     $setupIcon = if (Test-Path "$root\setup-icon.png") { New-Object Drawing.Bitmap "$root\setup-icon.png" }
     $centre = if ($setupIcon) { $setupIcon.GetPixel([int]($setupIcon.Width / 2), [int]($setupIcon.Height / 2)) }
     Check "the setup file has the icon of the recipe" ($centre -and $centre.R -gt 200 -and $centre.G -lt 50 -and $centre.B -lt 50)
     if ($setupIcon) { $setupIcon.Dispose() }
 
-    # Read the archive out of the setup file and list its entries.
+    # Both archives are standard zip archives that end with our marker.
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-    $bytes = [IO.File]::ReadAllBytes($setup)
-    $zipStart = [BitConverter]::ToInt64($bytes, $bytes.Length - 32)
-    $zipLength = [BitConverter]::ToInt64($bytes, $bytes.Length - 24)
-    $marker = [Text.Encoding]::ASCII.GetString($bytes, $bytes.Length - 16, 16)
-    # The archive in the setup file opens as a standard zip archive, from where the trailer says it starts.
-    $archiveBytes = $bytes.Length - [int]$zipStart
-    $archive = New-Object IO.Compression.ZipArchive (New-Object IO.MemoryStream ($bytes, [int]$zipStart, $archiveBytes))
-    $names = @($archive.Entries | ForEach-Object FullName)
-    $archive.Dispose()
-    Check "the setup ends with the pack marker" ($marker -eq 'APPRECIPES-PACK1')
-    Check "the setup contains the recipe, its other files and the payload" (
-        ($names -contains 'recipe/recipe.json') -and ($names -contains 'recipe/readme.txt') -and
-        ($names -contains 'payload/mods/plugins/mod.asi') -and ($names -contains 'manifest.txt') -and ($names -contains 'README.txt'))
-    Check "the setup leaves out the private folder" (-not ($names | Where-Object { $_ -like '*private*' }))
+    function Get-ZipNames([string]$path) {
+        $zip = [IO.Compression.ZipFile]::OpenRead($path)
+        try { @($zip.Entries | ForEach-Object FullName) } finally { $zip.Dispose() }
+    }
+    function Get-Marker([string]$path) {
+        $bytes = [IO.File]::ReadAllBytes($path)
+        [Text.Encoding]::ASCII.GetString($bytes, $bytes.Length - 16, 16)
+    }
+    $dataNames = Get-ZipNames "$root\setup.zip"
+    $userNames = Get-ZipNames "$root\setup.user.zip"
+    Check "both archives end with the pack marker" ((Get-Marker "$root\setup.zip") -eq 'APPRECIPES-PACK2' -and (Get-Marker "$root\setup.user.zip") -eq 'APPRECIPES-PACK2')
+    Check "the user archive has the recipe, its other files and the copied payload files" (
+        ($userNames -contains 'recipe/recipe.json') -and ($userNames -contains 'recipe/readme.txt') -and
+        ($userNames -contains 'payload/saves/slot1.sav') -and ($userNames -contains 'user-manifest.txt') -and -not ($userNames -contains 'payload/mods/plugins/mod.asi'))
+    Check "the data archive has the linked payload files, the manifest and the readme" (
+        ($dataNames -contains 'payload/mods/plugins/mod.asi') -and ($dataNames -contains 'manifest.txt') -and ($dataNames -contains 'README.txt') -and
+        -not ($dataNames -contains 'payload/saves/slot1.sav') -and -not ($dataNames | Where-Object { $_ -like 'recipe/*' }))
+    Check "the setup leaves out the private folder" (-not (($dataNames + $userNames) | Where-Object { $_ -like '*private*' }))
+    Check "the setup program is the plain program with an icon" ([Text.Encoding]::ASCII.GetString(([IO.File]::ReadAllBytes($setup))[-16..-1]) -notlike 'APPRECIPES-PACK*')
     $setupPrompt = (& $setup agent --print) -join "`n"
     Check "the agent prompt of a setup file is for installing that setup" (
         $setupPrompt -match '^I want to install an app with [^\n]+\.\n' -and $setupPrompt.Contains("I want to install the setup file `"$setup`".") -and $setupPrompt.Contains('# Installing an app with '))
-    $result = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $setup 2>&1 | Out-String
-    Check "pack never overwrites a file" ($LASTEXITCODE -ne 0)
+    Set-Content "$root\not-a-setup.exe" 'something else'
+    $result = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out "$root\not-a-setup.exe" 2>&1 | Out-String
+    Check "pack never writes over a file that is not a setup" ($LASTEXITCODE -ne 0 -and (Get-Content "$root\not-a-setup.exe") -eq 'something else')
 
     # Without running the setup: Windows tar extracts it like any zip archive.
     $tarOut = "$root\tar-out"
     New-Item -ItemType Directory $tarOut | Out-Null
-    & "$env:SystemRoot\System32\tar.exe" -xf $setup -C $tarOut 2>&1 | Out-Null
-    Check "Windows tar extracts a setup file" ($LASTEXITCODE -eq 0 -and (Get-Content "$tarOut\payload\mods\plugins\mod.asi") -eq 'mod' -and (Test-Path "$tarOut\recipe\recipe.json"))
+    & "$env:SystemRoot\System32\tar.exe" -xf "$root\setup.zip" -C $tarOut 2>&1 | Out-Null
+    $dataCode = $LASTEXITCODE
+    & "$env:SystemRoot\System32\tar.exe" -xf "$root\setup.user.zip" -C $tarOut 2>&1 | Out-Null
+    Check "Windows tar extracts both archives" (
+        $dataCode -eq 0 -and $LASTEXITCODE -eq 0 -and (Get-Content "$tarOut\payload\mods\plugins\mod.asi") -eq 'mod' -and
+        (Test-Path "$tarOut\recipe\recipe.json") -and (Test-Path "$tarOut\payload\saves\slot1.sav"))
 
     # With the setup: --extract unpacks and checks everything, and installs nothing.
     $extractOut = "$root\extract-out"
     $output = & $setup --extract $extractOut 2>&1 | Out-String
     Check "--extract unpacks the recipe, the payload and the manifest" (
         $LASTEXITCODE -eq 0 -and (Test-Path "$extractOut\recipe\readme.txt") -and (Test-Path "$extractOut\payload\mods\plugins\mod.asi") -and
-        (Test-Path "$extractOut\manifest.txt") -and $output -match 'Nothing was installed' -and
+        (Test-Path "$extractOut\payload\saves\slot1.sav") -and (Test-Path "$extractOut\manifest.txt") -and (Test-Path "$extractOut\user-manifest.txt") -and
+        $output -match 'Nothing was installed' -and
         (Get-Content "$extractOut\README.txt" -Raw) -match '--extract' -and (Get-Content "$extractOut\README.txt" -Raw) -match 'in recipe\\recipe\.json\.')
     $output = & $setup --extract $extractOut 2>&1 | Out-String
     Check "--extract never writes into an existing folder" ($LASTEXITCODE -ne 0)
 
     # A damaged setup file stops with a clear message and leaves nothing unpacked.
     $damaged = "$root\damaged.exe"
-    $copy = [byte[]]$bytes.Clone()
-    $copy[$zipStart + 60] = $copy[$zipStart + 60] -bxor 0xFF
-    [IO.File]::WriteAllBytes($damaged, $copy)
+    Copy-Item $setup $damaged
+    Copy-Item "$root\setup.user.zip" "$root\damaged.user.zip"
+    $copy = [IO.File]::ReadAllBytes("$root\setup.zip")
+    $dataStart = 30 + 'payload/mods/plugins/mod.asi'.Length + 20
+    $copy[$dataStart] = $copy[$dataStart] -bxor 0xFF
+    [IO.File]::WriteAllBytes("$root\damaged.zip", $copy)
     $unpackedBeforeDamaged = @(Get-ChildItem (Join-Path $stateDirectory 'unpack') -Directory -ErrorAction SilentlyContinue).Count
     $output = & $damaged --set "Root=$root\damaged-root" --no-options --dry-run 2>&1 | Out-String
     Check "a damaged setup file stops with a clear message" ($LASTEXITCODE -eq 1 -and $output -match 'damaged')
     Check "a damaged setup file leaves nothing unpacked" (@(Get-ChildItem (Join-Path $stateDirectory 'unpack') -Directory -ErrorAction SilentlyContinue).Count -eq $unpackedBeforeDamaged)
 
-    # The two-file form for large setups: the plain program and a .zip file with the same name.
-    New-Item -ItemType Directory "$root\split" | Out-Null
-    $splitSetup = "$root\split\setup.exe"
-    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload "$PSScriptRoot\sample\payload" --out $splitSetup --separate-archive 2>&1 | Out-String
-    Check "pack writes a program and a zip file side by side" (
-        $LASTEXITCODE -eq 0 -and (Test-Path "$root\split\setup.zip") -and
-        [Text.Encoding]::ASCII.GetString(([IO.File]::ReadAllBytes($splitSetup))[-16..-1]) -ne 'APPRECIPES-PACK1')
-    $splitNames = & "$env:SystemRoot\System32\tar.exe" -tf "$root\split\setup.zip"
-    Check "the zip file of a two-file setup opens in Windows tar" ($LASTEXITCODE -eq 0 -and ($splitNames -contains 'payload/mods/plugins/mod.asi'))
-    $output = & $splitSetup --extract "$root\split-out" 2>&1 | Out-String
-    Check "a two-file setup extracts its zip file" ($LASTEXITCODE -eq 0 -and (Test-Path "$root\split-out\payload\mods\plugins\mod.asi"))
-    $plan = & $splitSetup --set "Root=$root\split-root" --no-options --dry-run 2>&1 | Out-String
-    Check "a two-file setup plans from its zip file" ($LASTEXITCODE -eq 0 -and $plan -match 'Unpacked and checked')
-    Rename-Item "$root\split\setup.zip" 'moved.zip'
-    $output = & $splitSetup --dry-run 2>&1 | Out-String
-    Check "without its zip file, the program does not act as a setup" ($LASTEXITCODE -ne 0 -and $output -match 'No recipe')
+    # Updating a setup in place: new and changed files go after the end of
+    # the data archive, and the data before it stays as it was.
+    $updatePayload = "$root\update-payload"
+    Copy-Item "$PSScriptRoot\sample\payload" $updatePayload -Recurse
+    Set-Content "$updatePayload\mods\keep.txt" 'stays the same'
+    Set-Content "$updatePayload\mods\gone.txt" 'removed later'
+    New-Item -ItemType Directory "$root\update" | Out-Null
+    $updateSetup = "$root\update\setup.exe"
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload $updatePayload --out $updateSetup 2>&1 | Out-String
+    $before = [IO.File]::ReadAllBytes("$root\update\setup.zip")
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload $updatePayload --out $updateSetup 2>&1 | Out-String
+    Check "packing an unchanged payload leaves the data archive as it is" (
+        $LASTEXITCODE -eq 0 -and (Get-FileHash "$root\update\setup.zip").Hash -eq ((Get-FileHash -InputStream (New-Object IO.MemoryStream (,$before))).Hash))
+    Set-Content "$updatePayload\mods\plugins\mod.asi" 'changed mod'
+    Set-Content "$updatePayload\mods\new.txt" 'new file'
+    Remove-Item "$updatePayload\mods\gone.txt"
+    Set-Content "$updatePayload\saves\slot1.sav" 'new save'
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload $updatePayload --out $updateSetup 2>&1 | Out-String
+    $after = [IO.File]::ReadAllBytes("$root\update\setup.zip")
+    $prefixSame = $after.Length -gt $before.Length
+    for ($i = 0; $prefixSame -and $i -lt $before.Length - 200; $i++) { if ($before[$i] -ne $after[$i]) { $prefixSame = $false } }
+    Check "an update writes only after the end of the data archive" ($LASTEXITCODE -eq 0 -and $output -match '1 new or changed|2 new or changed' -and $prefixSame)
+    $output = & $updateSetup --extract "$root\update-out" 2>&1 | Out-String
+    Check "an updated setup has the new files and not the removed one" (
+        $LASTEXITCODE -eq 0 -and (Get-Content "$root\update-out\payload\mods\plugins\mod.asi") -eq 'changed mod' -and
+        (Get-Content "$root\update-out\payload\mods\new.txt") -eq 'new file' -and (Get-Content "$root\update-out\payload\mods\keep.txt") -eq 'stays the same' -and
+        -not (Test-Path "$root\update-out\payload\mods\gone.txt") -and (Get-Content "$root\update-out\payload\saves\slot1.sav") -eq 'new save')
+    $updatedNames = & "$env:SystemRoot\System32\tar.exe" -tf "$root\update\setup.zip"
+    Check "Windows tar reads an updated data archive" ($LASTEXITCODE -eq 0 -and ($updatedNames -contains 'payload/mods/new.txt') -and -not ($updatedNames -contains 'payload/mods/gone.txt'))
+
+    # An update that was killed leaves bytes after the end and a note with the
+    # old length. The next pack cuts the archive back first.
+    $goodLength = (Get-Item "$root\update\setup.zip").Length
+    Set-Content "$root\update\setup.zip.update" $goodLength
+    $stream = [IO.File]::Open("$root\update\setup.zip", 'Open', 'ReadWrite'); $stream.Seek(0, 'End') | Out-Null
+    $stream.Write((New-Object byte[] 5000), 0, 5000); $stream.Dispose()
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload $updatePayload --out $updateSetup 2>&1 | Out-String
+    Check "pack repairs a data archive after an update that was killed" (
+        $LASTEXITCODE -eq 0 -and $output -match 'did not finish' -and (Get-Item "$root\update\setup.zip").Length -eq $goodLength -and
+        -not (Test-Path "$root\update\setup.zip.update"))
+
+    # Compacting copies the entries in use into a new archive without the unused space.
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload $updatePayload --out $updateSetup --compact 2>&1 | Out-String
+    $compacted = (Get-Item "$root\update\setup.zip").Length
+    $output2 = & $updateSetup --extract "$root\compact-out" 2>&1 | Out-String
+    Check "--compact removes the unused space and keeps every file" (
+        $LASTEXITCODE -eq 0 -and $compacted -lt $goodLength -and (Get-Content "$root\compact-out\payload\mods\plugins\mod.asi") -eq 'changed mod' -and
+        (Get-Content "$root\compact-out\payload\mods\new.txt") -eq 'new file')
+    # A file of random data does not compress, so replacing it leaves its
+    # whole size unused: over 16 MB and over a quarter of the archive.
+    $random = New-Object byte[] (20MB); (New-Object Random 3).NextBytes($random); [IO.File]::WriteAllBytes("$updatePayload\mods\big.bin", $random)
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload $updatePayload --out $updateSetup 2>&1 | Out-String
+    Check "a small change does not compact the data archive" ($LASTEXITCODE -eq 0 -and $output -notmatch 'unused space')
+    $random[0] = $random[0] -bxor 1; [IO.File]::WriteAllBytes("$updatePayload\mods\big.bin", $random)
+    $output = & $Engine pack "$packRecipeDir\recipe.json" --payload $updatePayload --out $updateSetup 2>&1 | Out-String
+    Check "pack compacts the data archive by itself when a quarter of it and 16 MB are unused" (
+        $LASTEXITCODE -eq 0 -and $output -match 'unused space' -and (Get-Item "$root\update\setup.zip").Length -lt 22MB)
+
+    # Setups of an older version: one archive with the marker APPRECIPES-PACK1,
+    # in the program file or next to it. We build both forms as the old pack did.
+    function New-OldArchive([string]$path) {
+        $stream = [IO.File]::Create($path)
+        $zip = New-Object IO.Compression.ZipArchive ($stream, [IO.Compression.ZipArchiveMode]::Create, $true)
+        $manifest = New-Object Text.StringBuilder
+        $files = @(@('recipe/recipe.json', "$packRecipeDir\recipe.json"), @('recipe/readme.txt', "$packRecipeDir\readme.txt"), @('recipe/icon.png', "$packRecipeDir\icon.png"),
+            @('payload/mods/plugins/mod.asi', "$PSScriptRoot\sample\payload\mods\plugins\mod.asi"), @('payload/saves/slot1.sav', "$PSScriptRoot\sample\payload\saves\slot1.sav"))
+        foreach ($file in $files) {
+            [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file[1], $file[0]) | Out-Null
+            [void]$manifest.Append("$((Get-FileHash $file[1] -Algorithm SHA256).Hash)  $($file[0])`n")
+        }
+        $entry = $zip.CreateEntry('manifest.txt'); $writer = New-Object IO.StreamWriter ($entry.Open()); $writer.Write($manifest.ToString()); $writer.Dispose()
+        $zip.Dispose(); $stream.Dispose()
+    }
+    function Add-OldTrailer([string]$path, [long]$start) {
+        $bytes = [IO.File]::ReadAllBytes($path)
+        $bytes[$bytes.Length - 2] = 32; $bytes[$bytes.Length - 1] = 0
+        $length = $bytes.Length - $start
+        $trailer = [BitConverter]::GetBytes([long]$start) + [BitConverter]::GetBytes([long]$length) + [Text.Encoding]::ASCII.GetBytes('APPRECIPES-PACK1')
+        [IO.File]::WriteAllBytes($path, [byte[]]($bytes + $trailer))
+    }
+    New-Item -ItemType Directory "$root\old-two", "$root\old-one" | Out-Null
+    Copy-Item $Engine "$root\old-two\setup.exe"
+    New-OldArchive "$root\old-two\setup.zip"
+    Add-OldTrailer "$root\old-two\setup.zip" 0
+    New-OldArchive "$root\old-one-archive.zip"
+    $programBytes = [IO.File]::ReadAllBytes($Engine)
+    [IO.File]::WriteAllBytes("$root\old-one\setup.exe", [byte[]]($programBytes + [IO.File]::ReadAllBytes("$root\old-one-archive.zip")))
+    Add-OldTrailer "$root\old-one\setup.exe" $programBytes.Length
+    foreach ($form in 'old-two', 'old-one') {
+        $output = & "$root\$form\setup.exe" --extract "$root\$form-out" 2>&1 | Out-String
+        Check "a setup of an older version ($form) still extracts" ($LASTEXITCODE -eq 0 -and (Get-Content "$root\$form-out\payload\mods\plugins\mod.asi") -eq 'mod')
+        $output = & $Engine convert "$root\$form\setup.exe" --out "$root\$form-converted\setup.exe" 2>&1 | Out-String
+        $convertedUser = if (Test-Path "$root\$form-converted\setup.user.zip") { Get-ZipNames "$root\$form-converted\setup.user.zip" } else { @() }
+        $convertedData = if (Test-Path "$root\$form-converted\setup.zip") { Get-ZipNames "$root\$form-converted\setup.zip" } else { @() }
+        Check "convert writes the three files of this version ($form)" (
+            $LASTEXITCODE -eq 0 -and ($convertedUser -contains 'recipe/recipe.json') -and ($convertedUser -contains 'payload/saves/slot1.sav') -and
+            ($convertedData -contains 'payload/mods/plugins/mod.asi') -and -not ($convertedData -contains 'payload/saves/slot1.sav'))
+        $output = & "$root\$form-converted\setup.exe" --extract "$root\$form-converted-out" 2>&1 | Out-String
+        Check "a converted setup extracts and checks every file ($form)" (
+            $LASTEXITCODE -eq 0 -and (Get-Content "$root\$form-converted-out\payload\mods\plugins\mod.asi") -eq 'mod' -and
+            (Get-Content "$root\$form-converted-out\payload\saves\slot1.sav") -eq 'save')
+    }
+
+    Rename-Item "$root\update\setup.zip" 'moved.zip'
+    $output = & $updateSetup --dry-run 2>&1 | Out-String
+    Check "without its archives, the program does not act as a setup" ($LASTEXITCODE -ne 0 -and $output -match 'No recipe')
 
     # Pack onto a network share. a file server and the Windows file server refuse the
     # NTFS-only delete flags, so we reach our own test folder through the
@@ -591,7 +698,7 @@ try {
     Check "the setup file runs again" ($LASTEXITCODE -eq 0)
     # The maintenance tool: the plain program, the recipe and installed.json, never the setup archive.
     $tool = "$packRoot\Tool\AppRecipes.exe"
-    Check "the maintenance tool is the program of the setup without its archive" ((Test-Path $tool) -and (Get-Item $tool).Length -eq (Get-Item $splitSetup).Length)
+    Check "the maintenance tool is the program of the setup without its archive" ((Test-Path $tool) -and (Get-Item $tool).Length -eq (Get-Item $setup).Length)
     Check "the maintenance tool knows the install location" ((Get-Content "$packRoot\Tool\installed.json" -Raw) -match [regex]::Escape(($packRoot -replace '\\', '\\')))
     Check "the maintenance tool has a shortcut" (Test-Path "$packRoot\Saves and uninstall.lnk")
     $contentsFile = Get-Content "$packRoot\Tool\CONTENTS.md" -Raw -ErrorAction SilentlyContinue

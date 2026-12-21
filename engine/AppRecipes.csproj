@@ -10,7 +10,7 @@
     <ApplicationIcon>logo.ico</ApplicationIcon>
     <AssemblyName>AppRecipes</AssemblyName>
     <RootNamespace>AppRecipes</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>App Recipes</Product>
     <Company>João Ricardo Lourenço</Company>
     <Authors>João Ricardo Lourenço</Authors>
