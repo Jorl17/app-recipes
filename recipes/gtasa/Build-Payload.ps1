@@ -29,17 +29,19 @@ function Add-Capture([string]$clean, [string]$modded, [string]$name, [string]$to
 }
 
 $settingsExtensions = '.ini', '.cfg', '.psjson'
+$written = '*.log', '*.dmp', '*.pdb', '*.csv', '*.ways', 'logs\*', 'cleo\cleo_saves\*', 'crashlist.txt', 'test copy.txt', 'no-search.txt',
+    'modloader\App Recipes Recorder\events*.txt', 'modloader\App Recipes Recorder\pauses*.txt'
 New-Item -ItemType Directory $payload | Out-Null
 Add-Capture $SteamGame "$Builds\Base" 'base' "$payload\base"
 foreach ($build in @{ Id = 'original'; Folder = 'Original' }, @{ Id = 'propershaders'; Folder = 'ProperShadersRoSA' }, @{ Id = 'sadirectx'; Folder = 'SADirectXRoSA' }) {
     $mods = "$payload\$($build.Id)"
     Add-Capture "$Builds\Base" "$Builds\$($build.Folder)" $build.Id $mods
 
-    # Logs and crash reports come from playing, and the CLEO script saves
-    # belong to the saves, not to the mods.
+    # What comes from playing, and the CLEO script saves, which belong to the
+    # saves and not to the mods.
     foreach ($file in @(Get-RealFiles $mods)) {
         $relative = $file.Substring($mods.Length + 1)
-        if ($relative -like '*.log' -or $relative -like 'logs\*' -or $relative -like 'cleo\cleo_saves\*') { Remove-PayloadTree $file }
+        if ($written | Where-Object { $relative -like $_ }) { Remove-PayloadTree $file }
     }
     # Settings become copies in their own folder.
     $settings = "$payload\$($build.Id)-settings"
