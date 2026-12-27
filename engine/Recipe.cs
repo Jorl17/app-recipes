@@ -70,6 +70,9 @@ sealed class Recipe
     /// <summary>The link schemes that the recipe registers with urlProtocol steps.</summary>
     public IEnumerable<string> UrlSchemes => Steps.OfType<UrlProtocolStep>().Select(step => step.Scheme);
 
+    /// <summary>Whether a step sets compatibility options of a program.</summary>
+    public bool SetsCompatibility => Steps.OfType<CompatibilityStep>().Any();
+
     public bool NeedsAdministrator => RegistryRoots.Concat(RegistryKeys).Any(RegistryPaths.IsMachineKey);
 
     Recipe(string name, string recipeDirectory, IReadOnlyDictionary<string, string> variables,

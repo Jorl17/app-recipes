@@ -190,8 +190,9 @@ sealed class InstallContext
     /// <summary>
     /// Return the expanded key, after checking that the recipe may write it:
     /// a key inside one of its "registryRoots", one of its "registryKeys"
-    /// itself, or a key of a link scheme that one of its urlProtocol steps
-    /// registers.
+    /// itself, a key of a link scheme that one of its urlProtocol steps
+    /// registers, or the key with the compatibility options of programs when
+    /// it has a compatibility step.
     /// </summary>
     public string WritableRegistryKey(string text)
     {
@@ -201,6 +202,7 @@ sealed class InstallContext
         if (recipe.RegistryRoots.Any(root => Inside(Expand(root).TrimEnd('\\')))) return key;
         if (recipe.RegistryKeys.Any(exact => key.Equals(Expand(exact).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) return key;
         if (recipe.UrlSchemes.Any(scheme => Inside(UrlProtocolStep.KeyOf(scheme)))) return key;
+        if (recipe.SetsCompatibility && key.Equals(CompatibilityStep.Key, StringComparison.OrdinalIgnoreCase)) return key;
         throw new RecipeException($"The recipe tries to write the registry key {key}, which is outside its \"registryRoots\" and \"registryKeys\".");
     }
 

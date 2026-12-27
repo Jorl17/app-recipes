@@ -18,6 +18,7 @@ enum StepKind
     EditText,
     Registry,
     UrlProtocol,
+    Compatibility,
     Shortcut,
     Run,
 }
@@ -69,6 +70,7 @@ abstract class Step
             StepKind.EditText => new EditTextStep(node),
             StepKind.Registry => new RegistryStep(node),
             StepKind.UrlProtocol => new UrlProtocolStep(node),
+            StepKind.Compatibility => new CompatibilityStep(node),
             StepKind.Shortcut => new ShortcutStep(node),
             StepKind.Run => new RunStep(node),
             _ => throw new RecipeException($"The step kind {kind} has no implementation."),
