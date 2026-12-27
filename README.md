@@ -55,7 +55,7 @@ This is the main step of the second example:
 { "kind": "files", "title": "Mods", "from": "{Payload}\\mods", "to": "{Modded}", "mode": "link" }
 ```
 
-For a full recipe, look at [`recipes/gtasa`](recipes/gtasa/recipe.json), my GTA San Andreas. It is one setup with SA Proper Shaders and RoSA.
+For a full recipe, look at [`recipes/gtasa`](recipes/gtasa/recipe.json), my GTA San Andreas. It has three builds of the game side by side: the original look, SA Proper Shaders with RoSA, and SA_DirectX with RoSA. They share every file that is the same through hard links.
 
 ## Install from a recipe or a setup file
 
