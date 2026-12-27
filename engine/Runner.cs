@@ -106,10 +106,13 @@ static class Runner
         return new InstallContext(recipe, "", variables, Array.Empty<string>(), dryRun: true, log).OpenRecord();
     }
 
-    /// <summary>True when installing or uninstalling needs administrator rights, for machine-wide registry keys.</summary>
-    public static bool NeedsAdministrator(Recipe recipe, InstallRecord record) =>
-        recipe.NeedsAdministrator
-        || record.Changes.Any(c => c.ParsedKind == ChangeKind.RegistrySet && RegistryPaths.IsMachineKey(c.Path));
+    /// <summary>
+    /// True when the uninstall needs administrator rights, for machine-wide
+    /// registry values that it still has to undo. Only the record counts: the
+    /// recipe can list machine-wide keys that this install never changed.
+    /// </summary>
+    public static bool UninstallNeedsAdministrator(InstallRecord record) =>
+        record.Changes.Any(c => c.ParsedKind == ChangeKind.RegistrySet && RegistryPaths.IsMachineKey(c.Path));
 
     /// <summary>
     /// Return the folders below the install location that an install with

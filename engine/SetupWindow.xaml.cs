@@ -190,7 +190,10 @@ public partial class SetupWindow : Window
         // Ask for administrator rights once, when the window opens, so that an
         // install never stops halfway at a prompt.
         var canChange = true;
-        if (Runner.NeedsAdministrator(recipe, Runner.OpenRecord(recipe, arguments.Variables)) && !Elevation.IsAdministrator())
+        // The maintenance tool cannot install, so there only the uninstall counts.
+        var needsAdministrator = (tool == null && recipe.NeedsAdministrator)
+            || Runner.UninstallNeedsAdministrator(Runner.OpenRecord(recipe, arguments.Variables));
+        if (needsAdministrator && !Elevation.IsAdministrator())
         {
             if (Elevation.StartElevated(guiArgs)) return 0;
             canChange = false;

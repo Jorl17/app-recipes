@@ -411,7 +411,7 @@ to the private folder, not into the recipe.";
         if (record.Changes.Count == 0 || arguments.DryRun) return 0;
         if (!arguments.Yes && !Confirm("Uninstall now?")) return 2;
 
-        if (Runner.NeedsAdministrator(recipe, record) && !Elevation.IsAdministrator())
+        if (Runner.UninstallNeedsAdministrator(record) && !Elevation.IsAdministrator())
         {
             Console.WriteLine();
             Console.WriteLine("This uninstall changes machine-wide registry keys, so it continues with administrator rights in a new window.");
