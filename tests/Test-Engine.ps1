@@ -384,25 +384,29 @@ try {
     # The compatibility step changes only the scaling of one program, and the
     # uninstall puts back the other options that were there.
     $layers = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers'
-    $newGame = "$root\Keys\new.exe"; $oldGame = "$root\Keys\old.exe"
+    $newGame = "$root\Keys\new.exe"; $oldGame = "$root\Keys\old.exe"; $crashedGame = "$root\Keys\crashed.exe"
     if (-not (Test-Path $layers)) { New-Item $layers -Force | Out-Null }
     try {
         Set-ItemProperty $layers $oldGame '~ WIN7RTM DPIUNAWARE'
+        Set-ItemProperty $layers $crashedGame '$ IgnoreFreeLibrary<sample>'
         $keysRecipe.steps = @(
             @{ kind = 'compatibility'; program = '{Root}\Keys\new.exe'; dpiScaling = 'application' },
-            @{ kind = 'compatibility'; program = '{Root}\Keys\old.exe'; dpiScaling = 'application' })
+            @{ kind = 'compatibility'; program = '{Root}\Keys\old.exe'; dpiScaling = 'application' },
+            @{ kind = 'compatibility'; program = '{Root}\Keys\crashed.exe'; dpiScaling = 'application' })
         $keysRecipe | ConvertTo-Json -Depth 5 | Set-Content $keysPath
         $result = Install $keysPath $root
         Check "the compatibility step sets the scaling of a program" ($result.Code -eq 0 -and (Get-Item $layers).GetValue($newGame) -eq '~ HIGHDPIAWARE')
         Check "the compatibility step keeps the other options of a program" ((Get-Item $layers).GetValue($oldGame) -eq '~ WIN7RTM HIGHDPIAWARE')
+        Check "the compatibility step keeps the options that Windows set" ((Get-Item $layers).GetValue($crashedGame) -eq '$~ IgnoreFreeLibrary<sample> HIGHDPIAWARE')
         $output = & $Engine uninstall $keysPath --set "Root=$root" --yes 2>&1 | Out-String
-        Check "the uninstall puts back the compatibility options" ($LASTEXITCODE -eq 0 -and $null -eq (Get-Item $layers).GetValue($newGame) -and (Get-Item $layers).GetValue($oldGame) -eq '~ WIN7RTM DPIUNAWARE')
+        Check "the uninstall puts back the compatibility options" ($LASTEXITCODE -eq 0 -and $null -eq (Get-Item $layers).GetValue($newGame) -and (Get-Item $layers).GetValue($oldGame) -eq '~ WIN7RTM DPIUNAWARE' -and
+            (Get-Item $layers).GetValue($crashedGame) -eq '$ IgnoreFreeLibrary<sample>')
         $keysRecipe.steps = @(@{ kind = 'compatibility'; program = 'C:\Windows\notepad.exe'; dpiScaling = 'application' })
         $keysRecipe | ConvertTo-Json -Depth 5 | Set-Content $keysPath
         $output = & $Engine $keysPath --set "Root=$root" --dry-run 2>&1 | Out-String
         Check "the compatibility step refuses a program outside the write roots" ($LASTEXITCODE -ne 0 -and $output -match 'outside')
     }
-    finally { $newGame, $oldGame | ForEach-Object { Remove-ItemProperty $layers $_ -ErrorAction SilentlyContinue } }
+    finally { $newGame, $oldGame, $crashedGame | ForEach-Object { Remove-ItemProperty $layers $_ -ErrorAction SilentlyContinue } }
 
     # An identical file that is already there: the install takes it over
     # without touching it, and the uninstall removes it.

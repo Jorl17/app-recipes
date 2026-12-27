@@ -25,8 +25,12 @@ sealed class CompatibilityStep : Step
 {
     public const string Key = @"HKCU\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
 
-    /// <summary>Marks the options that a person or an installer set, as opposed to those that Windows set.</summary>
-    const string SetByUser = "~";
+    /// <summary>
+    /// The value begins with who set the options: "~" for a person or an
+    /// installer, "$" for Windows itself, for example after a crash, and
+    /// "$~" for both.
+    /// </summary>
+    const string SetByUser = "~", SetByWindows = "$", SetByBoth = "$~";
 
     readonly string program;
     readonly DpiScaling scaling;
@@ -56,8 +60,11 @@ sealed class CompatibilityStep : Step
     static string WithScaling(string options, DpiScaling scaling)
     {
         var ours = Enum.GetValues(typeof(DpiScaling)).Cast<DpiScaling>().SelectMany(Tokens).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var others = options.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).Where(token => token != SetByUser && !ours.Contains(token));
-        return string.Join(" ", new[] { SetByUser }.Concat(others).Concat(Tokens(scaling)));
+        var tokens = options.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        var marks = new[] { SetByUser, SetByWindows, SetByBoth };
+        var mark = tokens.Any(token => token is SetByWindows or SetByBoth) ? SetByBoth : SetByUser;
+        var others = tokens.Where(token => !marks.Contains(token) && !ours.Contains(token));
+        return string.Join(" ", new[] { mark }.Concat(others).Concat(Tokens(scaling)));
     }
 
     static string[] Tokens(DpiScaling scaling) => scaling switch
