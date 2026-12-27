@@ -55,7 +55,7 @@ This is the main step of the second example:
 { "kind": "files", "title": "Mods", "from": "{Payload}\\mods", "to": "{Modded}", "mode": "link" }
 ```
 
-For a full recipe, look at [`recipes/gtasa`](recipes/gtasa/recipe.json), my GTA San Andreas. It has three builds of the game side by side: the original look, SA Proper Shaders with RoSA, and SA_DirectX with RoSA. They share every file that is the same through hard links.
+For a full recipe, look at [`recipes/gtasa`](recipes/gtasa/recipe.json), my GTA San Andreas. It has three builds of the game side by side: the original look, [SA Proper Shaders](https://www.patreon.com/djjr) with [RoSA](https://www.patreon.com/jessica_natalia), and [SA_DirectX](https://www.patreon.com/cw/sadx3) with [RoSA](https://www.patreon.com/jessica_natalia). They share every file that is the same through hard links.
 
 ## Install from a recipe or a setup file
 
@@ -218,7 +218,7 @@ Some apps write full paths such as `C:\Users\Name\Saved Games` into their settin
 
 ### Use an AI agent
 
-An AI agent such as Claude Code can install an app from a setup file or a recipe, or make a recipe and a setup file from an app on this PC. App Recipes gives the agent a prompt in a window with a button that copies it.
+An AI agent such as [Claude Code](https://claude.com/claude-code) can install an app from a setup file or a recipe, or make a recipe and a setup file from an app on this PC. App Recipes gives the agent a prompt in a window with a button that copies it.
 
 - `AppRecipes agent` opens a window that asks which of the two you want. The hub has "Make a setup" and, under "More options", installing with an agent.
 - The home screen of a setup window has the link "Install with an AI agent", which shows the prompt for installing that setup.
@@ -251,7 +251,7 @@ Before version 0.3, a setup was one file, the program followed by one archive, o
 
 ### How the archives are written
 
-We compress the files in parallel, on every processor core, with the deflate of .NET, and write the zip entries ourselves, with zip64 sizes and offsets. A file that shrinks by less than a tenth in a test of its first megabyte, such as music or video, is stored without compression. The compressed data is first written to a work folder in `%TEMP%`, also when the setup goes to a network share. The libraries that App Recipes uses, SharpZipLib (for CRC-32) and SharpCompress, are inside `AppRecipes.exe`, embedded at build time by Costura.Fody, so the program, every setup and every maintenance tool stay one file. We leave out the recipe's `private` folder and log files. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the licence of SharpZipLib.
+We compress the files in parallel, on every processor core, with the deflate of .NET, and write the zip entries ourselves, with zip64 sizes and offsets. A file that shrinks by less than a tenth in a test of its first megabyte, such as music or video, is stored without compression. The compressed data is first written to a work folder in `%TEMP%`, also when the setup goes to a network share. The libraries that App Recipes uses, [SharpZipLib](https://github.com/icsharpcode/SharpZipLib) (for CRC-32) and [SharpCompress](https://github.com/adamhathcock/sharpcompress), are inside `AppRecipes.exe`, embedded at build time by [Costura.Fody](https://github.com/Fody/Costura), so the program, every setup and every maintenance tool stay one file. We leave out the recipe's `private` folder and log files. [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) has the licence of [SharpZipLib](https://github.com/icsharpcode/SharpZipLib).
 
 ### What happens when you start a setup file
 
