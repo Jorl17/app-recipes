@@ -29,6 +29,8 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
 
 3. **Read `capture-report.txt`.** It lists files of the clean copy that the add-ons removed, symbolic links that we did not capture, and registry values of types that the registry step does not support. The draft does not remove files. Decide with the person what to do about each item.
 
+   The report also lists files and registry values that contain the person's user folder, such as `C:\Users\Name`. That path is wrong on a PC with another user name. For each one, find out whether the app repairs the path itself. Where it does not, add a step that writes the path with a variable: `editText` for a file, `registry` for a whole registry value, and `editRegistry` for a part of one. A binary file cannot be edited in this way, so tell the person about it. Before you pack, search the payload and the recipe again with `AppRecipes find-user-folder <folder>... --registry <key>`.
+
 4. **Edit the draft into a recipe.**
    - Give the recipe an `id` that never changes, such as `"id": "sonicorigins"`.
    - Give the recipe an icon: save the icon of the app's main program with `AppRecipes icon <program.exe> --out <recipe folder>\icon.png` and set `"icon": "icon.png"`. Ask the person which program it should come from when the app has several.

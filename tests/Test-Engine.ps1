@@ -297,6 +297,55 @@ try {
     Check "the uninstall leaves a kept registry value alone" ((Get-ItemProperty 'HKCU:\Software\AppRecipesKeepVendor\Product').Kept -eq 'set by the app')
     Remove-Item 'HKCU:\Software\AppRecipesKeepVendor' -Recurse -Force
 
+    # editRegistry changes only the part of a value that matches, keeps the
+    # type of the value, and the uninstall puts the old value back.
+    $folders = 'HKCU:\Software\AppRecipesKeepVendor\Folders'
+    New-Item -Force $folders | Out-Null
+    New-ItemProperty $folders -Name List -PropertyType ExpandString -Value 'C:\Users\Old\Mods;%TEMP%\x;C:\Users\Old\Saves' | Out-Null
+    New-ItemProperty $folders -Name Count -PropertyType DWord -Value 2 | Out-Null
+    $edits.name = 'Sample registry edits'
+    $edits.registryRoots = @('HKCU\Software\AppRecipesKeepVendor\Folders')
+    $edit = @{ kind = 'editRegistry'; key = 'HKCU\Software\AppRecipesKeepVendor\Folders'; name = 'List'; find = '(^|;)[^;]*\\(Mods|Saves)(?=;|$)'; replace = '$1{Root}\$2' }
+    $edits.steps = @($edit)
+    $edits | ConvertTo-Json -Depth 5 | Set-Content $editsPath
+    $list = { (Get-Item $folders).GetValue('List', $null, 'DoNotExpandEnvironmentNames') }
+    $result = Install $editsPath $root
+    Check "a registry edit changes only the part that matches" ($result.Code -eq 0 -and (& $list) -eq "$root\Mods;%TEMP%\x;$root\Saves")
+    Check "a registry edit keeps the type of the value" ((Get-Item $folders).GetValueKind('List') -eq 'ExpandString')
+    $again = & $Engine $editsPath --set "Root=$root" --payload "$PSScriptRoot\sample\payload" --dry-run 2>&1 | Out-String
+    Check "a second run finds the registry edit already in place" ($again -match 'List: already' -and $again -notmatch 'would set')
+    & $Engine uninstall $editsPath --set "Root=$root" --yes 2>&1 | Out-Null
+    Check "the uninstall puts the edited registry value back" ((& $list) -eq 'C:\Users\Old\Mods;%TEMP%\x;C:\Users\Old\Saves')
+    foreach ($wrong in @(@('Missing', 'does not exist'), @('Count', 'only text'), @('List', 'nothing that matches'))) {
+        $edit.name = $wrong[0]; if ($wrong[0] -eq 'List') { $edit.find = 'not there' }
+        $edits | ConvertTo-Json -Depth 5 | Set-Content $editsPath
+        $result = Install $editsPath $root
+        Check "a registry edit of $($wrong[0]) stops with a reason" ($result.Code -ne 0 -and $result.Output -match $wrong[1])
+    }
+    Remove-Item 'HKCU:\Software\AppRecipesKeepVendor' -Recurse -Force
+
+    # find-user-folder lists files and registry values with the folder of the
+    # current user, in the ways that programs write paths.
+    $search = "$root\UserFolder"; $me = $env:USERPROFILE
+    New-Item -ItemType Directory "$search\sub" | Out-Null
+    [IO.File]::WriteAllText("$search\plain.ini", "A=1`r`nPath=$me\Saved`r`nOther=$($me.ToUpper())\B`r`n")
+    [IO.File]::WriteAllText("$search\sub\escaped.json", "{ `"a`": `"$($me.Replace('\', '\\'))\\x`", `"b`": `"$($me.Replace('\', '/'))/y`" }")
+    [IO.File]::WriteAllBytes("$search\wide.bin", [byte[]](0, 1, 2) + [Text.Encoding]::Unicode.GetBytes("$me\wide") + [byte[]](0, 0, 9))
+    [IO.File]::WriteAllText("$search\longer.ini", "Path=$($me)x\Saved and D:\Users")
+    # The path is across the border between two parts of the file that we read.
+    foreach ($size in (1MB - 4), (1MB + 300)) { [IO.File]::WriteAllText("$search\border-$size.txt", ('a' * $size) + "$me\far") }
+    New-Item -Force 'HKCU:\Software\AppRecipesTest\UserFolder\Sub' | Out-Null
+    Set-ItemProperty 'HKCU:\Software\AppRecipesTest\UserFolder' -Name Fine -Value 'C:\Games'
+    Set-ItemProperty 'HKCU:\Software\AppRecipesTest\UserFolder\Sub' -Name Home -Value "$me\Here"
+    Set-ItemProperty 'HKCU:\Software\AppRecipesTest\UserFolder\Sub' -Name Token -Value "$me\$secret"
+    $found = & $Engine find-user-folder $search --registry 'HKCU\Software\AppRecipesTest\UserFolder' 2>&1 | Out-String
+    Check "find-user-folder finds paths in text, in any case" ($LASTEXITCODE -eq 0 -and $found.Contains("plain.ini: text, 2 times, first $me\Saved"))
+    Check "find-user-folder finds paths with / and \\" ($found -match 'escaped\.json: text, 2 times')
+    Check "find-user-folder finds UTF-16 paths in binary files" ($found.Contains("wide.bin: binary, 1 time, first $me\wide"))
+    Check "find-user-folder finds a path across two parts of a file once" ([regex]::Matches($found, 'border-\d+\.txt: text, 1 time,').Count -eq 2)
+    Check "find-user-folder leaves out a longer user name and other values" ($found -notmatch 'longer\.ini' -and $found -notmatch 'Fine')
+    Check "find-user-folder finds registry values and does not show a secret" ($found.Contains("Home: String, $me\Here") -and $found -match 'Token: String, not shown' -and $found -notmatch $secret)
+
     # Parts: what an install contains, such as two builds of a game, each with
     # its own save locations. A backup of one part has its own saves and the
     # shared ones. A backup of everything has a folder for each part.
@@ -769,6 +818,7 @@ try {
     Set-Content "$modded\settings.ini" "modded"
     cmd /c mklink /H "$modded\sub\data.dat" "$clean\sub\data.dat" | Out-Null
     Set-Content "$modded\mod.asi" "mod"
+    Set-Content "$modded\paths.ini" "Saves=$env:USERPROFILE\Saves"
     cmd /c mklink /J "$modded\SAVE" "$modded\saves" | Out-Null
     $captureKey = 'HKCU\Software\AppRecipesTest\Capture'
     New-Item "HKCU:\Software\AppRecipesTest\Capture\ergc" -Force | Out-Null
@@ -789,8 +839,9 @@ try {
     Check "capture keeps a secret value out of the recipe and the output" (
         $draftText -notmatch $secret -and $output -notmatch $secret -and (Get-Content "$captured\private\ergc.txt") -eq $secret)
     Check "capture lists files missing in the modded folder" ((Get-Content "$captured\capture-report.txt" -Raw) -match 'removed\.txt')
+    Check "capture lists files that contain the user folder" ((Get-Content "$captured\capture-report.txt" -Raw) -match 'paths\.ini: text, 1 time')
     $plan = & $Engine "$captured\recipe.json" --payload "$captured\payload" --dry-run 2>&1 | Out-String
-    Check "a dry run of the draft takes over the identical mod files" ($LASTEXITCODE -eq 0 -and $plan -match '2 identical files to take over' -and $plan -notmatch 'would set')
+    Check "a dry run of the draft takes over the identical mod files" ($LASTEXITCODE -eq 0 -and $plan -match '3 identical files to take over' -and $plan -notmatch 'would set')
     $output = & $Engine capture --clean $clean --modded $modded --out $captured 2>&1 | Out-String
     Check "capture never writes into an existing folder" ($LASTEXITCODE -ne 0)
 

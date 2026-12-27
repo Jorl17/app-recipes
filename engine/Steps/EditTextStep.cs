@@ -1,28 +1,18 @@
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace AppRecipes;
 
-/// <summary>
-/// Replace every match of the regular expression "find" in a text file with
-/// "replace", after filling in the variables in "replace". Groups of "find"
-/// can be used in "replace" as $1, $2 and so on. "find" should match both the
-/// old and the wanted line, such as
-/// "^Windowed = \d", so that running the step again changes nothing. No match
-/// at all is an error, because then the file is not the one the recipe expects.
-/// </summary>
+/// <summary>Edit a text file with "find" and "replace". See TextReplacement.</summary>
 sealed class EditTextStep : Step
 {
     readonly string file;
-    readonly Regex find;
-    readonly string replace;
+    readonly TextReplacement replacement;
 
     public EditTextStep(JsonObject node) : base(StepKind.EditText, node)
     {
         file = node.RequiredString("file");
-        find = new Regex(node.RequiredString("find"), RegexOptions.Multiline);
-        replace = node.RequiredString("replace");
+        replacement = new TextReplacement(node);
     }
 
     public override void Run(InstallContext context)
@@ -43,14 +33,13 @@ sealed class EditTextStep : Step
             encoding = reader.CurrentEncoding;
         }
 
-        if (!find.IsMatch(original)) throw new RecipeException($"{path} contains nothing that matches {find}.");
-        var edited = find.Replace(original, context.Expand(replace, value => value.Replace("$", "$$")));
+        var edited = replacement.Apply(original, path, context);
         if (edited == original)
         {
             context.Log.Skip($"edit {path}: already as wanted");
             return;
         }
-        context.Log.Change($"edit {path}: {find} -> {replace}{(context.DryRun ? " (would edit)" : "")}");
+        context.Log.Change($"edit {path}: {replacement}{(context.DryRun ? " (would edit)" : "")}");
         if (context.DryRun) return;
 
         // Keep the original for uninstall.

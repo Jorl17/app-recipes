@@ -195,7 +195,7 @@ This compares a clean folder with the same folder after you installed the mods, 
 - `payload\mods` contains every file that is new or different in the modded folder, as a hard link when the output is on the same drive, otherwise as a copy.
 - `recipe.json` places the mod files, then the clean files with `"existing": "keep"`, then recreates each junction and registry value.
 - `private\` contains registry values whose key or name looks secret, for example `ergc`, a key or a serial. The recipe reads them with `valueFromFile`.
-- `capture-report.txt` lists what the draft does not cover: files that the mod removed, symbolic links, and registry values of unsupported types.
+- `capture-report.txt` lists what the draft does not cover: files that the mod removed, symbolic links, and registry values of unsupported types. It also lists every place that contains your user folder, see [Find your user folder](#find-your-user-folder).
 
 We never follow a link while reading, and write only into the new output folder.
 
@@ -207,6 +207,14 @@ AppRecipes draft-recording <recording.json> --out <new folder> [--name <name>]
 ```
 
 `record` starts an installer and records the files and registry values that it writes and deletes. This needs administrator rights, because Windows allows such a recording only then. The recording is `recording.json` in the output folder, with a draft of the recipe in the folder `draft` next to it. `draft-recording` writes a draft from an earlier recording again.
+
+### Find your user folder
+
+```
+AppRecipes find-user-folder [<folder or file>]... [--registry <key>]...
+```
+
+Some apps write full paths such as `C:\Users\Name\Saved Games` into their settings. Such a path is wrong on a PC with another user name. This command lists the files and registry values that contain the folder of the current user, and changes nothing. Many apps repair their paths themselves, so check each place. Where the app does not repair the path, add an `editText`, `registry` or `editRegistry` step that writes it with a variable such as `{Documents}` or `{Root}`.
 
 ### Use an AI agent
 
@@ -351,6 +359,7 @@ Options that belong together, such as the builds of a game, can form a group in 
 | `junction` | `path`, `target`, `keepExisting` (optional) | Makes `path` a junction to `target`, or points an existing junction at `target`. With `"keepExisting": true`, an existing junction keeps its target, for a junction that the person switches between builds. Stops when `path` is a real folder, unless an earlier `moveFolder` step moves it away. |
 | `editText` | `file`, `find`, `replace` | Replaces every match of the regular expression `find` with `replace`, after filling in the variables in `replace`. `$1`, `$2` and so on in `replace` are the groups of `find`. Write `find` so that it also matches the wanted result, such as `^Windowed = \d`. No match stops the install. |
 | `registry` | `key`, `name`, `value`, `type` (`string`, `expandString`, `dWord` or `qWord`), `existing` (`replace` or `keep`) | Sets one registry value. With `existing` set to `keep`, a value that is already there stays as it is, for a value that the program itself writes. |
+| `editRegistry` | `key`, `name`, `find`, `replace` | Edits part of a text value that is already in the registry. `find` and `replace` work as in `editText`. Use it when only a part of the value is wrong, such as the user folder in a list of folders. The step stops the install when the value does not exist or when nothing matches. |
 | `shortcut` | `path`, `target`, `arguments`, `workingDirectory`, `icon` | Creates or updates a `.lnk` file. |
 | `urlProtocol` | `scheme`, `description`, `command` | Registers a handler for links of a custom scheme, such as `hedgemm:`, for the current user, in `HKCU\Software\Classes\<scheme>`. This is the only way a recipe writes under `Software\Classes`. We refuse schemes of Windows, the web and well-known programs, such as `http`, `file`, `steam` or any `ms-` scheme. The uninstall removes the handler. |
 | `compatibility` | `program`, `dpiScaling` (`application`, `system` or `systemEnhanced`) | Sets "Override high DPI scaling behavior" of a program for the current user, as in its Properties under Compatibility. With `application`, an old game sees the full resolution on a screen with display scaling. The other compatibility options of the program stay as they are. |

@@ -76,6 +76,7 @@ The recipe lists the install as steps, in order. To install by hand, follow them
 - A `folder` step creates a folder, and a `junction` step creates a junction (`mklink /J path target`).
 - A `moveFolder` step moves a folder, and a `readOnly` step makes the files in a folder read-only.
 - A `registry` step sets a registry value. A value in `valueFromFile` comes from a private file that is not in the setup, such as a CD key.
+- An `editText` step replaces text in a file, and an `editRegistry` step replaces text in a registry value. `find` is a regular expression, and `$1` in `replace` is its first group.
 - A `download` step needs a file that is not in the setup. Its `url` or `page` says where to get it, and its `sha256` identifies the right file.
 - A step with `when` belongs to an option. Leave it out when you do not want that option.
 - `notes` lists what to do by hand after the install, and `contents` says what the install contains.

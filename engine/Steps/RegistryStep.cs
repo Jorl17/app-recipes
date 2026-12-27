@@ -54,7 +54,7 @@ sealed class RegistryStep : Step
     public override void Run(InstallContext context)
     {
         var fullKey = context.WritableRegistryKey(key);
-        var label = name.Length == 0 ? $"{fullKey} (default)" : $"{fullKey}\\{name}";
+        var label = RegistryPaths.Label(fullKey, name);
 
         string text;
         string shown;
@@ -88,7 +88,7 @@ sealed class RegistryStep : Step
         bool keepExisting = false)
     {
         var (hive, subKey) = RegistryPaths.Split(fullKey);
-        var label = name.Length == 0 ? $"{fullKey} (default)" : $"{fullKey}\\{name}";
+        var label = RegistryPaths.Label(fullKey, name);
         var wanted = ToRegistryValue(text, type);
 
         using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
@@ -220,6 +220,9 @@ static class RegistryPaths
                 throw new RecipeException($"\"registryKeys\" contains {key}. Keys under {forbidden} are never allowed.");
         }
     }
+
+    /// <summary>How we write a value in the log.</summary>
+    public static string Label(string key, string name) => name.Length == 0 ? $"{key} (default)" : $"{key}\\{name}";
 
     public static bool IsMachineKey(string key) => key.StartsWith(@"HKLM\", StringComparison.OrdinalIgnoreCase);
 

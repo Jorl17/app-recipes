@@ -19,6 +19,7 @@ Usage:
   AppRecipes convert <old setup.exe> --out <setup.exe>
   AppRecipes capture --clean <folder> --modded <folder> --out <new folder>
               [--name <name>] [--registry <key>]...
+  AppRecipes find-user-folder [<folder or file>]... [--registry <key>]...
   AppRecipes --gui [recipe.json] [--payload <folder>] [--set Name=Value]...
   AppRecipes agent [install|make] [--print]
   AppRecipes apps
@@ -71,7 +72,11 @@ setup.zip, as the three files of this version, without unpacking it.
 
 capture drafts a recipe and payload in a new folder from a clean folder,
 the same folder with mods, and registry keys. Values that look secret go
-to the private folder, not into the recipe.";
+to the private folder, not into the recipe.
+
+find-user-folder lists the files and registry values that contain the
+folder of the current user, such as C:\Users\Name. Those paths are wrong
+on a PC with another user name. It changes nothing.";
 
     [STAThread]
     static int Main(string[] args)
@@ -95,6 +100,7 @@ to the private folder, not into the recipe.";
             if (args.Length > 0 && args[0].Equals("icon", StringComparison.OrdinalIgnoreCase)) return SaveIcon(args);
             if (args.Length > 0 && args[0].Equals("update-tool", StringComparison.OrdinalIgnoreCase)) return UpdateTool(args);
             if (args.Length > 0 && args[0].Equals("draft-recording", StringComparison.OrdinalIgnoreCase)) return DraftRecording(args);
+            if (args.Length > 0 && args[0].Equals("find-user-folder", StringComparison.OrdinalIgnoreCase)) return FindUserFolder(args);
             if (args.Length > 0 && args[0].Equals("record", StringComparison.OrdinalIgnoreCase)) return Record(args);
             if (args.Length > 0 && args[0].Equals("convert", StringComparison.OrdinalIgnoreCase)) return ConvertSetup(args);
             packed = Pack.OpenSelf();
@@ -304,6 +310,30 @@ to the private folder, not into the recipe.";
 
     public static string PayloadFor(Recipe recipe, Arguments arguments) =>
         Path.GetFullPath(arguments.PayloadDirectory ?? Path.Combine(recipe.RecipeDirectory, "payload"));
+
+    static int FindUserFolder(string[] args)
+    {
+        var lines = new List<string>();
+        for (var i = 1; i < args.Length; i++)
+        {
+            if (args[i] == "--registry")
+            {
+                if (++i == args.Length) throw new RecipeException("--registry needs a value.");
+                lines.AddRange(UserFolderSearch.InKey(args[i].TrimEnd('\\')));
+            }
+            else if (args[i].StartsWith("-", StringComparison.Ordinal)) throw new RecipeException($"Unknown argument {args[i]}.");
+            else if (Directory.Exists(args[i])) lines.AddRange(UserFolderSearch.InFolder(Path.GetFullPath(args[i])));
+            else if (File.Exists(args[i]))
+            {
+                if (UserFolderSearch.InFile(args[i]) is { } found) lines.Add($"{args[i]}: {found}");
+            }
+            else throw new RecipeException($"{args[i]} does not exist.");
+        }
+        if (args.Length == 1) throw new RecipeException("find-user-folder needs a folder, a file or --registry <key>.");
+        foreach (var line in lines) Console.WriteLine(line);
+        Console.WriteLine(lines.Count == 0 ? "Your user folder is in none of them." : $"Your user folder is in {lines.Count:N0} files and registry values.");
+        return 0;
+    }
 
     static int RunCommandLine(string[] args, PackedSetup? packed, InstalledTool? tool)
     {

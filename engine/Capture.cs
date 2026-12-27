@@ -23,7 +23,7 @@ namespace AppRecipes;
 /// </summary>
 static class Capture
 {
-    static readonly Regex SecretName = new(@"ergc|key|serial|password|token|licen[cs]e", RegexOptions.IgnoreCase);
+    public static readonly Regex SecretName = new(@"ergc|key|serial|password|token|licen[cs]e", RegexOptions.IgnoreCase);
 
     public static void Run(string clean, string modded, string output, string name, IReadOnlyList<string> registryKeys, Log log)
     {
@@ -46,9 +46,9 @@ static class Capture
         foreach (var key in registryKeys) RegistryPaths.ValidateRoot(key);
 
         log.Info($"Reading {clean}");
-        var cleanTree = Tree.Read(clean);
+        var cleanTree = FolderTree.Read(clean);
         log.Info($"Reading {modded}");
-        var moddedTree = Tree.Read(modded);
+        var moddedTree = FolderTree.Read(modded);
 
         var payloadMods = Path.Combine(output, "payload", "mods");
         var link = NativeFiles.OnSameVolume(modded, Path.GetDirectoryName(output)!);
@@ -104,6 +104,11 @@ static class Capture
         AppendList(report, "Registry values written to private\\ instead of the recipe:", secrets);
         AppendList(report, "Registry values of a type that the registry step does not support, not captured:", skippedValues);
 
+        var userPaths = changed > 0 ? UserFolderSearch.InFolder(payloadMods) : new List<string>();
+        foreach (var key in registryKeys) userPaths.AddRange(UserFolderSearch.InKey(key));
+        AppendList(report, "Places that contain your user folder. On another PC it has another name, so check whether the app repairs the path itself or needs a step for it:", userPaths);
+        if (userPaths.Count > 0) log.Warning($"Your user folder is in {userPaths.Count:N0} files and registry values. See capture-report.txt.");
+
         var variables = Obj(("Clean", clean), ("Target", modded), ("Secrets", "{RecipeDir}\\private"));
         var recipe = Obj(
             ("name", name),
@@ -144,7 +149,7 @@ static class Capture
     /// </summary>
     public static object? ValueStep(string key, RegistryKey opened, string valueName, string output, List<string> secrets, List<string> skipped, Log log)
     {
-        var label = valueName.Length == 0 ? $"{key} (default)" : $"{key}\\{valueName}";
+        var label = RegistryPaths.Label(key, valueName);
         var kind = opened.GetValueKind(valueName);
         var raw = opened.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
         string? type = kind switch
@@ -204,44 +209,6 @@ static class Capture
 
     public static List<KeyValuePair<string, object>> Obj(params (string Key, object Value)[] fields) =>
         fields.Select(f => new KeyValuePair<string, object>(f.Key, f.Value)).ToList();
-
-    /// <summary>The files and links under a folder, as paths relative to it. We never follow a link.</summary>
-    sealed class Tree
-    {
-        public List<string> Files { get; } = new();
-        public HashSet<string> FileSet { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public List<string> Junctions { get; } = new();
-        public List<string> SymbolicLinks { get; } = new();
-
-        public static Tree Read(string root)
-        {
-            var tree = new Tree();
-            var pending = new Stack<string>();
-            pending.Push(root);
-            while (pending.Count > 0)
-            {
-                var current = pending.Pop();
-                foreach (var entry in Directory.EnumerateFileSystemEntries(current))
-                {
-                    var relative = entry.Substring(root.TrimEnd('\\').Length + 1);
-                    var attributes = File.GetAttributes(entry);
-                    if ((attributes & FileAttributes.ReparsePoint) != 0)
-                    {
-                        if (NativeFiles.ReadJunctionTarget(entry) != null) tree.Junctions.Add(relative);
-                        else tree.SymbolicLinks.Add(relative);
-                    }
-                    else if ((attributes & FileAttributes.Directory) != 0) pending.Push(entry);
-                    else
-                    {
-                        tree.Files.Add(relative);
-                        tree.FileSet.Add(relative);
-                    }
-                }
-            }
-            tree.Files.Sort(StringComparer.OrdinalIgnoreCase);
-            return tree;
-        }
-    }
 }
 
 /// <summary>
