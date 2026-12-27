@@ -1,0 +1,20 @@
+{
+  "id": "example-modded-game",
+  "name": "Example: a game with mods in a folder of its own",
+  "writeRoots": ["{Modded}"],
+  "variables": { "Root": "{LocalAppData}\\App Recipes examples", "Game": "{Root}\\Game", "Modded": "{Root}\\Game with mods" },
+  "options": [{ "id": "textures", "label": "HD textures", "default": true }],
+  "contents": [
+    { "name": "Example mod", "version": "1.0", "description": "A stand-in for a mod loader and a mod.", "usage": ["F10 opens its menu."] },
+    { "name": "Example HD textures", "version": "1.0", "when": "textures", "description": "A stand-in for a texture pack." }
+  ],
+  "notes": ["This example needs any folder as the game. Give it with --set Game=<folder>."],
+  "saveBackupFolder": "{Documents}\\App Recipes backups",
+  "saves": [{ "id": "settings", "label": "Settings", "path": "{Modded}", "include": ["mods\\*.ini"] }],
+  "steps": [
+    { "kind": "files", "title": "Mods", "from": "{Payload}\\mods", "to": "{Modded}", "mode": "link" },
+    { "kind": "files", "title": "Mod settings", "from": "{Payload}\\settings", "to": "{Modded}", "mode": "copy" },
+    { "kind": "files", "title": "HD textures", "when": "textures", "from": "{Payload}\\textures", "to": "{Modded}", "mode": "link" },
+    { "kind": "files", "title": "The game itself, as hard links that need no space", "from": "{Game}", "to": "{Modded}", "mode": "link", "existing": "keep" }
+  ]
+}

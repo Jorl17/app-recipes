@@ -4,7 +4,28 @@ App Recipes installs an app or game setup, such as a modded game, from a **recip
 
 A recipe does not list single files. A step such as "place everything in `payload\main` in the main folder" covers a whole folder of the payload.
 
-This project is for personal use. Recipes and payloads are not meant for distribution.
+**What it is for.** A modded game is often hours of work: dozens of downloads, files in the right order, edited settings, registry values. App Recipes writes all of that down once. From then on, one setup file puts everything back, on this PC or on another one, shows what it will change before it changes anything, and can undo it.
+
+**It is a personal tool.** I made it for my own games and share it because it may be useful to others. The recipes in `recipes` are for my own setups. They list every mod with its author, version and source, but not the files: games and mods belong to their authors, and you get them from there.
+
+## Two examples
+
+| Example | What it shows |
+|---|---|
+| [`examples/portable-tool`](examples/portable-tool/recipe.json) | the smallest useful recipe: copy a program, change one line of its settings, and add a Start menu entry |
+| [`examples/modded-game`](examples/modded-game/recipe.json) | a game with mods next to the original: the game files are hard links, which need no space, the textures are an option, and the settings can be backed up |
+
+Both come with small stand-in files, so you can try them. A dry run shows the plan and changes nothing:
+
+    engine\bin\Release\net48\AppRecipes.exe examples\portable-tool\recipe.json --payload examples\portable-tool\payload --dry-run
+
+This is the main step of the second example:
+
+```json
+{ "kind": "files", "title": "Mods", "from": "{Payload}\\mods", "to": "{Modded}", "mode": "link" }
+```
+
+For a full recipe, look at [`recipes/gtasa`](recipes/gtasa/recipe.json), my GTA San Andreas. The add-ons that I wrote for it are in [gtasa-mods](https://github.com/Jorl17/gtasa-mods).
 
 **A setup file never locks its files in.** Every setup is also a zip archive, so you can get all files out without installing anything, with `setup.exe --extract <folder>` or with any zip tool, even when the program no longer runs. See [Getting the files out of a setup file](docs/getting-files-out-of-a-setup.md).
 
@@ -13,6 +34,7 @@ This project is for personal use. Recipes and payloads are not meant for distrib
 | Folder | Contents |
 |---|---|
 | `engine` | The source of `AppRecipes.exe`, a C# program for .NET Framework 4.8. |
+| `examples` | Two small recipes with stand-in files. |
 | `recipes` | One folder per setup, each with a `recipe.json`. |
 | `payloads` | The files for each recipe. This folder is not in git, because it is large. |
 | `tests` | `Test-Engine.ps1`, which runs the engine on a sample setup in a temporary folder. |
