@@ -1161,11 +1161,14 @@
     },
     {
       "name": "App Recipes Nitro Refill",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-nitro-refill",
-      "description": "Nitro never runs out: it refills after each shot, and a bar shows the charge.",
-      "when": "propershaders"
+      "description": "Every shot of nitro that you bought can be used right after the last one. One comes back every 5 minutes, so it never runs out.",
+      "when": "propershaders",
+      "usage": [
+        "Circle or L1 fires it. The number on the bar under health and armour is how many shots are left."
+      ]
     },
     {
       "name": "App Recipes Proper Shaders Filters",
