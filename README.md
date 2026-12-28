@@ -4,6 +4,8 @@ With App Recipes you install an app or a modded game from a **recipe**, a text f
 
 **What it is for.** A modded game often takes hours to put together: dozens of downloads, files that must be copied in the right order, edited settings and registry values. With App Recipes you write all of this down once. From then on, you can put everything back from one setup file, on this PC or on another one. Before an install you see what will change, and afterwards you can undo it.
 
+![The options page of my GTA San Andreas setup, with the install location and the three builds](docs/pictures/gtasa-options.png)
+
 **It is a personal tool.** I made it for my own games, and I share it because it may be useful to others. The recipes in `recipes` are for my own setups. Every mod is listed there with the author, the version and the source, but the files are not included. Games and mods belong to their authors, and you get them from there.
 
 If you are here for my GTA San Andreas add-ons, go to [gtasa-mods](https://github.com/Jorl17/gtasa-mods). You can install them without App Recipes.
@@ -141,12 +143,20 @@ There is no restore command yet. To restore a backup, copy the files back by han
 
 The window opens on a home screen, where nothing happens by itself. When the app is already installed, you see where, with the buttons "Back up saves" and "Uninstall".
 
+![The home screen of a setup that is already installed](docs/pictures/gtasa-home.png)
+
 An install has four steps, shown in a bar. You can go back to a finished step:
 
 1. **Options:** the install location (the recipe's variable `Root`), the necessary space and the free space, and the components. You can change everything here without starting anything.
 2. **Check:** after Next, we unpack and check a setup file and compare the recipe with this PC. Nothing is installed. You can cancel the check.
 3. **Review:** what we would add or change, warnings, the downloads to choose, what is already in place, and the notes for after the install.
 4. **Install:** the only step that changes the PC, and only after you press Install.
+
+This is the check, and then the review with everything that would change:
+
+![The Check step, in which nothing changes on the PC](docs/pictures/gtasa-check.png)
+
+![The Review step, with everything that would be added or changed](docs/pictures/gtasa-review.png)
 
 There is a separate log for each screen, behind "Show log". You can select and copy lines there, or save the whole log. An unexpected error goes to a crash log in `%LOCALAPPDATA%\AppRecipes\logs`.
 
@@ -171,8 +181,16 @@ For "Back up saves" you choose a folder, both in the setup window and in the mai
 
 The hub is the main window. You get it when you start App Recipes without a recipe, for example from the Start menu or with a double-click on `AppRecipes.exe`. There are two choices:
 
+![The main window with My apps, and Install or make a setup](docs/pictures/hub.png)
+
 - **My apps** is the list of every app installed with App Recipes on this PC, with the folders and the last backup. With "Back up saves" you choose a folder, and we make a new folder there with a checked copy of every save and settings file. The first suggestion is the folder you used last. Under "More" are "Open the install folder" and "Uninstall", for which the maintenance tool of the app opens.
 - **Install or make a setup** is for opening a setup file, or for copying the prompt with which an AI agent can make a setup.
+
+This is the list of my games, and the page for installing or making a setup:
+
+![My apps, with a backup button for each build of a game](docs/pictures/hub-apps.png)
+
+![Install an app from a setup file, or make a setup with an AI agent](docs/pictures/hub-setup.png)
 
 Under "More options" on the home screen are the prompt for installing with an AI agent and the folder with the logs. We find the apps through the install records in `%LOCALAPPDATA%\AppRecipes\installs`: every record with a maintenance tool is one app, and the recipe and the variables are next to that tool. The backup folder and the last backups are saved in `%LOCALAPPDATA%\AppRecipes\hub.json`.
 
@@ -318,6 +336,8 @@ You can also list what is in the install under `contents`, for the person who in
 | `when` | The option for this entry. |
 
 You find the list under "What's included" in the window, and in the plan on the command line. We also write it to `CONTENTS.md` next to the maintenance tool, with only the options that were installed. In the hub, you open that file with "More", "Guide and contents". It starts with the `usage` of every add-on, so the keys and menus are in one place. `notes` are for what the person must do by hand after the install.
+
+![What's included, with how to use each mod and what I changed](docs/pictures/gtasa-contents.png)
 
 ### Parts
 
