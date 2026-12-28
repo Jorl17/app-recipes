@@ -643,6 +643,13 @@
       ]
     },
     {
+      "name": "Proper Player Retex",
+      "version": "3.2",
+      "author": "Jéssica Natália, Junior_Djjr, OjTrue, Zeneric, Jão, François Declasse",
+      "source": "https://www.mixmods.com.br",
+      "description": "HD textures for CJ's body, clothes and tattoos. It is in the two builds with RoSA. Other clothes need textures of 1024 pixels, or the game crashes."
+    },
+    {
       "name": "Proper Vehicles Retex (1024)",
       "version": "2.1",
       "date": "2022-04-10",
@@ -653,7 +660,8 @@
       "description": "HD textures for the game's cars, the cars in cutscenes and the paint jobs.",
       "changes": [
         "The 1024 edition: MixMods recommends 2048 only for first-person play.",
-        "The optional \"ECG - VehicleTXD\" folder and the extra paint jobs stay out. That folder replaces vehicle.txd, the shared tyre and engine textures, which RoSA Evolved already replaces."
+        "The optional \"ECG - VehicleTXD\" folder stays out. It replaces vehicle.txd, the shared tyre and engine textures, which RoSA Evolved already replaces.",
+        "The Proper Shaders + RoSA build also has 13 of the 18 extra paint jobs, by Nick Oliveira and Meck, in their own folder. Two files are renamed so that the game finds them. The game allows four paint jobs for each car, so two for the Elegy are left out, and so are the three for the Camper."
       ]
     },
     {
