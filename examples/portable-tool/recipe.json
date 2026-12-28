@@ -7,7 +7,7 @@
   "saves": [{ "id": "settings", "label": "Settings", "path": "{Tool}", "include": ["tool.ini"] }],
   "steps": [
     { "kind": "files", "title": "The tool", "from": "{Payload}\\tool", "to": "{Tool}", "mode": "copy" },
-    { "kind": "editText", "title": "Its settings: save into Documents", "file": "{Tool}\\tool.ini", "find": "^OutputFolder=.*$", "replace": "OutputFolder={Documents}" },
+    { "kind": "editText", "title": "Settings: save into Documents", "file": "{Tool}\\tool.ini", "find": "^OutputFolder=.*$", "replace": "OutputFolder={Documents}" },
     { "kind": "shortcut", "title": "Start menu entry", "path": "{StartMenu}\\App Recipes examples\\Portable tool.lnk", "target": "{Tool}\\tool.cmd", "workingDirectory": "{Tool}" }
   ]
 }

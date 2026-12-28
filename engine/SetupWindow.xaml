@@ -66,7 +66,7 @@
                     <TextBlock x:Name="HomeText" TextWrapping="Wrap" Foreground="{StaticResource Subtle}"/>
                     <TextBlock x:Name="AgentLinkText" Margin="0,16,0,0" TextWrapping="Wrap">
                         <Hyperlink x:Name="AgentLink" Foreground="{StaticResource Accent}">Install with an AI agent</Hyperlink>
-                        <Run Foreground="{StaticResource Subtle}" Text="  Copy a prompt for an agent such as Claude Code, which explains the install and asks you before it changes anything."/>
+                        <Run Foreground="{StaticResource Subtle}" Text="  Copy a prompt for an agent such as Claude Code. You get an explanation first, and nothing changes until you agree."/>
                     </TextBlock>
                 </StackPanel>
             </ScrollViewer>
@@ -82,7 +82,7 @@
                             </Border>
                         </DockPanel>
                         <TextBlock x:Name="SpaceText" Margin="0,6,0,0" Foreground="{StaticResource Subtle}" FontSize="13" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="FoldersHeading" Margin="0,14,0,4" FontSize="13" Text="The install creates or changes these folders in that location:"/>
+                        <TextBlock x:Name="FoldersHeading" Margin="0,14,0,4" FontSize="13" Text="Folders in that location that we create or change:"/>
                         <StackPanel x:Name="FoldersPanel" Margin="12,0,0,0"/>
                     </StackPanel>
                     <StackPanel x:Name="ComponentsSection">

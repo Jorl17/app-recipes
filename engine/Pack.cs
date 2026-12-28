@@ -528,7 +528,7 @@ sealed class SetupArchive
 }
 
 /// <summary>
-/// The contents of a packed setup, unpacked into a folder of its own in
+/// The contents of a packed setup, unpacked into a separate folder in
 /// %LOCALAPPDATA%\AppRecipes\unpack. We first unpack only the recipe, so
 /// the window can open at once, and the payload when it is needed.
 /// Dispose deletes the folder: one file or empty folder at a time, through

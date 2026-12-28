@@ -32,7 +32,7 @@
                     <StackPanel Margin="0,0,24,0">
                         <TextBlock Text="Install an app" FontWeight="SemiBold"/>
                         <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}"
-                                   Text="You have a setup file or a recipe. The agent explains what it installs, checks it against this PC and installs it after you agree."/>
+                                   Text="For a setup file or a recipe. You get an explanation and a check against this PC first, and nothing is installed until you agree."/>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -42,7 +42,7 @@
                     <StackPanel Margin="0,0,24,0">
                         <TextBlock Text="Make a setup" FontWeight="SemiBold"/>
                         <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}"
-                                   Text="An app is installed on this PC with its add-ons and settings. The agent turns it into a setup file that installs it again."/>
+                                   Text="For an app on this PC, with the add-ons and settings. You get a setup file with which you can install it again."/>
                     </StackPanel>
                 </DockPanel>
             </Border>

@@ -123,7 +123,7 @@ sealed class FilesStep : Step
         {
             (placed, dry ? "files to add" : "files added"),
             (replaced, dry ? "files to replace" : "files replaced"),
-            (adopted, dry ? "identical files to take over" : "identical files taken over"),
+            (adopted, dry ? "identical files to record as installed" : "identical files recorded as installed"),
             (skipped, "files already in place"),
             (kept, "files left as later steps changed them"),
         }.Where(p => p.Item1 > 0).Select(p => $"{p.Item1:N0} {p.Item2}").ToList();

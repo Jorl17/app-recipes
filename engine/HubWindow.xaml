@@ -32,7 +32,7 @@
                         <StackPanel Margin="0,0,24,0">
                             <TextBlock Text="My apps" FontSize="18" FontWeight="SemiBold"/>
                             <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}" Margin="0,4,0,0"
-                                       Text="The apps you installed with App Recipes. Back up their saves and settings to a folder you choose."/>
+                                       Text="Apps that you installed with App Recipes. Back up the saves and settings to a folder you choose."/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -95,7 +95,7 @@
                         <StackPanel Margin="0,0,24,0">
                             <TextBlock Text="Install an app" FontWeight="SemiBold"/>
                             <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}"
-                                       Text="Choose a setup file, such as Sonic Origins setup.exe. Its window shows what the install would change, and nothing changes until you press Install there."/>
+                                       Text="Choose a setup file, such as Sonic Origins setup.exe. You see first what would change, and nothing changes until you press Install."/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -105,7 +105,7 @@
                         <StackPanel Margin="0,0,24,0">
                             <TextBlock Text="Make a setup" FontWeight="SemiBold"/>
                             <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Subtle}"
-                                       Text="An AI agent, such as Claude Code, turns an app on this PC into a setup file. You copy a prompt for it."/>
+                                       Text="Use an AI agent, such as Claude Code, to turn an app on this PC into a setup file. You copy a prompt and paste it into the agent."/>
                         </StackPanel>
                     </DockPanel>
                 </Border>

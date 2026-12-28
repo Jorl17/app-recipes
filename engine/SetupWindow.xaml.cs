@@ -24,10 +24,10 @@ namespace AppRecipes;
 /// From there, an install goes through four steps, which the person can go
 /// back to: Options (location and components), Check (unpack, check, and
 /// compare with this PC), Review (what the install would change) and
-/// Install. Save backups and uninstall have screens of their own. Only the
+/// Install. Save backups and uninstall have separate screens. Only the
 /// buttons Install, Back up and Uninstall change anything.
 ///
-/// Each screen keeps its own log, which the person can show, select, copy
+/// There is a separate log for each screen, which the person can show, select, copy
 /// and save. Work runs on a background thread, and we add log lines in
 /// batches to a virtualized list, so thousands of lines stay responsive.
 /// </summary>
@@ -418,10 +418,10 @@ public partial class SetupWindow : Window
         HomeBackupButton.Visibility = recipe.SaveLocations.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         HomeUninstallButton.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
         HomeText.Text = tool != null
-            ? "This is the maintenance tool of this install. It backs up the saves and settings, and uninstalls."
+            ? "Use this maintenance tool to back up the saves and settings of this install, or to uninstall."
             : installed
-                ? "Install again to choose other components or repair the install. Nothing changes on this PC until you press Install at the end of the review."
-                : "An install has four steps: choose the location and the components, check the files, review what the install would change, and install. Nothing changes on this PC until you press Install at the end of the review.";
+                ? "Install again to choose other components or to repair the install. Nothing changes on this PC until you press Install at the end of the review."
+                : "There are four steps: choose the location and the components, check the files, review what would change, and install. Nothing changes on this PC until you press Install at the end of the review.";
         StatusText.Text = installed ? "Installed" : tool != null ? "Not installed" : "";
     }
 
@@ -593,12 +593,12 @@ public partial class SetupWindow : Window
         {
             free = "free space unknown";
         }
-        var needs = payloadBytes == null ? "Measuring the size" : $"Needs about {Gb(payloadBytes.Value)}";
+        var needs = payloadBytes == null ? "Measuring the size" : $"About {Gb(payloadBytes.Value)} needed";
         SpaceText.Text = $"{needs} · {free}";
         SpaceText.Foreground = payloadBytes != null && freeBytes >= 0 && payloadBytes > freeBytes
             ? CountBrushes[LogLevel.Error] : (Brush)FindResource("Subtle");
         if (packed != null && !NativeFiles.OnSameVolume(location, InstallRecord.StateDirectory))
-            SpaceText.Text += $". A setup file can only install on drive {Path.GetPathRoot(InstallRecord.StateDirectory)!.TrimEnd('\\')} for now.";
+            SpaceText.Text += $". From a setup file, you can only install on drive {Path.GetPathRoot(InstallRecord.StateDirectory)!.TrimEnd('\\')} for now.";
     }
 
     /// <summary>What an AI agent should install: this setup file, or the recipe and its payload folder.</summary>
@@ -610,13 +610,15 @@ public partial class SetupWindow : Window
 
     /// <summary>
     /// Make a log line easier to read in the review: paths inside the install
-    /// location become relative to it, and paths in the unpacked setup become
-    /// "the setup".
+    /// location become relative to it, and paths in the payload become "the
+    /// payload" or "the setup".
     /// </summary>
     string Readable(string line)
     {
         var location = Runner.InstallLocation(recipe, arguments.Variables).TrimEnd('\\');
-        if (packed != null) line = ReplaceIgnoringCase(line, packed.PayloadDirectory + "\\", "the setup, folder ");
+        line = packed != null
+            ? ReplaceIgnoringCase(line, packed.PayloadDirectory + "\\", "the setup, folder ")
+            : ReplaceIgnoringCase(line, payload.TrimEnd('\\') + "\\", "the payload, folder ");
         if (location.Length > 3) line = ReplaceIgnoringCase(line, location + "\\", "");
         return line;
     }
@@ -864,7 +866,7 @@ public partial class SetupWindow : Window
                 installFailed = true;
                 StatusText.Text = "Install stopped";
                 InstallPanel.Children.Add(Card(Text(message ?? "The install stopped.", bold: true)));
-                InstallPanel.Children.Add(Text("The steps before this one are complete, and nothing after it changed. The log shows the details.", subtle: true));
+                InstallPanel.Children.Add(Text("The steps before this one are complete, and nothing after it changed. See the log for the details.", subtle: true));
                 logs[Screen.Install].Shown = true;
                 UpdateLogVisibility();
             }
@@ -938,7 +940,7 @@ public partial class SetupWindow : Window
         uninstallPlanned = false;
         uninstallDone = false;
         UninstallPanel.Children.Clear();
-        UninstallPanel.Children.Add(Text("Checking what the uninstall would undo. Nothing is removed yet.", bold: true));
+        UninstallPanel.Children.Add(Text("Checking which changes can be undone. Nothing is removed yet.", bold: true));
         Show(Screen.Uninstall);
         RunTask(Screen.Uninstall, "Uninstall log", cancellable: false, determinate: false, (log, _) =>
         {
@@ -991,7 +993,7 @@ public partial class SetupWindow : Window
             }
             var details = new StackPanel();
             details.Children.Add(Text("Uninstalled", bold: true));
-            if (warningLines > 0) details.Children.Add(Text($"{warningLines:N0} changes were kept, because they were modified after the install. The log lists them.", subtle: true));
+            if (warningLines > 0) details.Children.Add(Text($"{warningLines:N0} changes were kept, because they were modified after the install. They are listed in the log.", subtle: true));
             UninstallPanel.Children.Add(Card(details));
             StatusText.Text = "Uninstalled";
         }, logPath, clear: false);
@@ -1190,7 +1192,7 @@ public partial class SetupWindow : Window
             catch (Exception error)
             {
                 writer.Error(error.ToString());
-                return (Ok: false, Message: "Unexpected error. The log shows the details.", Result: (object?)null);
+                return (Ok: false, Message: "Unexpected error. See the log for the details.", Result: (object?)null);
             }
         }).ContinueWith(task =>
         {

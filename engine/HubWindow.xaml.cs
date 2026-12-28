@@ -75,9 +75,9 @@ public partial class HubWindow : Window
         (TitleText.Text, SubtitleText.Text) = page switch
         {
             Page.Apps => ("My apps", "The apps installed with App Recipes on this PC."),
-            Page.Backup => ($"Back up {backupApp?.Recipe.Name}{(backupPart == null ? "" : ": " + backupPart.Label)}", "The backup is a new folder inside the folder below, with a checked copy of every file."),
+            Page.Backup => ($"Back up {backupApp?.Recipe.Name}{(backupPart == null ? "" : ": " + backupPart.Label)}", "We make a new folder inside the folder below, with a checked copy of every file."),
             Page.Setup => ("Install or make a setup", ""),
-            _ => (ProductInfo.Name, "Install apps with their mods and settings, and keep backups of their saves."),
+            _ => (ProductInfo.Name, "Install apps with mods and settings, and keep backups of the saves."),
         };
         SubtitleText.Visibility = SubtitleText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (page == Page.Apps) BuildAppRows();
@@ -95,7 +95,7 @@ public partial class HubWindow : Window
         {
             if (current != Page.Apps) return;
             var apps = task.Exception == null ? task.Result : new System.Collections.Generic.List<InstalledApp>();
-            NoAppsText.Text = "No apps are installed with App Recipes on this PC yet. An app appears here after it is installed from a setup file.";
+            NoAppsText.Text = "No apps are installed with App Recipes on this PC yet. You find an app here after you install it from a setup file.";
             NoAppsText.Visibility = apps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             foreach (var app in apps) AppRows.Children.Add(AppRow(app));
         }, TaskScheduler.FromCurrentSynchronizationContext());
@@ -158,7 +158,7 @@ public partial class HubWindow : Window
         return new Border { Style = (Style)FindResource("CardBorder"), Padding = new Thickness(20, 14, 20, 14), Child = card };
     }
 
-    /// <summary>A part of an app, under the app: its label, its folder, its last backup and its own backup.</summary>
+    /// <summary>A part of an app, under the app: the label, the folder, the last backup and the button for a backup.</summary>
     UIElement PartRow(InstalledApp app, RecipePart part, string folder, double indent)
     {
         var backup = new Button

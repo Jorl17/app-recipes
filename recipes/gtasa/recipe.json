@@ -40,23 +40,23 @@
       "name": "Grand Theft Auto: San Andreas",
       "version": "Steam build 459558",
       "source": "https://store.steampowered.com/app/12120/",
-      "description": "The Steam game, which the person installs through Steam. Every build is a folder of hard links to a downgraded copy of it.",
+      "description": "The game from Steam, which you install first. Every build is a folder of hard links to a downgraded copy of it.",
       "usage": [
-        "Three builds, each with its own desktop shortcut: Original (PS2 look), Proper Shaders + RoSA (modern lighting and HD textures) and SA_DirectX + RoSA (ENB, GTA V look).",
-        "All three share the saves and the game settings (resolution, draw distance, controls) in Documents\\GTA San Andreas User Files.",
-        "Keep the frame limiter on at 60 FPS in Options > Display Setup. Above 60 the game's physics break: car handling, swimming, climbing and some mission timers.",
-        "Options > Display Setup > Advanced > Draw Distance: all the way to the right. Project2DFX then adds the distant lights and traffic.",
-        "Leave the game's own anti-aliasing off. Each build smooths edges itself (SMAA in Original and Proper Shaders, the ENB in SA_DirectX).",
-        "The game renders in 4K through the Windowed Mode plugin, even though its resolution menu only lists up to 1920x1080 on a screen with display scaling.",
-        "Turn Steam Input off for the game in Steam (game properties > Controller), or Steam takes the DualSense away from the DualSense mod.",
-        "HDR: App Recipes HDR Output shows the Proper Shaders + RoSA build in HDR. Turn HDR on in Windows, and RTX HDR off for that build. For the other two, turn RTX HDR on for gta_sa.exe in the NVIDIA App.",
-        "After a crash, CrashInfo shows a window. Click \"Save to 'logs' folder\": the log goes to the logs folder of the build."
+        "Three builds, each with a separate desktop shortcut: Original (PS2 look), Proper Shaders + RoSA (modern lighting and HD textures) and SA_DirectX + RoSA (ENB, GTA V look).",
+        "The saves and the game settings (resolution, draw distance, controls) are the same for all three builds. They are in Documents\\GTA San Andreas User Files.",
+        "Keep the frame limiter on at 60 FPS in Options > Display Setup. Above 60, the physics of the game go wrong: car handling, swimming, climbing and some mission timers.",
+        "Options > Display Setup > Advanced > Draw Distance: all the way to the right. You then see the distant lights and traffic of Project2DFX.",
+        "Leave the anti-aliasing of the game off. There is a better one in each build (SMAA in Original, DLAA in Proper Shaders, the ENB in SA_DirectX).",
+        "The game is in 4K because of the plugin Windowed Mode, although you find only resolutions up to 1920x1080 in the menu on a screen with display scaling.",
+        "Turn Steam Input off for the game in Steam (game properties > Controller), or the DualSense mod does not work.",
+        "HDR: the Proper Shaders + RoSA build is in HDR with App Recipes HDR Output. Turn HDR on in Windows, and RTX HDR off for that build. For the other two, turn RTX HDR on for gta_sa.exe in the NVIDIA App.",
+        "After a crash, you see a window of CrashInfo. Click \"Save to 'logs' folder\". The log is then in the logs folder of the build."
       ],
       "changes": [
-        "Downgraded to version 1.0 US with the Jetpack Downgrader (see below). It changed 17 files: gta_sa.exe and gta-sa.exe, anim.img, gta3.img, gta_int.img, main.scm, script.img and the 10 radio stations in audio\\streams, which brings back the songs Rockstar removed.",
-        "gta_sa.exe and gta-sa.exe in each build are the Essentials Pack's game file: 1.0 US with the 4 GB (large address aware) flag set, one byte at file offset 150. RoSA and Proper Streaming need the extra memory.",
+        "Downgraded to version 1.0 US with the Jetpack Downgrader (see below). It changed 17 files: gta_sa.exe and gta-sa.exe, anim.img, gta3.img, gta_int.img, main.scm, script.img and the 10 radio stations in audio\\streams, so the songs that Rockstar removed are there again.",
+        "gta_sa.exe and gta-sa.exe in each build are the game file from the Essentials Pack: 1.0 US with the 4 GB (large address aware) flag set, one byte at file offset 150. The extra memory is necessary for RoSA and Proper Streaming.",
         "Windows compatibility option \"High DPI scaling override: Application\" for gta_sa.exe and gta-sa.exe of each build, so the game sees the full resolution of the screen.",
-        "data\\popcycle.dat, the game's table of how many pedestrians each kind of area may have every two hours, is written by build.py with fewer pedestrians at night: 50 % of the area's daytime peak at 10 pm, 30 % at midnight, 15 % at 2 am, 10 % at 4 am and 40 % at 6 am. In areas with bars, clubs and casinos it stays at 80 % at midnight and 50 % at 2 am. With Urbanize's 3x, the game's own table kept most areas nearly as full at night as by day."
+        "data\\popcycle.dat, the table with the number of pedestrians for each kind of area and time of day: fewer pedestrians at night, with 50 % of the highest number of the day at 10 pm, 30 % at midnight, 15 % at 2 am, 10 % at 4 am and 40 % at 6 am. In areas with bars, clubs and casinos it stays at 80 % at midnight and 50 % at 2 am. Without this change, and with the setting 3x in Urbanize, most areas were nearly as full at night as by day."
       ]
     },
     {
@@ -69,7 +69,7 @@
       "download": "https://github.com/Zalexanninev15/Jetpack-Downgrader/releases/download/2.3.0.1/JPD.zip",
       "file": "JPD.zip",
       "sha256": "f7400527b1a311683a526dafe17fb76f94e1ca8a7b560a2d9531e438fd46649f",
-      "description": "Used once to downgrade the Steam game to 1.0 US, with its patches downloaded from its own source. It is not part of the install.",
+      "description": "The program with which the Steam game was downgraded to 1.0 US, once. It is not part of the install.",
       "changes": [
         "Settings used: no desktop shortcut, no moving of the game folder, no DirectPlay, no modifications, no backup."
       ]
@@ -82,10 +82,10 @@
       "source": "https://www.mixmods.com.br/2019/06/sa-essentials-pack/",
       "file": "SA_-_Essentials_Pack.zip",
       "sha256": "7df84875fa815ae6febcf3fabfb6d09ea7df9a0861f418d4eb4ac28cd9b36bda",
-      "description": "Silent's ASI Loader, CLEO 4.4.4, CLEO+ 1.2.0, ModLoader 0.3.10, SilentPatch Build 34.1, Windowed Mode, Framerate Vigilante, CrashInfo, RepairGTA, RunDLL32 Fix and NoDEP: the base that the other mods load through.",
+      "description": "The base for all other mods: ASI Loader by Silent, CLEO 4.4.4, CLEO+ 1.2.0, ModLoader 0.3.10, SilentPatch Build 34.1, Windowed Mode, Framerate Vigilante, CrashInfo, RepairGTA, RunDLL32 Fix and NoDEP.",
       "changes": [
-        "The pack's unofficial Widescreen Fix (modloader\\_ESSENTIALS\\Widescreen Fix by ThirteenAG) is removed. We use the official one (below).",
-        "Windowed Mode (III.VC.SA.WindowedMode.ini): resolutionX = 3840 and resolutionY = 2160, because on a screen with display scaling the game's own resolution list stops at the scaled size. This is for a 4K screen."
+        "The unofficial Widescreen Fix of the pack (modloader\\_ESSENTIALS\\Widescreen Fix by ThirteenAG) is removed. We use the official one (below).",
+        "Windowed Mode (III.VC.SA.WindowedMode.ini): resolutionX = 3840 and resolutionY = 2160, because on a screen with display scaling, there are only smaller resolutions in the menu of the game. This is for a 4K screen."
       ]
     },
     {
@@ -99,8 +99,8 @@
       "sha256": "0837bbdc0548a4a952f924adefd2bb6eacc866407f153844fe1f56995668c42c",
       "description": "More than 100 fixes for bugs and crashes. The copy in the Essentials Pack is the same file.",
       "changes": [
-        "SilentPatchSA.ini: maverick and skimmer removed from [RotorFixExceptions], because Proper Fixes repairs their rotor textures.",
-        "SA_DirectX build: SunSizeHack = 0, because SA_DirectX brings its own time cycle."
+        "SilentPatchSA.ini: maverick and skimmer removed from [RotorFixExceptions], because the rotor textures are already repaired in Proper Fixes.",
+        "SA_DirectX build: SunSizeHack = 0, because there is another time cycle in SA_DirectX."
       ]
     },
     {
@@ -112,7 +112,7 @@
       "source": "https://github.com/GTAmodding/III.VC.SA.LimitAdjuster",
       "file": "III.VC.SA.LimitAdjuster.zip",
       "sha256": "4e0e21ef0eb9e9c9059d2ed03635f68c3461881faf2416d7b69342080bdd6b5f",
-      "description": "Raises the game's internal limits. Proper Fixes and Urbanize need it."
+      "description": "Higher internal limits of the game. Required for Proper Fixes and Urbanize."
     },
     {
       "name": "Widescreen Fix",
@@ -125,8 +125,8 @@
       "sha256": "563078bfae5ad93be548d9378d4a97809762fb3a8dfdf0ef65e6023beadeb3ae",
       "description": "Correct picture and HUD on wide screens.",
       "changes": [
-        "Only GTASA.WidescreenFix.asi and .ini, in modloader\\Widescreen Fix. Its own ASI loader (vorbisFile.dll) is left out, because the Essentials Pack has one.",
-        "Proper Shaders and SA_DirectX builds: SMAA = 0, because the graphics mod smooths edges itself."
+        "Only GTASA.WidescreenFix.asi and .ini, in modloader\\Widescreen Fix. The ASI loader (vorbisFile.dll) is left out, because there is already one in the Essentials Pack.",
+        "Proper Shaders and SA_DirectX builds: SMAA = 0, because edges are already smoothed by the graphics mod."
       ]
     },
     {
@@ -137,14 +137,14 @@
       "source": "https://www.mixmods.com.br/2022/03/sa-mixsets/",
       "file": "SA_-_MixSets_-_password_mixmods.com.br.zip",
       "sha256": "91fd803dae7a4d529b89df5b6c5e710681a1edc17f63778915f179f37b1a6fd5",
-      "description": "Many small fixes and settings, each switchable in its ini file.",
+      "description": "Many small fixes and settings. You can switch each one in the ini file.",
       "changes": [
         "MixSets.ini from the \"Fixes (DEFAULT)\" preset, not the one next to the asi, whose RandWheelDettach = 1 is incompatible with SilentPatch.",
-        "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because the graphics mod sets anisotropic filtering.",
-        "People appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 120 (65), PedDespawnOffScr 100 (54.5), PedDrawDist 120 (60), VehDrawDist 1000 (150), VehLodDist 150 (70); the game's values in brackets. Urbanize sets how many people there are, not these distances.",
-        "VehDensity, VehPopulationMult, VehDespawnOnScr and VehDespawnOffScr are commented out, because SA-TrafficEnhanced sets how many cars there are and how far away they appear and are deleted.",
+        "Proper Shaders and SA_DirectX builds: ForceAnisotropic = 0, because anisotropic filtering is already set by the graphics mod.",
+        "People appear farther away and stay visible longer, so they do not pop in close to the player: PedSpawnOnScr 90 (50.5), PedSpawnOffScr 55 (42.5), PedDespawnOnScr 120 (65), PedDespawnOffScr 100 (54.5), PedDrawDist 120 (60), VehDrawDist 1000 (150), VehLodDist 150 (70); the original values are in brackets. The number of people is a setting of Urbanize.",
+        "VehDensity, VehPopulationMult, VehDespawnOnScr and VehDespawnOffScr are commented out, because the number of cars and the distances are settings of SA-TrafficEnhanced.",
         "Both ped deletion distances must be larger than PedSpawnOnScr: in the game code an ordinary pedestrian is deleted beyond PedDespawnOffScr whether on screen or not, so people created farther out fade away at once.",
-        "VehDrawDist reaches well past 300 m because SA-TrafficEnhanced hands its distant cars over to real traffic at about 300 m, and the game draws no car beyond VehDrawDist."
+        "VehDrawDist reaches well past 300 m because distant cars of SA-TrafficEnhanced become real traffic at about 300 m, and no car is drawn beyond VehDrawDist."
       ]
     },
     {
@@ -155,9 +155,9 @@
       "source": "https://www.nexusmods.com/gtasanandreas/mods/3115",
       "file": "SATrafficEnhanced 1.0.8 3115 1.0.8 2026-12-11T15-27Z FLZS0s5L0.zip",
       "sha256": "2ac906bad0ca2add66e3efe4ea9b7704dc2895da2134835909a32b645f022967",
-      "description": "Busier traffic that appears farther away, distant cars and their lights on the roads to the horizon, and drivers who keep their distance, overtake, give way at junctions and pull over for sirens. Needs Project2DFX and Open Limit Adjuster.",
+      "description": "Busier traffic that appears farther away, distant cars and their lights on the roads to the horizon, and drivers who keep their distance, overtake, give way at junctions and pull over for sirens. Requires Project2DFX and Open Limit Adjuster.",
       "changes": [
-        "SATrafficEnhanced.ini written by the build: Preset = 3 (cars appear three times as far away as in the original game, and twice as many cars), with the mod's other defaults."
+        "SATrafficEnhanced.ini: Preset = 3 (cars appear three times as far away as in the original game, and twice as many cars), with the default values for the rest."
       ]
     },
     {
@@ -166,7 +166,7 @@
       "date": "2026-12-20",
       "author": "App Recipes",
       "source": "our own add-on, repository scene-traffic, commit be24e85",
-      "description": "Our add-on for SA-TrafficEnhanced. The traffic mod writes its own density over the game's traffic density, so the 0 the game sets for every cutscene and the values mission scripts set were lost, and traffic drove into cutscenes. The add-on keeps the density the game asks for in a variable of its own and makes the traffic mod's generator follow it: no new cars at 0, the mod's traffic times the game's density otherwise. While the game asks for 0 it also holds back the traffic mod's tow trucks and its pair-of-cars event, skips the mod's distant traffic, which the mod draws itself and which has no collision, and removes random cars at the original game's distances instead of the mod's larger ones. It removes no car the original game would keep.",
+      "description": "Our add-on for SA-TrafficEnhanced. No traffic in cutscenes, and in missions as much traffic as in the original game. With the traffic mod alone, cars drove into cutscenes.",
       "changes": [],
       "when": "original"
     },
@@ -176,7 +176,7 @@
       "date": "2026-12-20",
       "author": "App Recipes",
       "source": "our own add-on, repository scene-traffic, commit be24e85",
-      "description": "Our add-on for SA-TrafficEnhanced. The traffic mod writes its own density over the game's traffic density, so the 0 the game sets for every cutscene and the values mission scripts set were lost, and traffic drove into cutscenes. The add-on keeps the density the game asks for in a variable of its own and makes the traffic mod's generator follow it: no new cars at 0, the mod's traffic times the game's density otherwise. While the game asks for 0 it also holds back the traffic mod's tow trucks and its pair-of-cars event, skips the mod's distant traffic, which the mod draws itself and which has no collision, and removes random cars at the original game's distances instead of the mod's larger ones. It removes no car the original game would keep.",
+      "description": "Our add-on for SA-TrafficEnhanced. No traffic in cutscenes, and in missions as much traffic as in the original game. With the traffic mod alone, cars drove into cutscenes.",
       "changes": [],
       "when": "sadirectx"
     },
@@ -185,7 +185,7 @@
       "version": "1.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-scene-traffic",
-      "description": "SA-TrafficEnhanced follows the traffic that cutscenes and missions ask for.",
+      "description": "No traffic in cutscenes, and in missions as much traffic as in the original game, with SA-TrafficEnhanced.",
       "when": "propershaders"
     },
     {
@@ -194,7 +194,7 @@
       "date": "2026-12-20",
       "author": "App Recipes",
       "source": "our own add-on, repository anim-watch, commit 882c016",
-      "description": "A diagnostic for a crash in the game's animation update. It logs every animation file the game loads and unloads, and every pedestrian or vehicle that still plays an animation from a file being unloaded, with its model, to AppRecipes.AnimWatch.log next to it. It changes no behaviour, and every pointer it follows is checked before it reads it.",
+      "description": "For finding the cause of a crash in the animations: a log of every animation file that is loaded or unloaded, in AppRecipes.AnimWatch.log. Nothing in the game changes.",
       "changes": [],
       "when": "original"
     },
@@ -204,7 +204,7 @@
       "date": "2026-12-20",
       "author": "App Recipes",
       "source": "our own add-on, repository anim-watch, commit 882c016",
-      "description": "A diagnostic for a crash in the game's animation update. It logs every animation file the game loads and unloads, and every pedestrian or vehicle that still plays an animation from a file being unloaded, with its model, to AppRecipes.AnimWatch.log next to it. It changes no behaviour, and every pointer it follows is checked before it reads it.",
+      "description": "For finding the cause of a crash in the animations: a log of every animation file that is loaded or unloaded, in AppRecipes.AnimWatch.log. Nothing in the game changes.",
       "changes": [],
       "when": "sadirectx"
     },
@@ -213,7 +213,7 @@
       "version": "1.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-anim-watch",
-      "description": "Logs which animation files the game loads and unloads, to find the cause of crashes.",
+      "description": "For finding the cause of crashes: a log of every animation file that is loaded or unloaded.",
       "when": "propershaders"
     },
     {
@@ -224,14 +224,14 @@
       "source": "https://www.mixmods.com.br/2020/02/sa-project2dfx/",
       "file": "SA_-_Project2dfx.zip",
       "sha256": "a10694be768ddeafa2ae76d57d8799bb68373f80291dbc60267aa60e88a16422",
-      "description": "Distant lights, longer draw distance and distant traffic. MixMods' build, which multiplies the draw distance instead of forcing it to 300 m.",
+      "description": "Distant lights, a longer draw distance and distant traffic. This is the build by MixMods, in which the draw distance is multiplied and not set to 300 m.",
       "usage": [
         "Settings: modloader\\Project2DFX\\SALodLights.ini (the \"optimized - default\" preset). Other presets: high, low and original, in the (settings) folder of the download."
       ],
       "changes": [
-        "We use MixMods' build 4.4 instead of the official rolling build (gtasa release of 2026-12-17), which crashed in SALodLights when Proper Shaders drew the lights after the first cutscene.",
-        "Without its copy of Open Limit Adjuster, which is installed once (above).",
-        "SALodLights.ini: the \"high\" preset with 1.5 times its draw distances: MinDrawDistanceOnTheGround 1800, LODObjectsDrawDistance 3000, GenericObjectsDrawDistance 3.0, AllNormalObjectsDrawDistance 3.0, VegetationDrawDistance 3.75."
+        "We use build 4.4 by MixMods instead of the official rolling build (gtasa release of 2026-12-17), which crashed in SALodLights when Proper Shaders drew the lights after the first cutscene.",
+        "Without the copy of Open Limit Adjuster, because it is already installed (above).",
+        "SALodLights.ini: the \"high\" preset with draw distances 1.5 times as large: MinDrawDistanceOnTheGround 1800, LODObjectsDrawDistance 3000, GenericObjectsDrawDistance 3.0, AllNormalObjectsDrawDistance 3.0, VegetationDrawDistance 3.75."
       ]
     },
     {
@@ -241,10 +241,10 @@
       "author": "Junior_Djjr, Jéssica Natália and others",
       "source": "https://www.mixmods.com.br/2026/06/sa-proper-fixes/",
       "file": "Proper_Fixes.7z (Original) and Proper_Fixes_-_for_RoSA_Evolved.7z (the RoSA builds)",
-      "description": "A large pack of fixes for models, textures and map. Proper Shaders requires it.",
+      "description": "A large pack of fixes for models, textures and the map. Required for Proper Shaders.",
       "changes": [
         "The Original build uses the standard version (SHA-256 036c02cb5c80f504ed2130f568d743915a64dd55b77f799f07055b152fccd0fb), the two RoSA builds the version for RoSA Evolved (SHA-256 f3e41a483743a0752e9b4ddae524132b3d65a2192474103a3d3d9c68047987ed).",
-        "RoSA builds: ModLoader priority Proper Fixes = 60 in modloader.ini, above RoSA's 50, as the mod page asks."
+        "RoSA builds: ModLoader priority Proper Fixes = 60 in modloader.ini, above the 50 of RoSA, as described on the page of the mod."
       ]
     },
     {
@@ -255,7 +255,7 @@
       "source": "https://www.mixmods.com.br/2026/12/proper-streaming/",
       "file": "Proper_Streaming.zip",
       "sha256": "9dd4ff40acb88fd7fbd6931c0d6ff3d07aa3eaf320ca3cd565bce00e757298d2",
-      "description": "Smoother streaming of the world, and more memory for it through ProperStreaming64.exe. It replaces Improved Streaming.",
+      "description": "Smoother loading of the world while you move, and more memory for it, in the separate program ProperStreaming64.exe. It is installed instead of Improved Streaming.",
       "changes": [
         "Settings preset \"A - without HD mods\" in the Original build, and \"Z - for RoSA Evolved\" in the two RoSA builds."
       ]
@@ -269,12 +269,12 @@
       "download": "https://silent.rockstarvision.com/uploads/GInputSA.zip",
       "file": "GInputSA.zip",
       "sha256": "b6d03e3322c61eda3c582dda062f3547dd06b73c3ff8298ee4aaf0d81a9ec201",
-      "description": "Proper controller support. The DualSense mod needs it.",
+      "description": "Better controller support. Required for the DualSense mod.",
       "usage": [
         "Controls in the GTA IV layout: R2 accelerates and fires, L2 brakes and aims. Looking up and down is inverted (InvertLook in [Pad1] of modloader\\GInput\\GInputSA.ini)."
       ],
       "changes": [
-        "GInputSA.ini: ControlsSet = 2 (GTA IV layout, driving on R2 and L2), PlayStationButtons = 1, and InvertLook = 1 for the first controller: looking and aiming up and down are inverted. InvertRightYAxis stays 0, because it would invert the stick for every mod, the weapon and radio wheels too."
+        "GInputSA.ini: ControlsSet = 2 (GTA IV layout, driving on R2 and L2), PlayStationButtons = 1, and InvertLook = 1 for the first controller: looking and aiming up and down are inverted. InvertRightYAxis stays 0, because with it the stick is inverted for every mod, also for the weapon and radio wheels."
       ]
     },
     {
@@ -290,20 +290,20 @@
       "usage": [
         "Menu: Mute + D-Pad Right (F11 in the Proper Shaders build).",
         "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right).",
-        "Drive-by with Modern: hold Square or Circle to look left or right and press L1 to shoot to that side, as in the original game. Turning the camera to a side with the right stick does the same while L1 is held. The touchpad turns the free-aim drive-by of Manual DriveBy Remake on and off: the reticle stays up, the right stick aims and L1 shoots.",
+        "Drive-by with Modern: hold Square or Circle to look left or right and press L1 to shoot to that side, as in the original game. You can also turn the camera to a side with the right stick while you hold L1. Press the touchpad to switch the free aim of Manual DriveBy Remake on and off. In it, aim with the right stick and shoot with L1.",
         "On a BMX, L1 is the bunny hop; hold it to jump higher.",
-        "Options > Aim not inverted: up and down are normal while aiming, and the camera stays inverted (GInput's InvertLook)."
+        "Options > Aim not inverted: up and down are normal while aiming, and the camera stays inverted (InvertLook of GInput)."
       ],
       "changes": [
-        "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics (commit 55d3774), built with llvm-mingw 20261215. Its version information and log say 2.2.1.1, App Recipes build.",
+        "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics (commit 55d3774), built with llvm-mingw 20261215. The version in the log is 2.2.1.1, App Recipes build.",
         "HD haptics over Bluetooth: output report 0x32 at 3 kHz (commit b66dae1).",
-        "The Definitive Edition's vehicle button layouts Modern and Modern Alt (commit 0cc7cfa).",
-        "BMX bunny hop on L1 (commit 9ff561c): GInput's GTA IV controls read L1 as look left on a bicycle, so L1 sends nothing there, and the add-on puts the DualSense's L1 into the two buttons the bunny hop code reads (L1, and Square with GInput) only while CBmx::ProcessBunnyHop runs.",
-        "Drive-by with the Modern layout (commits c6bef4d, 2b124e5, 8fb7e21, 9f5de43): the add-on answers the game's look checks (CPad::GetLookLeft, GetLookRight, GetLookBehindForCar) in vehicles from Square, Circle and R3, so they no longer send the LB and RB that start Manual DriveBy Remake's free aim. The touchpad switches a free-aim mode in which LB, the mod's aim, is held and L1 sends RB, its shoot; the two camera changes the mod makes at start are applied only in that mode. While L1 is held with an SMG, the side the camera looks to (beyond 10 degrees in a car, 25 on a bike) is the side of the game's own drive-by (CVehicle::DoDriveByShootings).",
-        "Aim not inverted (commit b84613b), a setting in the menu: while the camera is an aiming camera, the right stick's up and down are flipped before GInput sees them, so GInput's InvertLook inverts only the camera.",
-        "The game's own menu gets the pad unchanged, also after pausing in a vehicle or while aiming (commit bba6a63).",
-        "Pointers above 2 GB are accepted, as gta_sa.exe is large-address aware (commit 9f5de43).",
-        "Original and SA_DirectX builds: [Menu] Key = 0, because F11 also reloads SkyGfx. The pad combination Mute + Right still opens the menu.",
+        "The vehicle button layouts Modern and Modern Alt of the Definitive Edition (commit 0cc7cfa).",
+        "BMX bunny hop on L1 (commit 9ff561c): in the GTA IV controls of GInput, L1 is look left on a bicycle. We set the two buttons for the bunny hop (L1, and Square with GInput) only during CBmx::ProcessBunnyHop.",
+        "Drive-by with the Modern layout (commits c6bef4d, 2b124e5, 8fb7e21, 9f5de43): you look left, right and behind with Square, Circle and R3 (CPad::GetLookLeft, GetLookRight, GetLookBehindForCar), without starting the free aim of Manual DriveBy Remake. You switch that free aim with the touchpad. While you hold L1 with an SMG, you shoot to the side to which you turned the camera (beyond 10 degrees in a car, 25 on a bike), as in the original game (CVehicle::DoDriveByShootings).",
+        "Aim not inverted (commit b84613b), a setting in the menu: while you aim, we flip up and down of the right stick before GInput, so InvertLook of GInput is only for the camera.",
+        "In the menu of the game the controller is unchanged, also after pausing in a vehicle or while aiming (commit bba6a63).",
+        "We accept pointers above 2 GB, because more memory is allowed in our gta_sa.exe (commit 9f5de43).",
+        "Original and SA_DirectX builds: [Menu] Key = 0, because F11 is also the key for reloading SkyGfx. You still open the menu with Mute + Right.",
         "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern), and AimNotInverted = 1."
       ],
       "when": "original"
@@ -321,20 +321,20 @@
       "usage": [
         "Menu: Mute + D-Pad Right (F11 in the Proper Shaders build).",
         "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right).",
-        "Drive-by with Modern: hold Square or Circle to look left or right and press L1 to shoot to that side, as in the original game. Turning the camera to a side with the right stick does the same while L1 is held. The touchpad turns the free-aim drive-by of Manual DriveBy Remake on and off: the reticle stays up, the right stick aims and L1 shoots.",
+        "Drive-by with Modern: hold Square or Circle to look left or right and press L1 to shoot to that side, as in the original game. You can also turn the camera to a side with the right stick while you hold L1. Press the touchpad to switch the free aim of Manual DriveBy Remake on and off. In it, aim with the right stick and shoot with L1.",
         "On a BMX, L1 is the bunny hop; hold it to jump higher.",
-        "Options > Aim not inverted: up and down are normal while aiming, and the camera stays inverted (GInput's InvertLook)."
+        "Options > Aim not inverted: up and down are normal while aiming, and the camera stays inverted (InvertLook of GInput)."
       ],
       "changes": [
-        "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics (commit 55d3774), built with llvm-mingw 20261215. Its version information and log say 2.2.1.1, App Recipes build.",
+        "Aleks.DualSense.SA.asi is our build of version 2.2.1 from our branch bluetooth-haptics (commit 55d3774), built with llvm-mingw 20261215. The version in the log is 2.2.1.1, App Recipes build.",
         "HD haptics over Bluetooth: output report 0x32 at 3 kHz (commit b66dae1).",
-        "The Definitive Edition's vehicle button layouts Modern and Modern Alt (commit 0cc7cfa).",
-        "BMX bunny hop on L1 (commit 9ff561c): GInput's GTA IV controls read L1 as look left on a bicycle, so L1 sends nothing there, and the add-on puts the DualSense's L1 into the two buttons the bunny hop code reads (L1, and Square with GInput) only while CBmx::ProcessBunnyHop runs.",
-        "Drive-by with the Modern layout (commits c6bef4d, 2b124e5, 8fb7e21, 9f5de43): the add-on answers the game's look checks (CPad::GetLookLeft, GetLookRight, GetLookBehindForCar) in vehicles from Square, Circle and R3, so they no longer send the LB and RB that start Manual DriveBy Remake's free aim. The touchpad switches a free-aim mode in which LB, the mod's aim, is held and L1 sends RB, its shoot; the two camera changes the mod makes at start are applied only in that mode. While L1 is held with an SMG, the side the camera looks to (beyond 10 degrees in a car, 25 on a bike) is the side of the game's own drive-by (CVehicle::DoDriveByShootings).",
-        "Aim not inverted (commit b84613b), a setting in the menu: while the camera is an aiming camera, the right stick's up and down are flipped before GInput sees them, so GInput's InvertLook inverts only the camera.",
-        "The game's own menu gets the pad unchanged, also after pausing in a vehicle or while aiming (commit bba6a63).",
-        "Pointers above 2 GB are accepted, as gta_sa.exe is large-address aware (commit 9f5de43).",
-        "Original and SA_DirectX builds: [Menu] Key = 0, because F11 also reloads SkyGfx. The pad combination Mute + Right still opens the menu.",
+        "The vehicle button layouts Modern and Modern Alt of the Definitive Edition (commit 0cc7cfa).",
+        "BMX bunny hop on L1 (commit 9ff561c): in the GTA IV controls of GInput, L1 is look left on a bicycle. We set the two buttons for the bunny hop (L1, and Square with GInput) only during CBmx::ProcessBunnyHop.",
+        "Drive-by with the Modern layout (commits c6bef4d, 2b124e5, 8fb7e21, 9f5de43): you look left, right and behind with Square, Circle and R3 (CPad::GetLookLeft, GetLookRight, GetLookBehindForCar), without starting the free aim of Manual DriveBy Remake. You switch that free aim with the touchpad. While you hold L1 with an SMG, you shoot to the side to which you turned the camera (beyond 10 degrees in a car, 25 on a bike), as in the original game (CVehicle::DoDriveByShootings).",
+        "Aim not inverted (commit b84613b), a setting in the menu: while you aim, we flip up and down of the right stick before GInput, so InvertLook of GInput is only for the camera.",
+        "In the menu of the game the controller is unchanged, also after pausing in a vehicle or while aiming (commit bba6a63).",
+        "We accept pointers above 2 GB, because more memory is allowed in our gta_sa.exe (commit 9f5de43).",
+        "Original and SA_DirectX builds: [Menu] Key = 0, because F11 is also the key for reloading SkyGfx. You still open the menu with Mute + Right.",
         "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern), and AimNotInverted = 1."
       ],
       "when": "sadirectx"
@@ -351,19 +351,19 @@
       "description": "Adaptive triggers per weapon and vehicle, HD haptics, light bar and player LEDs for the DualSense, over USB and Bluetooth.",
       "usage": [
         "Menu: Mute + D-Pad Right (F11).",
-        "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind). In a car with nitro, Circle fires the nitro instead of looking right, Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right).",
-        "Drive-by with Modern: hold Square or Circle to look left or right and press L1 to shoot to that side, as in the original game. Turning the camera to a side with the right stick does the same while L1 is held. The touchpad turns the free-aim drive-by of Manual DriveBy Remake on and off: the reticle stays up, the right stick aims and L1 shoots.",
+        "Car buttons in the menu under Options > Vehicle controls: Modern (R1 handbrake, Square/Circle look left/right, L1 fire, R3 look behind, and in a car with nitro, Circle for nitro), Modern Alt (Square handbrake, L1/R1 look left/right) or GInput (Cross handbrake, L1/R1 look left/right).",
+        "Drive-by with Modern: hold Square or Circle to look left or right and press L1 to shoot to that side, as in the original game. You can also turn the camera to a side with the right stick while you hold L1. Press the touchpad to switch the free aim of Manual DriveBy Remake on and off. In it, aim with the right stick and shoot with L1.",
         "On a BMX, L1 is the bunny hop; hold it to jump higher.",
-        "Options > Aim not inverted: up and down are normal while aiming, and the camera stays inverted (GInput's InvertLook)."
+        "Options > Aim not inverted: up and down are normal while aiming, and the camera stays inverted (InvertLook of GInput)."
       ],
       "changes": [
         "HD haptics over Bluetooth: output report 0x32 at 3 kHz (commit b66dae1).",
-        "The Definitive Edition's vehicle button layouts Modern and Modern Alt (commit 0cc7cfa).",
-        "BMX bunny hop on L1 (commit 9ff561c): GInput's GTA IV controls read L1 as look left on a bicycle, so L1 sends nothing there, and the add-on puts the DualSense's L1 into the two buttons the bunny hop code reads (L1, and Square with GInput) only while CBmx::ProcessBunnyHop runs.",
-        "Drive-by with the Modern layout (commits c6bef4d, 2b124e5, 8fb7e21, 9f5de43): the add-on answers the game's look checks (CPad::GetLookLeft, GetLookRight, GetLookBehindForCar) in vehicles from Square, Circle and R3, so they no longer send the LB and RB that start Manual DriveBy Remake's free aim. The touchpad switches a free-aim mode in which LB, the mod's aim, is held and L1 sends RB, its shoot; the two camera changes the mod makes at start are applied only in that mode. While L1 is held with an SMG, the side the camera looks to (beyond 10 degrees in a car, 25 on a bike) is the side of the game's own drive-by (CVehicle::DoDriveByShootings).",
-        "Aim not inverted (commit b84613b), a setting in the menu: while the camera is an aiming camera, the right stick's up and down are flipped before GInput sees them, so GInput's InvertLook inverts only the camera.",
-        "The game's own menu gets the pad unchanged, also after pausing in a vehicle or while aiming (commit bba6a63).",
-        "Pointers above 2 GB are accepted, as gta_sa.exe is large-address aware (commit 9f5de43).",
+        "The vehicle button layouts Modern and Modern Alt of the Definitive Edition (commit 0cc7cfa).",
+        "BMX bunny hop on L1 (commit 9ff561c): in the GTA IV controls of GInput, L1 is look left on a bicycle. We set the two buttons for the bunny hop (L1, and Square with GInput) only during CBmx::ProcessBunnyHop.",
+        "Drive-by with the Modern layout (commits c6bef4d, 2b124e5, 8fb7e21, 9f5de43): you look left, right and behind with Square, Circle and R3 (CPad::GetLookLeft, GetLookRight, GetLookBehindForCar), without starting the free aim of Manual DriveBy Remake. You switch that free aim with the touchpad. While you hold L1 with an SMG, you shoot to the side to which you turned the camera (beyond 10 degrees in a car, 25 on a bike), as in the original game (CVehicle::DoDriveByShootings).",
+        "Aim not inverted (commit b84613b), a setting in the menu: while you aim, we flip up and down of the right stick before GInput, so InvertLook of GInput is only for the camera.",
+        "In the menu of the game the controller is unchanged, also after pausing in a vehicle or while aiming (commit bba6a63).",
+        "We accept pointers above 2 GB, because more memory is allowed in our gta_sa.exe (commit 9f5de43).",
         "Aleks.DualSense.SA.ini: [Controls] VehicleLayout = 1 (Modern)."
       ],
       "when": "propershaders"
@@ -376,14 +376,14 @@
       "source": "https://www.mixmods.com.br/2019/04/gta-v-hud-by-dk22pac-next-gen-old-gen/",
       "file": "GTA_5_HUD_by_DK22Pac_-_Next-gen.7z",
       "sha256": "c9c8dd40cffff24f855d2679a87d4bbbec19a7c5dc07709ce33da6424da711ae",
-      "description": "The whole interface in the GTA V style: minimap with GPS, money, wanted stars, phone and crosshairs. Its weapon wheel is replaced by the Void Weapon Wheel.",
+      "description": "The whole interface in the GTA V style: minimap with GPS, money, wanted stars, phone and crosshairs. For the weapon wheel we use Void Weapon Wheel instead.",
       "usage": [
-        "Numpad * opens the phone. Settings: GTAVHud_by_DK22Pac\\V_HUD_by_DK22Pac.ini. Its own weapon wheel is switched off."
+        "Press numpad * for the phone. Settings: GTAVHud_by_DK22Pac\\V_HUD_by_DK22Pac.ini. The weapon wheel of this mod is off."
       ],
       "changes": [
-        "Proper Shaders + RoSA build: the files are the originals, and App Recipes Mod Patches changes them in memory.",
-        "Original and SA_DirectX builds: V_HUD_by_DK22Pac.asi is patched: four instructions in its weapon selector setup are replaced by NOP, at file offsets 0x2065D (c6 01 90), 0x20683 (88 1a), 0x206A6 (c6 00 90) and 0x206CA (88 19). They wrote 0x90 0xE9 at 0x0060D8C6 and 0x0060DA85 in the game (CPlayerPed::ProcessWeaponSwitch), where the Void Weapon Wheel writes its own jump. With both, the game crashed when the campaign started. Original SHA-256 202977ef97eb8314a51753e6127add090a3ac69b47ac8ff61d227e62a0eedc35, patched 72706932a36c4b1e8cc1ae3237df6e3e9208b5991c6aa6099e26d05d18f4ae88.",
-        "Original and SA_DirectX builds: controls.dat: the three WEAPON_WHEEL_DISPLAY lines are removed, so its own wheel never opens.",
+        "Proper Shaders + RoSA build: the files are the originals, and we make our changes in memory with App Recipes Mod Patches.",
+        "Original and SA_DirectX builds: V_HUD_by_DK22Pac.asi is patched: we replaced four instructions of the weapon selector with NOP, at file offsets 0x2065D (c6 01 90), 0x20683 (88 1a), 0x206A6 (c6 00 90) and 0x206CA (88 19). They changed the same place in the game as Void Weapon Wheel (0x0060D8C6 and 0x0060DA85 in CPlayerPed::ProcessWeaponSwitch), so the game crashed at the start of the campaign. Original SHA-256 202977ef97eb8314a51753e6127add090a3ac69b47ac8ff61d227e62a0eedc35, patched 72706932a36c4b1e8cc1ae3237df6e3e9208b5991c6aa6099e26d05d18f4ae88.",
+        "Original and SA_DirectX builds: controls.dat: we removed the three WEAPON_WHEEL_DISPLAY lines, so there is only one weapon wheel.",
         "Proper Shaders + RoSA build: V_HUD_by_DK22Pac.ini: the money and the clock are always on screen ([MONEY] bDisplayAlways = 1, [CLOCK] bEnableClock = 1 and bDisplayAlways = 1)."
       ]
     },
@@ -395,12 +395,12 @@
       "source": "https://libertycity.net/files/gta-san-andreas/245135-toggle-hydraulics-extended.html",
       "file": "toggle-hydraulics-extended_1793055355_5814.7z",
       "sha256": "099c74883b9472bc3bc2262eab55cb276998d38d8cf7898179039a89e76a4742",
-      "description": "A CLEO script that switches a car's hydraulics off and on. In a car with hydraulics the game gives the right stick to the hydraulics, so the camera cannot be moved.",
+      "description": "Switch the hydraulics of a car off and on. While they are on, you cannot move the camera with the right stick.",
       "usage": [
-        "In a car with hydraulics, press D-Pad Left or T to switch the hydraulics off and on. While they are off, the right stick moves the camera. During missions the toggle is disabled, so mission cars keep their hydraulics."
+        "In a car with hydraulics, press D-Pad Left or T to switch the hydraulics off and on. While they are off, you move the camera with the right stick. You cannot switch them during missions."
       ],
       "changes": [
-        "cleo\\ToggleHydraulics.ini: UseAlternateActivation = 1, so D-Pad Left (ControllerAlternate = 10) and T (KeyboardAlternate = 84) switch the hydraulics."
+        "cleo\\ToggleHydraulics.ini: UseAlternateActivation = 1, so you switch the hydraulics with D-Pad Left (ControllerAlternate = 10) or T (KeyboardAlternate = 84)."
       ]
     },
     {
@@ -413,11 +413,11 @@
       "sha256": "9eac49d9e20dcd22543816096a917a1f05eb0054238c650c1aff10ff633f4330",
       "description": "A weapon wheel for the controller: hold a shoulder button and choose with the stick.",
       "usage": [
-        "Hold the shoulder button and choose a weapon with the stick. Settings: modloader\\VoidWeaponWheel\\cleo\\VoidWeaponWheel.ini (InvertShoulderButtons swaps the button).",
-        "On foot, hold L1 to open the wheel and pick with the right stick. A short tap switches between fist and the last weapon."
+        "Hold the shoulder button and choose a weapon with the stick. Settings: modloader\\VoidWeaponWheel\\cleo\\VoidWeaponWheel.ini (InvertShoulderButtons for the other button).",
+        "On foot, hold L1 to open the wheel and pick with the right stick. Tap it to switch between the fist and the last weapon."
       ],
       "changes": [
-        "VoidWeaponWheel.ini: InvertShoulderButtons = 1, so on a controller the wheel opens with L1, as in GTA V, instead of R1."
+        "VoidWeaponWheel.ini: InvertShoulderButtons = 1, so you open the wheel with L1 on a controller, as in GTA V, and not with R1."
       ]
     },
     {
@@ -443,10 +443,10 @@
       "sha256": "da8281af49d5459a1595dfb4be9514be910f990b2b5dbb8de3e3d573bf278c0b",
       "description": "Better aiming with a controller: a half-pressed L2 aims freely and a full press locks on, shoulder switching, adjustable zoom and camera, and fixes for controller sensitivity.",
       "usage": [
-        "Press L2 half way to aim freely, fully to lock on. L1 and R1 switch targets while locked on. Settings: modloader\\Void Ultimate Aim System\\VoidUltimateAimSystem.ini."
+        "Press L2 half way to aim freely, fully to lock on. Switch targets with L1 and R1 while you are locked on. Settings: modloader\\Void Ultimate Aim System\\VoidUltimateAimSystem.ini."
       ],
       "changes": [
-        "VoidUltimateAimSystem.ini: SwitchTargetsWithRightStick = 0, so L1 and R1 switch targets as in the game, and the right stick is free for App Recipes Lock-On Aim."
+        "VoidUltimateAimSystem.ini: SwitchTargetsWithRightStick = 0, so you switch targets with L1 and R1 as in the game, and the right stick is free for App Recipes Lock-On Aim."
       ]
     },
     {
@@ -455,9 +455,9 @@
       "date": "2026-12-20",
       "author": "App Recipes",
       "source": "our own add-on, repository lock-on-aim, commit f6bc919",
-      "description": "Assisted aiming as in GTA V. While the player is locked on to a pedestrian, the right stick slowly moves the aim anywhere around the target, slower over the body and faster the longer it is pushed, and the aim moves with the target. The game's free-aim crosshair is drawn at the aim point next to the lock-on marker, and the bullets, the gun arm and the lock-on camera follow that point. Pushing outward at the edge of a body-shaped range around the target drops the lock, and free aim continues from the same view, starting near the speed the aim had. Shots fired while locked on count as free-aim shots, so a headshot kills at once. L1 and R1 still switch targets.",
+      "description": "Assisted aiming as in GTA V. While you are locked on to someone, you can move the aim around the target with the right stick, for example to the head. Push the stick outward at the edge of the target to go on with free aim.",
       "usage": [
-        "Settings in modloader\\App Recipes Lock-On Aim\\AppRecipes.LockOnAim.ini: MaxSpeed, ResponseExponent, RampSeconds, StartShare, OnBodyShare, EdgeSide, EdgeUp, EdgeDown, BreakSeconds, FreeAimStartShare, FreeAimRampSeconds, Deadzone and Crosshair. If another mod changed a call it needs, it stays off and AppRecipes.LockOnAim.log in that folder says why."
+        "Settings in modloader\\App Recipes Lock-On Aim\\AppRecipes.LockOnAim.ini: MaxSpeed, ResponseExponent, RampSeconds, StartShare, OnBodyShare, EdgeSide, EdgeUp, EdgeDown, BreakSeconds, FreeAimStartShare, FreeAimRampSeconds, Deadzone and Crosshair. When it does not work together with another mod, it is off, and you find the reason in AppRecipes.LockOnAim.log in that folder."
       ],
       "changes": [],
       "when": "original"
@@ -468,9 +468,9 @@
       "date": "2026-12-20",
       "author": "App Recipes",
       "source": "our own add-on, repository lock-on-aim, commit f6bc919",
-      "description": "Assisted aiming as in GTA V. While the player is locked on to a pedestrian, the right stick slowly moves the aim anywhere around the target, slower over the body and faster the longer it is pushed, and the aim moves with the target. The game's free-aim crosshair is drawn at the aim point next to the lock-on marker, and the bullets, the gun arm and the lock-on camera follow that point. Pushing outward at the edge of a body-shaped range around the target drops the lock, and free aim continues from the same view, starting near the speed the aim had. Shots fired while locked on count as free-aim shots, so a headshot kills at once. L1 and R1 still switch targets.",
+      "description": "Assisted aiming as in GTA V. While you are locked on to someone, you can move the aim around the target with the right stick, for example to the head. Push the stick outward at the edge of the target to go on with free aim.",
       "usage": [
-        "Settings in modloader\\App Recipes Lock-On Aim\\AppRecipes.LockOnAim.ini: MaxSpeed, ResponseExponent, RampSeconds, StartShare, OnBodyShare, EdgeSide, EdgeUp, EdgeDown, BreakSeconds, FreeAimStartShare, FreeAimRampSeconds, Deadzone and Crosshair. If another mod changed a call it needs, it stays off and AppRecipes.LockOnAim.log in that folder says why."
+        "Settings in modloader\\App Recipes Lock-On Aim\\AppRecipes.LockOnAim.ini: MaxSpeed, ResponseExponent, RampSeconds, StartShare, OnBodyShare, EdgeSide, EdgeUp, EdgeDown, BreakSeconds, FreeAimStartShare, FreeAimRampSeconds, Deadzone and Crosshair. When it does not work together with another mod, it is off, and you find the reason in AppRecipes.LockOnAim.log in that folder."
       ],
       "changes": [],
       "when": "sadirectx"
@@ -480,7 +480,7 @@
       "version": "1.1.2",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-lock-on-aim",
-      "description": "While you are locked on to someone with a controller, the right stick moves the aim around the target, as in GTA V.",
+      "description": "While you are locked on to someone with a controller, you can move the aim around the target with the right stick, as in GTA V.",
       "when": "propershaders"
     },
     {
@@ -491,14 +491,14 @@
       "source": "https://www.mixmods.com.br/2021/10/manual-driveby-remake-fixed-mirar-de-dentro-do-carro/",
       "file": "Manual_Driveby_Remake.7z",
       "sha256": "60993da10a35149aa98fc5a72b86621b5363eb5c073541367080b81d3b73248e",
-      "description": "Aim freely from a vehicle. In our builds only in the free-aim mode that the DualSense's touchpad switches; the rest of the time the game's own drive-by works as in the original game.",
+      "description": "Aim freely from a vehicle. In our builds this is a separate mode, which you switch with the touchpad of the DualSense. Without it, you shoot from a car as in the original game.",
       "usage": [
-        "In a vehicle, press the touchpad to turn the free-aim mode on or off. In the mode the reticle stays up, the right stick aims and L1 shoots, with a pistol, shotgun, SMG or rifle."
+        "In a vehicle, press the touchpad to turn the free-aim mode on or off. In it, aim with the right stick and shoot with L1, with a pistol, shotgun, SMG or rifle."
       ],
       "changes": [
-        "Proper Shaders + RoSA build: the files are the originals, and App Recipes Mod Patches changes them in memory.",
-        "Original and SA_DirectX builds: SA.ManualDrivebyRemake.cs is changed by build.py (DRIVEBY_SCRIPT_PATCHES), after checking every byte it replaces: at start the script writes the game's own bytes at 0x64BC9F (9 bytes in the drive-by task) and 0x522423 (2 bytes in the aim camera) instead of removing that code, and every frame it writes back the test after the camera's look-left and look-right checks (0x527862, 0x527894) instead of removing it. Without these, any gun selected in a vehicle switched off looking left and right, and with it the game's own drive-by. The DualSense add-on applies the two aim camera changes only while its free-aim mode is on.",
-        "SA.ManualDrivebyRemake.ini: DrivebyControlType = 1 (LB to aim, RB to shoot). The DualSense add-on holds LB in the free-aim mode and sends RB with L1."
+        "Proper Shaders + RoSA build: the files are the originals, and we make our changes in memory with App Recipes Mod Patches.",
+        "Original and SA_DirectX builds: in SA.ManualDrivebyRemake.cs we keep the original code of the game at 0x64BC9F, 0x522423, 0x527862 and 0x527894. The script removes it, and then you cannot look left and right with a gun in a vehicle, or shoot as in the original game.",
+        "SA.ManualDrivebyRemake.ini: DrivebyControlType = 1 (LB to aim, RB to shoot). In the free-aim mode, both are done by the DualSense mod."
       ]
     },
     {
@@ -509,7 +509,7 @@
       "source": "https://www.mixmods.com.br/2020/12/weaponrecoilauto-v2-6-recuo-de-arma-ao-atirar/",
       "file": "WeaponRecoilAuto.7z",
       "sha256": "f9215f3e4559eae70e9bc0295bc4c3ebd948d922a1e33456a8aa4093523e0f3a",
-      "description": "Weapons kick back when fired."
+      "description": "Recoil when you fire a weapon."
     },
     {
       "name": "Combat improvement and Melee overhaul",
@@ -519,7 +519,7 @@
       "source": "https://libertycity.net/files/gta-san-andreas/125559-improved-combat-system-combat-improvement-4.5.html",
       "file": "uluchshennaja-boevaja-sistema-combat_1663086047_48444.7z",
       "sha256": "ded46bd640911e8b8d3f54fb3d27072ee583c254faad9cb76dcbf9d2eaf4166e",
-      "description": "Fist fights with tougher opponents: they block until their health is low, back away, push the player out of a combo, break his block and get up faster. It replaces melee.dat and the fighting animations fight_b to fight_e.ifp, which no other mod here replaces, and needs CLEO+.",
+      "description": "Fist fights with tougher opponents: they block until they are weak, back away, push you out of a combo, break your block and get up faster. Requires CLEO+.",
       "changes": [
         "The optional scripts in its (old) folder are not installed."
       ]
@@ -532,9 +532,9 @@
       "source": "https://www.patreon.com/jessica_natalia",
       "file": "Proper Ragdoll-17-december-update2.zip",
       "sha256": "392ac4077b6bae03a18b09ad079fc6b64b8ff9bf01c0c4b341a57018406b2f6e",
-      "description": "Ragdoll physics guided by more than 1000 animations. Editor in the game on the 4 key. Only in the Original and SA_DirectX builds. The Proper Shaders + RoSA build has Jolt Physics.",
+      "description": "Ragdoll physics with more than 1000 animations, and an editor on the 4 key. Only in the Original and SA_DirectX builds. In the Proper Shaders + RoSA build we use Jolt Physics.",
       "usage": [
-        "4 (or the cheat RAGDOLLEDITOR) opens its editor. R makes the player ragdoll in the air. Settings: modloader\\Proper Ragdoll\\ProperRagdoll.ini."
+        "Press 4 (or use the cheat RAGDOLLEDITOR) for the editor. Press R in the air to let CJ fall as a ragdoll. Settings: modloader\\Proper Ragdoll\\ProperRagdoll.ini."
       ]
     },
     {
@@ -547,7 +547,7 @@
       "sha256": "fe4eb5acccfa2639b29cf63f5c0721a21f611413491cee2d86c451aeba16c538",
       "description": "Soft-body crash damage. Menu in the game on the 5 key.",
       "usage": [
-        "5 opens its menu. Settings: modloader\\Proper Vehicle Damage\\ (Mode = 0 body damage only, Mode = 1 full soft-body physics, experimental)."
+        "Press 5 for the menu. Settings: modloader\\Proper Vehicle Damage\\ (Mode = 0 body damage only, Mode = 1 full soft-body physics, experimental)."
       ]
     },
     {
@@ -563,9 +563,9 @@
         "No menu. Settings: CLEO\\Urbanize\\Urbanize.ini (amount of people and cars). Single places can be turned off in the files of CLEO\\Urbanize."
       ],
       "changes": [
-        "Proper Shaders + RoSA build: the files are the originals, and App Recipes Mod Patches changes them in memory.",
+        "Proper Shaders + RoSA build: the files are the originals, and we make our changes in memory with App Recipes Mod Patches.",
         "Original and SA_DirectX builds: Urbanize.dat: every GANGM radius is 90 m larger (130 m becomes 220 m), so gang groups are created out of sight.",
-        "Original and SA_DirectX builds: Urbanize.ini: PedPopulationMult = 3.0 (2.3), because the game spreads its pedestrians over the larger circle our MixSets distances keep them in."
+        "Original and SA_DirectX builds: Urbanize.ini: PedPopulationMult = 3.0 (2.3), because with our distances in MixSets, the pedestrians are spread over a larger area."
       ]
     },
     {
@@ -576,7 +576,7 @@
       "source": "https://www.mixmods.com.br/2022/08/peds-extender/",
       "file": "SA_-_Peds_Extender.7z",
       "sha256": "426c59cc4130aaa989f590ac4833f3c7cd2c735e64ced73879c6a6b56f90e693",
-      "description": "Gives gangs, taxis, trains, trucks, tractors and roadblocks their proper drivers instead of MALE01, restores the desert cop and puts soldiers in military zones."
+      "description": "The right drivers for gangs, taxis, trains, trucks, tractors and roadblocks, the desert police officer from the game files, and soldiers in military zones."
     },
     {
       "name": "PedFuncs",
@@ -586,7 +586,7 @@
       "source": "https://www.mixmods.com.br/2022/07/pedfuncs/",
       "file": "PedFuncs.7z",
       "sha256": "7ead17061eafc6fa693cc112babbf585e57083d1cefd7a00fa84ec5ffa1f2951",
-      "description": "Lets one pedestrian model use several textures, picked at random, and fixes the hand textures of gang members. Needed by Original Peds Vary."
+      "description": "Several textures for one pedestrian model, chosen at random, and correct hand textures for gang members. Required for Original Peds Vary."
     },
     {
       "name": "Original Peds Vary (HD upscale)",
@@ -596,9 +596,9 @@
       "source": "https://www.mixmods.com.br/2021/03/original-peds-vary-peds-originais-variando-pedfuncs/",
       "file": "ESRGAN_Original_Peds_Vary.7z",
       "sha256": "04445d116cb9d0c333d0f2e9d0478f25235ab3d41977f7a7265674b79063bdb2",
-      "description": "About three different textures (outfits and faces) for each of 149 pedestrians, upscaled to HD, so the streets have fewer clones.",
+      "description": "About three different textures (outfits and faces) for each of 149 pedestrians, in HD, so you see fewer copies of the same person in the streets.",
       "changes": [
-        "The HD upscale edition rather than the original or the Extended one: MixMods says the Extended edition's quality is inconsistent."
+        "The HD upscale edition rather than the original or the Extended one: according to MixMods, the quality of the Extended edition is uneven."
       ]
     },
     {
@@ -609,13 +609,13 @@
       "source": "https://libertycity.net/files/gta-san-andreas/199982-busy-pedestrians-peds-events-project.html",
       "file": "busy-pedestrians-peds-events-project_1790341815_116835.rar",
       "sha256": "4886b15571fe46793fe118467f66f9a1999c60b61fe7f2d8d2a0a36f121b32a3",
-      "description": "Street life as CLEO scripts: workers, vendors you can buy from, street musicians people tip or dance to, a postman, cleaners, bandits in alleys, gangs playing music in their cars, random events with drivers, and a working drive-in cinema in Las Venturas.",
+      "description": "Street life: workers, sellers, street musicians whom people tip or dance to, a postman, cleaners, bandits in alleys, gangs with music in their cars, random events with drivers, and a working drive-in cinema in Las Venturas.",
       "usage": [
-        "R skips the song of a gang car playing music."
+        "Press R to skip the song of a gang car."
       ],
       "changes": [
-        "Proper Shaders + RoSA build: the files are the originals, and App Recipes Mod Patches changes them in memory.",
-        "Its postman uses model IDs 208 and 265, which no other mod in the builds uses. Restored Unused Peds would clash with them."
+        "Proper Shaders + RoSA build: the files are the originals, and we make our changes in memory with App Recipes Mod Patches.",
+        "The model IDs of the postman are 208 and 265. Do not add Restored Unused Peds, because the same IDs are used there."
       ]
     },
     {
@@ -626,7 +626,7 @@
       "source": "https://libertycity.net/files/gta-san-andreas/134141-fair-police-v2.0.2-just-police-23.11.20.html",
       "file": "1606138282_fair_police.7z",
       "sha256": "b8cb18b7d82ff858ac65ee2f2e2a5cc36913592e089b599a6d14d73eaf8e7bec",
-      "description": "Police protect the player from pedestrians and gangs who attack him, weighing the attacker's weapon and distance. Off during cutscenes and missions. Needs CLEO+."
+      "description": "The police help you when pedestrians or gangs attack you. Not in cutscenes and missions. Requires CLEO+."
     },
     {
       "name": "Enterable Hidden Interiors Repatched",
@@ -638,8 +638,8 @@
       "sha256": "d75cd5f5f587f41968f1bba6d40ec4cf7d1e6a09be52c88a1dfb7a6754abe043",
       "description": "267 extra doors into interiors, story-based access to mission interiors, new restaurants and shops with opening hours, furniture and sounds in empty interiors, and saving in the Doherty garage, the Angel Pine trailer, Toreno's ranch and the Four Dragons casino.",
       "changes": [
-        "ModLoader priority 70, above Proper Fixes (60), as its author asks. Above Proper Fixes it replaces only the draw distance of the distant models inside the hidden Liberty City interior.",
-        "Needs MixSets EnexEntries = 2, which the MixSets preset already sets."
+        "ModLoader priority 70, above Proper Fixes (60), as recommended by the author. The only difference is the draw distance of models inside the hidden Liberty City interior.",
+        "EnexEntries = 2 is required in MixSets. It is already in the preset."
       ]
     },
     {
@@ -647,7 +647,7 @@
       "version": "3.2",
       "author": "Jéssica Natália, Junior_Djjr, OjTrue, Zeneric, Jão, François Declasse",
       "source": "https://www.mixmods.com.br",
-      "description": "HD textures for CJ's body, clothes and tattoos. It is in the two builds with RoSA. Other clothes need textures of 1024 pixels, or the game crashes."
+      "description": "HD textures for the body, the clothes and the tattoos of CJ, in the two builds with RoSA. Other clothes need textures of 1024 pixels, or the game crashes."
     },
     {
       "name": "Proper Vehicles Retex (1024)",
@@ -657,11 +657,11 @@
       "source": "https://www.mixmods.com.br/2022/04/sa-sade-proper-vehicles-retex/",
       "file": "Proper_Vehicles_Retex_v2.1_1024x_VERSION.7z",
       "sha256": "2fb082c6c50dc532488de2abc1458fcf62b43ac15f72370d75ec1b34d920185e",
-      "description": "HD textures for the game's cars, the cars in cutscenes and the paint jobs.",
+      "description": "HD textures for the cars, also in cutscenes, and for the paint jobs.",
       "changes": [
-        "The 1024 edition: MixMods recommends 2048 only for first-person play.",
-        "The optional \"ECG - VehicleTXD\" folder stays out. It replaces vehicle.txd, the shared tyre and engine textures, which RoSA Evolved already replaces.",
-        "The Proper Shaders + RoSA build also has 13 of the 18 extra paint jobs, by Nick Oliveira and Meck, in their own folder. Two files are renamed so that the game finds them. The game allows four paint jobs for each car, so two for the Elegy are left out, and so are the three for the Camper."
+        "The 1024 edition: 2048 is recommended only for playing in first person.",
+        "The optional \"ECG - VehicleTXD\" folder is left out, because the same tyre and engine textures (vehicle.txd) are already in RoSA Evolved.",
+        "The Proper Shaders + RoSA build also contains 13 of the 18 extra paint jobs, by Nick Oliveira and Meck, in a separate folder. We renamed two files to the names that are used in the game. At most four paint jobs for each car are possible, so two for the Elegy are left out, and so are the three for the Camper."
       ]
     },
     {
@@ -672,7 +672,7 @@
       "source": "https://www.mixmods.com.br/2026/06/soundize/",
       "file": "SA - Soundize 06-26 (hotfix 10-26).zip",
       "sha256": "a82239c1777149759795bdec7bb68f7247a4649d0a6b98e870e759ac36a84bfa",
-      "description": "A new sound system on FMOD: 3D engine sounds, ambient sounds, rain and thunder. It runs its sounds in SoundizeServer.exe.",
+      "description": "3D engine sounds, ambient sounds, rain and thunder, in the separate program SoundizeServer.exe.",
       "usage": [
         "No menu. Settings: modloader\\Soundize\\Soundize.ini (reverb, volumes, birds and crickets)."
       ]
@@ -685,12 +685,12 @@
       "source": "https://www.mixmods.com.br/2024/03/sa-skygfx/",
       "file": "SA_-_SkyGfx_Extended.zip",
       "sha256": "a8b19761defe6d80d2569c1bd796df877b8cab71f7eb5799df5c2baa3f3bace5",
-      "description": "The PS2 look in the Original build. In the SA_DirectX build it is there because Proper Fixes requires it.",
+      "description": "The PS2 look in the Original build. In the SA_DirectX build it is there because it is required for Proper Fixes.",
       "usage": [
-        "Original build: F10 switches between its looks (skygfx1.ini to skygfx6.ini; skygfx1.ini is the PS2 look we chose). F11 reloads its settings."
+        "Original build: press F10 for the next look (skygfx1.ini to skygfx6.ini; skygfx1.ini is the PS2 look we chose), and F11 to reload the settings."
       ],
       "changes": [
-        "Original build: skygfx2.ini (PS2 without blur, with fixes) is copied over skygfx1.ini, and the game's own PS2 time cycle (data\\timecycp.dat) is used as timecyc.dat through modloader\\SkyGfx PS2 timecyc.",
+        "Original build: skygfx2.ini (PS2 without blur, with fixes) is copied over skygfx1.ini, and we use the PS2 time cycle of the game (data\\timecycp.dat) as timecyc.dat through modloader\\SkyGfx PS2 timecyc.",
         "SA_DirectX build: the \"enb series compatible\" skygfx1.ini."
       ]
     },
@@ -704,16 +704,16 @@
       "sha256": "d914a1bd75709bdafc406b664ada41d98f6f4bbb76fbad63563db127c8e312e3",
       "description": "A new renderer: deferred lighting, soft shadows, global illumination, volumetric clouds, PBR materials, optional ray tracing, DLSS, FSR and XeSS. Editor in the game on F4. Patreon alpha; public from 1 February 2027.",
       "usage": [
-        "F4 opens its menu. The colour style is in PostFX > Color filter (Neutral, PC/Xbox, PS2). SimulateHDR off and a higher Exposure_Day give a brighter, more faithful look.",
-        "The cheat PSRLD reloads the settings after editing the files by hand.",
-        "DLSS: PostFX > Upscaler. DLAA is on (Quality 0, native resolution), and DLSS 5 Neural Rendering is on (Dlss5). Dlss5Passes and Dlss5Scale set its strength and cost.",
-        "F4 > PostFX > Color filter lists our styles after Neutral, PC/Xbox and PS2: PS2 Light, PS2 Brighter, PS2 Brightest, PS2 Soft Tint, PC/Xbox Brighter, four more versions of PS2 Light that treat street lamps differently, and PS2 Light Old, each marked (App Recipes). The other settings stay as they are."
+        "Press F4 for the menu. The colour style is in PostFX > Color filter (Neutral, PC/Xbox, PS2). For a brighter look, closer to the original, switch SimulateHDR off and raise Exposure_Day.",
+        "Use the cheat PSRLD to reload the settings after you edited the files by hand.",
+        "DLSS: PostFX > Upscaler. DLAA is on (Quality 0, native resolution), and DLSS 5 Neural Rendering is on (Dlss5). Set the strength and the cost with Dlss5Passes and Dlss5Scale.",
+        "In F4 > PostFX > Color filter, you find our styles after Neutral, PC/Xbox and PS2: PS2 Light, PS2 Brighter, PS2 Brightest, PS2 Soft Tint, PC/Xbox Brighter, four more versions of PS2 Light with different street lamps, and PS2 Light Old, each marked (App Recipes)."
       ],
       "changes": [
-        "The files are the originals. App Recipes Mod Patches changes them in memory.",
+        "The files are the originals. We make our changes in memory with App Recipes Mod Patches.",
         "Settings preset \"(Neutral - DEFAULT)\\(4a- high)\". The four styles (Neutral, PC, PS2, PS2 Hardware) are in modloader\\Proper Shaders\\(presets); the styles differ only in the PostFX and Sky files.",
-        "DLAA: [Upscaler] Enabled = 1, Backend = 1 (DLSS), Quality = 0 (Native), so DLSS smooths edges at full resolution.",
-        "Our add-on AppRecipes.ProperShadersFilters.asi also fades the sun's star (StarFlare_Sun) over 0.35 s when buildings, cars or objects pass in front of the sun, instead of Proper Shaders' steps of 20 % within one frame."
+        "DLAA: [Upscaler] Enabled = 1, Backend = 1 (DLSS), Quality = 0 (Native), for smooth edges at full resolution.",
+        "With App Recipes Proper Shaders Filters, the star around the sun (StarFlare_Sun) also fades smoothly, in 0.35 s, when something passes in front of the sun."
       ],
       "when": "propershaders"
     },
@@ -722,9 +722,9 @@
       "version": "1.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-hdr-output",
-      "description": "Real HDR for GTA San Andreas.",
+      "description": "The game in real HDR, on an HDR screen.",
       "usage": [
-        "F9 switches between real HDR, stretched HDR and off. F7 steps the saturation."
+        "Press F9 for real HDR, stretched HDR or off, and F7 for the next saturation."
       ],
       "when": "propershaders"
     },
@@ -745,7 +745,7 @@
       "source": "https://www.patreon.com/jessica_natalia",
       "file": "SA - Proper Shaders shadermaps 11-26 - For RoSA Evolved.7z",
       "sha256": "d85a817f0243b59144e83caa6a6e2b9b6a8749fcc2c120b7451488cea92425fa",
-      "description": "Normal, roughness and other maps that give the RoSA textures depth and material under Proper Shaders.",
+      "description": "Normal maps, roughness maps and others, for more depth in the RoSA textures with Proper Shaders.",
       "when": "propershaders"
     },
     {
@@ -758,7 +758,7 @@
       "sha256": "f41722f3ef7a769a4bd6f38ce34c70a8eca4be1ca5735c181bf9c7c6cecd5aa6",
       "description": "Hand-made HD textures for the whole game, in the Proper Shaders and SA_DirectX builds.",
       "usage": [
-        "Nothing to set up: ModLoader loads the textures, and Proper Streaming handles the memory with its RoSA preset."
+        "There is nothing to set up."
       ],
       "changes": [
         "Without the folders for SA-MP and MTA."
@@ -773,11 +773,11 @@
       "sha256": "a029e148f367dd420899799e5a55084ab5b822c1eef5c65a7cfa7d8b3b44270c",
       "description": "An ENB look towards GTA V: reflections, volumetric clouds, ambient occlusion, god rays. Shift+F12 switches the effects off and on.",
       "usage": [
-        "Shift+Enter opens the ENB editor. Shift+F12 turns the effects off and on. Scroll Lock shows the frame rate. Home turns the ENB frame limit on and off."
+        "Keys: Shift+Enter for the ENB editor, Shift+F12 for the effects, Scroll Lock for the frame rate, Home for the frame limit of the ENB."
       ],
       "changes": [
-        "Only the ENB files (enbseries.asi, enbseries.ini, enblocal.ini, enbseries\\), modloader\\Data_sadx3, modloader\\Particle_sadx3 and two CLEO scripts from the \"Samp\\0 - Ultra\" variant. Its older copies of ModLoader, SilentPatch and a widescreen fix are left out, as is its \"+ Optimiser\" game file.",
-        "enblocal.ini: KeyShowFPS = 145 (Scroll Lock), because numpad * also opens the GTA V HUD phone."
+        "Only the ENB files (enbseries.asi, enbseries.ini, enblocal.ini, enbseries\\), modloader\\Data_sadx3, modloader\\Particle_sadx3 and two CLEO scripts from the \"Samp\\0 - Ultra\" variant. The older copies of ModLoader, SilentPatch and a widescreen fix are left out, and so is the game file \"+ Optimiser\".",
+        "enblocal.ini: KeyShowFPS = 145 (Scroll Lock), because numpad * is also the key for the phone of GTA V HUD."
       ],
       "when": "sadirectx"
     },
@@ -800,10 +800,10 @@
       "sha256": "713571c944d68c4eb36cd8e0e1ca6e234565e59fc9203abfba9a886ec2f1c942",
       "description": "Physics for people and objects: people fall, stumble and roll.",
       "usage": [
-        "F10 > App Recipes switches between its bullets and those of BulletWorks."
+        "Choose between the bullets of Jolt Physics and of BulletWorks in F10 > App Recipes."
       ],
       "changes": [
-        "JoltPhysics.ini: its own bullets are off at the start."
+        "JoltPhysics.ini: the bullets of Jolt Physics are off at the start."
       ],
       "when": "propershaders"
     },
@@ -836,10 +836,10 @@
       "sha256": "f9a8744e2c44196c4ee1bda5c045be6214a897432b235c3ccf81a44cc1f3596a",
       "description": "A pressure wave and deafness after an explosion.",
       "usage": [
-        "F3 switches it on and off."
+        "Press F3 to switch it on and off."
       ],
       "changes": [
-        "App Recipes Mod Patches changes its key from F10 to F3 in memory."
+        "The key is F3 instead of F10. We change it in memory with App Recipes Mod Patches."
       ],
       "when": "propershaders"
     },
@@ -860,7 +860,7 @@
       "source": "https://libertycity.net/files/gta-san-andreas/250956-weapons-on-straps-and-in-holster-on-cj.html",
       "file": "oruzhie-na-remnjakh-i-v-kobure-na-cj_1798164416_114984.zip",
       "sha256": "8505ac30daab6ee4e88203c569ce90dc2e9a662d690d9ff1a268cd85b828b7d3",
-      "description": "The guns that CJ carries hang on his body.",
+      "description": "You see the guns of CJ on his body, on straps and in holsters.",
       "when": "propershaders"
     },
     {
@@ -870,7 +870,7 @@
       "source": "https://libertycity.net/files/gta-san-andreas/228692-weapon-change-anim-fixed.html",
       "file": "weapon-change-anim-fixed_1780605825_214800.7z",
       "sha256": "b28c674b7b4f36a226f4819a5771a0553fee427316f7bc68ea35ed44811dc392",
-      "description": "CJ moves his hands when he changes weapons.",
+      "description": "A hand movement when CJ changes weapons.",
       "when": "propershaders"
     },
     {
@@ -882,7 +882,7 @@
       "sha256": "5fba3a75a8ed80b80dee7b12d1ea2b20ea88d2287807c0328d4ee6323257781b",
       "description": "First person views.",
       "usage": [
-        "V, or the Create button, goes through the views. Hold it for half a second to switch at once."
+        "Press V or the Create button for the next view. Hold it for half a second to switch at once."
       ],
       "when": "propershaders"
     },
@@ -893,7 +893,7 @@
       "source": "https://www.patreon.com/cw/peter_99",
       "file": "LiveTrafficRadio_v2.0_.zip",
       "sha256": "64b0b20bcd909b27b5819cb1a69d727bb10d3254ed1b2533c50d07509fb9fc65",
-      "description": "The radios of other cars can be heard.",
+      "description": "You hear the radios of other cars.",
       "when": "propershaders"
     },
     {
@@ -903,7 +903,7 @@
       "source": "https://www.blast.hk/moonloader/",
       "file": "moonloader-026.zip",
       "sha256": "21d55eeefe4c7bb9962a879c0f64ba28c564bc36a330fd282dcd46c8b7280d9f",
-      "description": "Runs Lua scripts. Project Birds needs it.",
+      "description": "For mods that are Lua scripts. Required for Project Birds.",
       "when": "propershaders"
     },
     {
@@ -933,9 +933,9 @@
       "source": "https://github.com/pedrolecio/SleekConfig/releases/tag/v1.1.0",
       "file": "SleekConfig-1.1.0-Release.zip",
       "sha256": "97d0242e4d47a7e1fd8b2db3be6658c685924c37272e46800e745f8040d9629f",
-      "description": "A menu for the settings of mods.",
+      "description": "A menu with the settings of mods.",
       "usage": [
-        "F10 opens it."
+        "Press F10."
       ],
       "when": "propershaders"
     },
@@ -945,9 +945,9 @@
       "author": "bigbannng",
       "file": "advanced-vehicle-persistence_1791911058_442917.rar",
       "sha256": "f5e90a347966a36002cf98f2075d09b731742109a73d4e84ba67e484c6570e6e",
-      "description": "Keeps your vehicles, brings them to you and insures them.",
+      "description": "Save your vehicles, call them to you and insure them.",
       "usage": [
-        "K saves a car, L calls it, I insures the one you are driving, U clears a slot, O sets where an insured boat or aircraft comes back, B chooses the icons on the map. Y and N answer a question."
+        "Keys: K to save a car, L to call it, I to insure the one that you are driving, U to clear a slot, O for the place where an insured boat or aircraft comes back, B for the icons on the map. Answer questions with Y and N."
       ],
       "when": "propershaders"
     },
@@ -957,7 +957,7 @@
       "author": "Arkkis",
       "file": "Autosave.SA.asi",
       "sha256": "5dd1c2c3c33a3377843e4bd3076827dcffa4cbea292e1787182efe9aa27981e9",
-      "description": "Saves the game by itself.",
+      "description": "Automatic saves.",
       "when": "propershaders"
     },
     {
@@ -966,7 +966,7 @@
       "author": "see the cleolibrary page on GitHub",
       "file": "NewOpcodes.cleo",
       "sha256": "66e20a5183c6f9d02620625fe75f853ee211e3f8bb643d11dc76b57e1186eec3",
-      "description": "More commands for scripts. Advanced Vehicle Persistence needs it.",
+      "description": "More commands for scripts. Required for Advanced Vehicle Persistence.",
       "when": "propershaders"
     },
     {
@@ -974,7 +974,7 @@
       "version": "1.0.1",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-anim-guard",
-      "description": "Stops a crash in the animation update of the game.",
+      "description": "No more crash when animations are updated.",
       "when": "propershaders"
     },
     {
@@ -998,7 +998,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-car-parts",
-      "description": "More of TransFender's own parts for 24 cars that had few or none.",
+      "description": "More parts from TransFender for 24 cars that had few or none.",
       "when": "propershaders"
     },
     {
@@ -1006,7 +1006,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-christmas",
-      "description": "Switches the Christmas decorations of Open San Andreas off and on.",
+      "description": "The Christmas decorations of Open San Andreas, off or on.",
       "when": "propershaders"
     },
     {
@@ -1014,7 +1014,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-cutscene-start",
-      "description": "A cutscene and its sound begin when the game draws smoothly, so a slow first picture does not cut off the beginning.",
+      "description": "Cutscenes start when the game runs smoothly, so you do not miss the beginning.",
       "when": "propershaders"
     },
     {
@@ -1022,7 +1022,7 @@
       "version": "1.1.2",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-deformation-guard",
-      "description": "Cars dented by Proper Vehicle Damage keep a sensible shape.",
+      "description": "No false dents with Proper Vehicle Damage, and dented cars do not get too small.",
       "when": "propershaders"
     },
     {
@@ -1030,7 +1030,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-door-guard",
-      "description": "CJ no longer ends up outdoors while the game thinks that he is in a room.",
+      "description": "CJ no longer ends up in an empty world after he goes through a door.",
       "when": "propershaders"
     },
     {
@@ -1046,7 +1046,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-explosion-list",
-      "description": "Mods that look for explosions find them again when Open Limit Adjuster has moved the list.",
+      "description": "Mods for explosions also work with Open Limit Adjuster.",
       "when": "propershaders"
     },
     {
@@ -1054,7 +1054,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-fast-settings",
-      "description": "The game starts faster with Open San Andreas.",
+      "description": "Faster start of the game with Open San Andreas.",
       "when": "propershaders"
     },
     {
@@ -1062,7 +1062,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-file-guard",
-      "description": "Opens a file of the game again when opening it failed, instead of crashing.",
+      "description": "No more crash when a file of the game cannot be opened for a moment. We try again.",
       "when": "propershaders"
     },
     {
@@ -1070,9 +1070,9 @@
       "version": "1.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-freeze-frame",
-      "description": "A key that freezes the world while the picture keeps being drawn, to compare graphics settings on one scene.",
+      "description": "Freeze the world with a key, to compare graphics settings on the same scene.",
       "usage": [
-        "F5 freezes the game and lets it run again."
+        "Press F5 to freeze the game, and again to continue."
       ],
       "when": "propershaders"
     },
@@ -1081,7 +1081,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-ghost-arms",
-      "description": "Removes the faint second pair of arms around characters in cutscenes.",
+      "description": "No more faint second pair of arms around characters in cutscenes.",
       "when": "propershaders"
     },
     {
@@ -1089,7 +1089,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-grass-guard",
-      "description": "Stops a crash in the grass of Proper Shaders shortly after a game is loaded.",
+      "description": "No more crash in the grass of Proper Shaders shortly after you load a game.",
       "when": "propershaders"
     },
     {
@@ -1097,7 +1097,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-interiors-patch",
-      "description": "Lets Open San Andreas, Enterable Hidden Interiors Repatched, RoSA Evolved and SA-TrafficEnhanced work together.",
+      "description": "With this, you can use Open San Andreas, Enterable Hidden Interiors Repatched, RoSA Evolved and SA-TrafficEnhanced together.",
       "when": "propershaders"
     },
     {
@@ -1113,7 +1113,7 @@
       "version": "1.1.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-jolt-shots",
-      "description": "Normal shots and punches hit people while Jolt Physics is moving them.",
+      "description": "Shots and punches also hit people who are falling or lying down with Jolt Physics.",
       "when": "propershaders"
     },
     {
@@ -1121,7 +1121,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-map-icons",
-      "description": "Icons on the radar and the map for shops that Rockstar Games did not make. They never get into the save file.",
+      "description": "Icons on the radar and the map for shops that Rockstar Games did not make. They are not in your saves.",
       "when": "propershaders"
     },
     {
@@ -1131,7 +1131,7 @@
       "source": "https://github.com/Jorl17/gtasa-settings-menu",
       "description": "A page in the F10 menu of SleekConfig with the settings of our add-ons.",
       "usage": [
-        "F10 > App Recipes has the settings of our add-ons."
+        "You find the settings of our add-ons in F10 > App Recipes."
       ],
       "when": "propershaders"
     },
@@ -1140,7 +1140,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-mirror-clip",
-      "description": "The mirrors of Open San Andreas show the room with Proper Shaders and reversed depth.",
+      "description": "Correct mirrors of Open San Andreas with Proper Shaders and reversed depth.",
       "when": "propershaders"
     },
     {
@@ -1148,7 +1148,7 @@
       "version": "1.4.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-mod-patches",
-      "description": "Applies our changes to other mods while the game loads them, so their files stay as their authors made them.",
+      "description": "Our changes to other mods, made in memory while the game starts. The files of those mods stay as they are.",
       "when": "propershaders"
     },
     {
@@ -1156,7 +1156,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-moonloader-device",
-      "description": "MoonLoader leaves the graphics device alone, so the upscaler of Proper Shaders stays on.",
+      "description": "MoonLoader and the upscaler of Proper Shaders work together.",
       "when": "propershaders"
     },
     {
@@ -1172,10 +1172,10 @@
       "version": "1.2.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-nitro-refill",
-      "description": "Every shot of nitro that you bought can be used right after the last one. One comes back every 5 minutes, so it never runs out.",
+      "description": "Use every shot of nitro that you bought, one right after the other. One comes back every 5 minutes, so the nitro never runs out.",
       "when": "propershaders",
       "usage": [
-        "Circle or L1 fires it. The number on the bar under health and armour is how many shots are left."
+        "Fire it with Circle or L1. The number on the bar under health and armour is how many shots are left."
       ]
     },
     {
@@ -1191,7 +1191,7 @@
       "version": "1.3.1",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-recorder",
-      "description": "Writes down what the game does, one line for each second, to find the cause of slow moments and crashes.",
+      "description": "A log with one line for each second, for finding the cause of slow moments and crashes.",
       "when": "propershaders"
     },
     {
@@ -1199,7 +1199,7 @@
       "version": "1.1.1",
       "author": "LeoShaddz, changed by App Recipes",
       "source": "https://github.com/LeoShaddz/GTA-III-VC-SA-Retry-Mission-Mod",
-      "description": "Starts a failed mission again.",
+      "description": "Start a failed mission again.",
       "when": "propershaders"
     },
     {
@@ -1207,7 +1207,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-rifle-flash",
-      "description": "Gives the muzzle flash of the country rifle its texture again.",
+      "description": "The muzzle flash of the country rifle, with the right picture.",
       "when": "propershaders"
     },
     {
@@ -1215,7 +1215,7 @@
       "version": "1.1.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-save-anywhere",
-      "description": "Hold L3 and R3 to save away from a safehouse.",
+      "description": "Save the game outdoors, away from a safehouse.",
       "usage": [
         "Hold L3 and R3 on foot and outdoors to save."
       ],
@@ -1226,7 +1226,7 @@
       "version": "1.2.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-save-slot",
-      "description": "Keeps saves loadable: scripts are saved in the right file, and the game does not save during a mission.",
+      "description": "Your saves stay usable: scripts are saved in the right file, and the game is not saved during a mission.",
       "when": "propershaders"
     },
     {
@@ -1234,7 +1234,7 @@
       "version": "1.0.1",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-script-guard",
-      "description": "Skips a script command for a person, car or object that no longer exists. Without it, the game crashes.",
+      "description": "No more crash when a script command is for a person, car or object that is gone. We skip the command.",
       "when": "propershaders"
     },
     {
@@ -1242,7 +1242,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-shader-guard",
-      "description": "Stops a crash in `d3dx9_43.dll` once the game uses more than 2 GB of memory.",
+      "description": "No more crash in `d3dx9_43.dll` when the game uses more than 2 GB of memory.",
       "when": "propershaders"
     },
     {
@@ -1250,7 +1250,7 @@
       "version": "1.1.2",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-shader-prep",
-      "description": "Prepares shaders before the game needs them, so that it does not stand still when something is drawn for the first time.",
+      "description": "No more short pauses when something is drawn for the first time. We prepare the shaders earlier.",
       "when": "propershaders"
     },
     {
@@ -1258,7 +1258,7 @@
       "version": "1.2.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-sound-axes",
-      "description": "Mods that share the sound library BASS play their 3D sounds in the right place.",
+      "description": "3D sounds of several mods come from the right place.",
       "when": "propershaders"
     },
     {
@@ -1266,7 +1266,7 @@
       "version": "1.2.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-strap-models",
-      "description": "The straps of Weapons on Straps get the right light and shadow with Proper Shaders.",
+      "description": "The right light and shadow on the straps of Weapons on Straps, with Proper Shaders.",
       "when": "propershaders"
     },
     {
@@ -1274,7 +1274,7 @@
       "version": "1.0.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-texture-guard",
-      "description": "Stops a crash at `0x7FDCFC` when Proper Shaders and Weapons on Straps are used together.",
+      "description": "No more crash at `0x7FDCFC` with Proper Shaders and Weapons on Straps.",
       "when": "propershaders"
     },
     {
@@ -1290,9 +1290,9 @@
       "version": "0.15.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-walk-in-rooms",
-      "description": "219 buildings that you can walk into without a loading screen, with people who live and work there.",
+      "description": "219 buildings that you can walk into without a loading screen. You meet people there who live or work in them.",
       "usage": [
-        "The list of the places is in App Recipes build.txt in its folder."
+        "The list of the places is in App Recipes build.txt in the folder of the add-on."
       ],
       "when": "propershaders"
     },
@@ -1301,7 +1301,7 @@
       "version": "1.2.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-weapon-reach",
-      "description": "CJ takes his guns from his back or hip with his hand and puts them back.",
+      "description": "CJ takes a gun from his back or hip with his hand and puts it back.",
       "when": "propershaders"
     },
     {
@@ -1309,14 +1309,14 @@
       "version": "1.2.0",
       "author": "App Recipes",
       "source": "https://github.com/Jorl17/gtasa-ped-density",
-      "description": "Proper Ped Density follows cutscenes and missions, and people outside the cities are spread out.",
+      "description": "The right number of people in cutscenes and missions with Proper Ped Density, and more even groups outside the cities.",
       "when": "propershaders"
     }
   ],
   "notes": [
     "Once on the PC, before the first start: install the Microsoft Visual C++ 2015-2022 Redistributable x86 and x64, the Visual C++ 2010 Redistributable x86 and the DirectX End-User Runtime (June 2010). Without them the mods do not load.",
-    "In Steam, turn Steam Input off for GTA San Andreas (game properties > Controller), or Steam takes the DualSense away from the DualSense mod.",
-    "Windows Defender removes SATrafficEnhanced.asi (a cloud verdict for rarely downloaded files). Add a Defender exclusion for modloader\\SA-TrafficEnhanced\\SATrafficEnhanced.asi in each build folder, as an administrator.",
+    "In Steam, turn Steam Input off for GTA San Andreas (game properties > Controller), or the DualSense mod does not work.",
+    "SATrafficEnhanced.asi can be removed by Windows Defender, because few people have downloaded it. Add a Defender exclusion for modloader\\SA-TrafficEnhanced\\SATrafficEnhanced.asi in each build folder, as an administrator.",
     "For DLSS frame generation in the Proper Shaders build, turn on Hardware-accelerated GPU scheduling in the Windows graphics settings.",
     "In the game menu, Options > Display Setup: Draw Distance all the way right and Frame Limiter on (60)."
   ],

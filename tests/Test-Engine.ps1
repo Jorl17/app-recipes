@@ -469,7 +469,7 @@ try {
     $adoptRecipe.steps = @(@{ kind = 'files'; from = '{Payload}\mods\plugins'; to = '{Root}\Adopt\plugins'; mode = 'link' })
     $adoptPath = "$root\adopt-recipe.json"; $adoptRecipe | ConvertTo-Json -Depth 5 | Set-Content $adoptPath
     $plan = & $Engine $adoptPath --set "Root=$root" --payload "$PSScriptRoot\sample\payload" --dry-run 2>&1 | Out-String
-    Check "the plan takes over an identical file that is already there" ($plan -match '1 identical files? to take over')
+    Check "the plan takes over an identical file that is already there" ($plan -match '1 identical files? to record as installed')
     $result = Install $adoptPath $root
     Check "the install leaves an identical file that is already there untouched" ($result.Code -eq 0 -and (FileId "$root\Adopt\plugins\mod.asi") -eq $adoptedId)
     $output = & $Engine uninstall $adoptPath --set "Root=$root" --yes 2>&1 | Out-String
@@ -841,7 +841,7 @@ try {
     Check "capture lists files missing in the modded folder" ((Get-Content "$captured\capture-report.txt" -Raw) -match 'removed\.txt')
     Check "capture lists files that contain the user folder" ((Get-Content "$captured\capture-report.txt" -Raw) -match 'paths\.ini: text, 1 time')
     $plan = & $Engine "$captured\recipe.json" --payload "$captured\payload" --dry-run 2>&1 | Out-String
-    Check "a dry run of the draft takes over the identical mod files" ($LASTEXITCODE -eq 0 -and $plan -match '3 identical files to take over' -and $plan -notmatch 'would set')
+    Check "a dry run of the draft takes over the identical mod files" ($LASTEXITCODE -eq 0 -and $plan -match '3 identical files to record as installed' -and $plan -notmatch 'would set')
     $output = & $Engine capture --clean $clean --modded $modded --out $captured 2>&1 | Out-String
     Check "capture never writes into an existing folder" ($LASTEXITCODE -ne 0)
 

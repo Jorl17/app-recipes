@@ -1,6 +1,6 @@
 {
   "id": "example-modded-game",
-  "name": "Example: a game with mods in a folder of its own",
+  "name": "Example: a modded game",
   "writeRoots": ["{Modded}"],
   "variables": { "Root": "{LocalAppData}\\App Recipes examples", "Game": "{Root}\\Game", "Modded": "{Root}\\Game with mods" },
   "options": [{ "id": "textures", "label": "HD textures", "default": true }],
@@ -8,7 +8,7 @@
     { "name": "Example mod", "version": "1.0", "description": "A stand-in for a mod loader and a mod.", "usage": ["F10 opens its menu."] },
     { "name": "Example HD textures", "version": "1.0", "when": "textures", "description": "A stand-in for a texture pack." }
   ],
-  "notes": ["This example needs any folder as the game. Give it with --set Game=<folder>."],
+  "notes": ["Use any folder as the game: --set Game=<folder>."],
   "saveBackupFolder": "{Documents}\\App Recipes backups",
   "saves": [{ "id": "settings", "label": "Settings", "path": "{Modded}", "include": ["mods\\*.ini"] }],
   "steps": [

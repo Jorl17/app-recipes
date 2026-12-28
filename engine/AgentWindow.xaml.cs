@@ -61,8 +61,8 @@ public partial class AgentWindow : Window
     void ShowChoice()
     {
         Title = TitleText.Text = ProductInfo.Name;
-        IntroText.Text = $"An AI agent, for example Claude Code, can install an app for you or make a setup file from an app on this PC. {ProductInfo.Name} gives the agent a prompt with the steps and the rules to follow.";
-        HowText.Text = "What do you want the agent to do?";
+        IntroText.Text = $"Use an AI agent, for example Claude Code, to install an app or to make a setup file from an app on this PC. You copy a prompt with the steps and the rules, and paste it into the agent.";
+        HowText.Text = "What do you want to do?";
         ChoicePage.Visibility = Visibility.Visible;
         PromptPage.Visibility = Visibility.Collapsed;
         BackButton.Visibility = CopyButton.Visibility = Visibility.Collapsed;
@@ -73,14 +73,14 @@ public partial class AgentWindow : Window
     {
         Title = TitleText.Text = task == AgentTask.Install ? "Install an app" : "Make a setup";
         IntroText.Text = task == AgentTask.Install
-            ? "An AI agent, for example Claude Code, can install an app from a setup file or a recipe, and explain what the install changes."
-            : "An AI agent, for example Claude Code, can turn an app installed on this PC into a setup file that installs it again, with its add-ons and settings.";
+            ? "Use an AI agent, for example Claude Code, to install an app from a setup file or a recipe, with an explanation of what changes."
+            : "Use an AI agent, for example Claude Code, to turn an app on this PC into a setup file, with the add-ons and settings.";
         HowText.Text = "Copy the prompt below and paste it into your agent. " + (task, installSource) switch
         {
-            (AgentTask.Install, null) => "The agent first asks you which setup file or recipe it is, where to install it and which options you want.",
-            (AgentTask.Install, _) => "The agent first explains this setup, then asks you where to install it and which options you want.",
-            _ => "The agent first asks you which app it is, where it is installed and where to save the setup.",
-        } + " It asks you again before it changes anything on this PC.";
+            (AgentTask.Install, null) => "First you answer a few questions: which setup file or recipe it is, where to install it and which options you want.",
+            (AgentTask.Install, _) => "First you get an explanation of this setup. Then you choose where to install it and which options you want.",
+            _ => "First you answer a few questions: which app it is, where it is installed and where to save the setup.",
+        } + " Nothing changes on this PC until you agree.";
         PromptBox.Text = Prompt(task, ThisProgram.FilePath(), installSource);
         PromptBox.ScrollToHome();
         ChoicePage.Visibility = Visibility.Collapsed;
