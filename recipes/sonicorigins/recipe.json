@@ -6,10 +6,10 @@
   "writeRoots": ["{Exec}", "{Desktop}", "{AppData}\\SEGA", "{StartMenu}\\App Recipes"],
   "registryKeys": ["HKCU\\Software\\HEDGEMM"],
   "notes": [
-    "Start Sonic Origins from Steam or from Hedge Mod Manager. The mod loader works with both.",
+    "Start Sonic Origins from Steam or from Hedge Mod Manager. The mods work with both.",
     "The saves are in the game folder, under savedata, and not in Steam Cloud. Back them up with the Start menu entry Sonic Origins (saves and uninstall).",
-    "When Steam updates Sonic Origins, the mod loader or Ultrafix may stop working until Hedge Mod Manager updates them.",
-    "The mods need the Microsoft Visual C++ 2015-2022 runtime (x64)."
+    "When Steam updates Sonic Origins, the mod loader or Ultrafix may stop working until you update them in Hedge Mod Manager.",
+    "The Microsoft Visual C++ 2015-2022 runtime (x64) is required for the mods."
   ],
   "variables": {
     "SteamGame": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\SonicOrigins",
@@ -29,9 +29,9 @@
     { "id": "userData", "label": "Restore my saves and display settings", "default": true }
   ],
   "contents": [
-    { "name": "Sonic Origins", "version": "2.0.2.2667", "description": "The Steam game (Steam build 12197262). The setup adds the mods to the game folder." },
-    { "name": "Hedge Mod Manager", "version": "7.15", "description": "The mod manager, as a single program file on the desktop. It checks for updates of itself, the loader and the mods." },
-    { "name": "HiteModLoader", "version": "1.4.5.12", "description": "The mod loader for Sonic Origins, which Hedge Mod Manager installs as dinput8.dll." },
+    { "name": "Sonic Origins", "version": "2.0.2.2667", "description": "The Steam game (Steam build 12197262). The mods are added to the game folder." },
+    { "name": "Hedge Mod Manager", "version": "7.15", "description": "The mod manager, as a single program file on the desktop. You also get updates of the loader and the mods with it." },
+    { "name": "HiteModLoader", "version": "1.4.5.12", "description": "The mod loader for Sonic Origins, installed by Hedge Mod Manager as dinput8.dll." },
     { "name": "Sonic Origins Ultrafix", "version": "3.0.8", "description": "By Team Ultrafix (GameBanana 452036)." },
     { "name": "OriginsPlayerPatcher", "version": "1.4", "description": "By SuperSonic16 (GameBanana 388187). Required by Ultrafix." },
     { "name": "Minor Tweaks", "version": "2.7", "description": "By Keat." },
@@ -40,7 +40,7 @@
     { "name": "Sonic CD - Intro Music Restoration", "version": "1.2", "description": "By TheA_Gamer554." },
     { "name": "The HQ OST Compilation Ultimate Config Edition", "version": "17.02", "description": "By Cubie Judy. High-quality music for all four games (12.5 GB)." },
     { "name": "Sonic 1 - Super with Six Emeralds, Sonic CD - Super with Time Stones, Sonic CD - Japanese Soundtrack", "version": "1.0", "description": "Mods by João Ricardo Lourenço." },
-    { "name": "ReShade with the RetroArch shader add-on", "version": "6.8.0", "when": "reshade", "description": "A PAL CRT filter (CRT Guest Advanced). Toggle-PAL-CRT.bat in the game folder turns it on and off." }
+    { "name": "ReShade with the RetroArch shader add-on", "version": "6.8.0", "when": "reshade", "description": "A PAL CRT filter (CRT Guest Advanced). Turn it on and off with Toggle-PAL-CRT.bat in the game folder." }
   ],
   "steps": [
     { "kind": "requireSteamApp", "title": "Sonic Origins in Steam", "appId": "1794960", "saveAs": "SteamGame" },

@@ -23,24 +23,24 @@
     { "id": "rtxSettings", "label": "My RTX graphics settings and key bindings", "default": false, "requires": ["rtx"] }
   ],
   "contents": [
-    { "name": "GTA IV Complete Edition", "version": "1.2.0.59", "description": "The Steam game. We move its folder to Base and build both versions from it with hard links, so they use no extra disk space." },
+    { "name": "GTA IV Complete Edition", "version": "1.2.0.59", "description": "The Steam game. We move the folder to Base and make both versions from it with hard links, so they take no extra space." },
     { "name": "Liberty Drag-and-Drop, Faithful CE 1.2", "author": "Gillian", "when": "faithful", "description": "FusionFix, Console Visuals, Various Fixes, Project Glass, restored props, pedestrians, graffiti and radio songs, the EFLC vehicle extras, SISCO and the console-style select menu. Runs on Vulkan through DXVK." },
     { "name": "DLSS-IV", "when": "faithful", "description": "DLAA at full resolution and HDR output, set in plugins\\DLSS-IV.cfg." },
-    { "name": "gta4-rtx", "version": "1.8.0", "author": "xoxor4d", "source": "https://github.com/xoxor4d/gta4-rtx", "when": "rtx", "description": "Path tracing with NVIDIA RTX Remix, with its own FusionFix. Ctrl+L opens the Remix menu and F4 the gta4-rtx menu. The slider caps are off, and two anti-culling distances are lowered to 250." },
+    { "name": "gta4-rtx", "version": "1.8.0", "author": "xoxor4d", "source": "https://github.com/xoxor4d/gta4-rtx", "when": "rtx", "description": "Path tracing with NVIDIA RTX Remix, with a separate FusionFix. Press Ctrl+L for the Remix menu and F4 for the gta4-rtx menu. The slider caps are off, and two anti-culling distances are lowered to 250." },
     { "name": "Warcaco", "version": "1.5", "when": "textures", "description": "4K textures for RTX (Nexus Mods 858), with the reflections of six dark car materials toned down." },
     { "name": "AutoPBR", "version": "1.1.0", "when": "textures", "description": "Material maps for RTX Remix." },
     { "name": "Liberty Loadout", "version": "0.23.0", "description": "Weapon wheel (hold L1) and radio wheel (hold next station in a car). Tab on a keyboard. Also a flashlight on L." },
-    { "name": "Native PS5", "version": "0.3.1", "description": "DualSense over Bluetooth with adaptive triggers and haptics (Nexus Mods 1480). F10 opens its menu." },
-    { "name": "Proper Cover and Drive-By", "description": "Changes how cover and shooting from cars work." },
+    { "name": "Native PS5", "version": "0.3.1", "description": "DualSense over Bluetooth with adaptive triggers and haptics (Nexus Mods 1480). Press F10 for the menu." },
+    { "name": "Proper Cover and Drive-By", "description": "Better cover and shooting from cars." },
     { "name": "Subtitle scale", "description": "Subtitles at 120% of their normal size (Nexus Mods 1823)." },
     { "name": "ScriptHook 0.5.1, Complete Edition Hook 0.4 and ScriptHook .NET 1.7.1.7", "description": "Required by the Native PS5 menu. The .NET build is the Complete Edition build by LMS from LCPDFR." },
-    { "name": "Start-GTAIV.ps1 and two desktop shortcuts", "description": "Each shortcut points the Steam game folder at its build and starts the game through Steam." },
-    { "name": "Maintenance tool", "description": "A small copy of App Recipes in GTAIV-Builds\\_AppRecipes, with a Start menu shortcut. It backs up the saves and settings and uninstalls this install." }
+    { "name": "Start-GTAIV.ps1 and two desktop shortcuts", "description": "With each shortcut, you switch the Steam game folder to that build and start the game through Steam." },
+    { "name": "Maintenance tool", "description": "A small copy of App Recipes in GTAIV-Builds\\_AppRecipes, with a Start menu shortcut. Use it to back up the saves and settings, or to uninstall." }
   ],
   "notes": [
-    "In Steam, turn Steam Input off for GTA IV. Native PS5 does not work with it on.",
-    "Leave the Steam launch options for GTA IV empty. Each build has its own commandline.txt.",
-    "The game needs the Rockstar Games Launcher. It may show an error message at start, and the game starts anyway."
+    "In Steam, turn Steam Input off for GTA IV. Native PS5 does not work while it is on.",
+    "Leave the Steam launch options for GTA IV empty. There is a separate commandline.txt for each build.",
+    "The Rockstar Games Launcher is required. You may see an error message at start, and the game starts anyway."
   ],
   "saveBackupFolder": "{Root}\\_mods\\save_backups",
   "parts": [

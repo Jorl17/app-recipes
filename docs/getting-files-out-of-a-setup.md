@@ -63,9 +63,9 @@ Any program that reads zip archives can read the archive from there.
 |---|---|
 | `README.txt` | In the data archive: a short version of this guide, so the setup explains itself without this repository. |
 | `recipe/recipe.json` | In the user archive: the recipe in plain text (JSON). |
-| `recipe/...` | The other files of the recipe folder, for example scripts that the recipe installs. The recipe's `private` folder is never in a setup file. |
+| `recipe/...` | The other files of the recipe folder, for example scripts that the recipe installs. The `private` folder of the recipe is never in a setup file. |
 | `payload/...` | The files that the install places, in both archives. |
-| `manifest.txt`, `user-manifest.txt` | One line per file of the data archive and of the user archive: its SHA-256, two spaces, and its path in the archive. In a setup of an update, the data archive also holds the earlier versions of changed files, which its manifest and central directory no longer list. |
+| `manifest.txt`, `user-manifest.txt` | One line per file of the data archive and of the user archive: its SHA-256, two spaces, and its path in the archive. In a setup of an update, the data archive also holds the earlier versions of changed files, which are no longer listed in the manifest and the central directory. |
 
 ## Installing by hand from the extracted files
 
@@ -77,7 +77,7 @@ The recipe lists the install as steps, in order. To install by hand, follow them
 - A `moveFolder` step moves a folder, and a `readOnly` step makes the files in a folder read-only.
 - A `registry` step sets a registry value. A value in `valueFromFile` comes from a private file that is not in the setup, such as a CD key.
 - An `editText` step replaces text in a file, and an `editRegistry` step replaces text in a registry value. `find` is a regular expression, and `$1` in `replace` is its first group.
-- A `download` step needs a file that is not in the setup. Its `url` or `page` says where to get it, and its `sha256` identifies the right file.
+- A `download` step needs a file that is not in the setup. Its `url` or `page` is the address, and with the `sha256` you check that it is the right file.
 - A step with `when` belongs to an option. Leave it out when you do not want that option.
 - `notes` lists what to do by hand after the install, and `contents` says what the install contains.
 

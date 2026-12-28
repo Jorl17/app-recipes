@@ -17,9 +17,9 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
 
 ## Steps
 
-1. **Read the recipe** and explain to the person what it installs, its options, its notes and the files that the person must download by hand. A setup file is a standard zip archive, so you can read `recipe/recipe.json` from it without unpacking the rest, for example with `System.IO.Compression.ZipFile` in PowerShell.
+1. **Read the recipe** and explain to the person what is installed, the options, the notes and the files to download by hand. A setup file is a standard zip archive, so you can read `recipe/recipe.json` from it without unpacking the rest, for example with `System.IO.Compression.ZipFile` in PowerShell.
 
-2. **Run a dry run.** It unpacks and checks the files of a setup file in a temporary folder, compares the recipe with this PC, and prints what the install would change. It changes nothing.
+2. **Run a dry run.** It unpacks and checks the files of a setup file in a temporary folder, compares the recipe with this PC, and prints what would change. Nothing on the PC changes.
 
    ```
    <setup> --dry-run --set Root=<install folder> [--option <id>]... [--no-options] [--file <name>=<path>]...
@@ -27,8 +27,8 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
 
    Without `--option` or `--no-options`, the setup uses the options that the recipe ticks by default. The setup refuses options that break a group, and says which ones to change.
 
-3. **Explain the plan,** above all the warnings, the files that the install would replace, and the downloads. When the app is already installed, offer to back up its settings and saves first with `<setup> backup-saves`, and tell the person where the backup is.
+3. **Explain the plan,** above all the warnings, the files that the install would replace, and the downloads. When the app is already installed, offer to back up the settings and saves first with `<setup> backup-saves`, and tell the person where the backup is.
 
 4. **Install only after the person says yes,** with the same command without `--dry-run` and with `--yes`. Show the person the last lines of the output and the path of the log.
 
-5. **Tell the person what to do by hand,** from the notes of the recipe, and how to undo the install: the Start menu entry or the maintenance tool in the install folder, or `<setup> uninstall`. Uninstall also needs the person's permission, and `uninstall --dry-run` shows what it would undo.
+5. **Tell the person what to do by hand,** from the notes of the recipe, and how to undo the install: the Start menu entry or the maintenance tool in the install folder, or `<setup> uninstall`. Ask for permission before you uninstall too. With `uninstall --dry-run` you see what would be undone.

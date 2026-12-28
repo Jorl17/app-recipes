@@ -11,9 +11,9 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
 1. Which app is it?
 2. Where is it installed, with the add-ons and settings that the setup should include?
 3. Is there a clean copy, without add-ons? For a Steam game, the setup can use the Steam install instead. Otherwise, how can the person get a clean copy?
-4. Where does the app keep its settings and saves, if the person knows? Which registry keys does it use?
+4. Where are the settings and saves of the app, if the person knows? Which registry keys are there for it?
 5. Where should the recipe, the payload and the setup file go? The payload is the folder with the files that the setup installs, and it can be large.
-6. Which name should the setup show as its packager, if any?
+6. Which name should be on the setup as the packager, if any?
 
 ## Steps
 
@@ -33,13 +33,13 @@ Ask these questions before you do anything else, and wait for the answers. Ask a
 
 4. **Edit the draft into a recipe.**
    - Give the recipe an `id` that never changes, such as `"id": "sonicorigins"`.
-   - Give the recipe an icon: save the icon of the app's main program with `AppRecipes icon <program.exe> --out <recipe folder>\icon.png` and set `"icon": "icon.png"`. Ask the person which program it should come from when the app has several.
+   - Add an icon: save the icon of the main program of the app with `AppRecipes icon <program.exe> --out <recipe folder>\icon.png` and set `"icon": "icon.png"`. Ask the person which program it should come from when the app has several.
    - Give every step a `title` that a person understands.
    - Replace the absolute paths in `variables` with a `Root` variable and paths below it. For a Steam game, use a `requireSteamApp` step for the clean files instead of a clean copy.
    - Use `mode: "copy"` for files that the app or the person edits, such as settings and saves. Use `mode: "link"` for everything else.
    - Add `options` for parts that the person may want to leave out, with `when` on their steps and `requires` between options. When some options belong together, such as two builds of a game, put them in `optionGroups` with `"choose": "atLeastOne"` or `"exactlyOne"`, so that the person cannot leave all of them out or tick two that exclude each other.
    - Add the `saves` section and `saveBackupFolder`.
-   - Add `contents`, with one entry for each add-on. Write down every download while you work: the page, the download address, the file name, its SHA-256, the version, the release date, the author and the license. A download address can stop working or point to a newer file later, so record what you actually downloaded. An entry that names a downloaded file needs a version. Write every change you make to someone else's add-on into its `changes`: a patched file (which bytes and why), edited settings, or your own build of it. Write into `usage` how a person uses or sets up the add-on later: its keys, its menu in the app, its settings files. The hub shows this as the app's guide.
+   - Add `contents`, with one entry for each add-on. Write down every download while you work: the page, the download address, the file name, its SHA-256, the version, the release date, the author and the license. A download address can stop working or point to a newer file later, so record what you actually downloaded. An entry that names a downloaded file needs a version. Write every change you make to an add-on by someone else into `changes`: a patched file (which bytes and why), edited settings, or your own build of it. Write into `usage` how a person uses or sets up the add-on later: the keys, the menu in the app and the settings files. In the hub, this is the guide of the app.
    - Set `packagedBy` when the person gave a name.
    - Put what the person must do by hand in `notes`.
    - Keep `writeRoots` and `registryRoots` as narrow as possible.

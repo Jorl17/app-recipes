@@ -30,7 +30,7 @@
   ],
   "notes": [
     "Turn NVIDIA RTX HDR off for SPEED2.EXE in the NVIDIA app. With RTX HDR on, the colours are wrong with DXVK.",
-    "RTX Remix needs the Microsoft Visual C++ runtimes. Which version this build needs is not checked yet."
+    "The Microsoft Visual C++ runtimes are required for RTX Remix. We have not checked yet which version."
   ],
   "steps": [
     { "kind": "files", "title": "Main copy: files shared with RTX", "from": "{Payload}\\common", "to": "{Main}", "mode": "link" },
